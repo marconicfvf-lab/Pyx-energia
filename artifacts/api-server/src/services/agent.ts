@@ -49,9 +49,20 @@ const HANDOFF_PATTERNS =
   /(falar com (um )?(humano|atendente|pessoa|consultor)|atendimento humano|quero falar com alguem|quero falar com alguém)/i;
 
 /** Talking about someone else: the data in these messages is never the sender's. */
-const REFERRAL_PATTERNS = /(indicar|indicação|indicacao|indiquei|indique)/i;
+const REFERRAL_PATTERNS = /(indicar|indicação|indicacao|indiquei|indique|indicando|indico)/i;
+/** "Pode me indicar o desconto/o plano?" is a question about prices, not a referral. */
+const NOT_A_REFERRAL =
+  /(indic\w*|indiqu\w*)\s+(me\s+)?(o|a|um|uma|qual)?\s*(desconto|plano|valor|tarifa|preço|preco|percentual|melhor)/i;
 const REPRESENTATIVE_PATTERNS =
-  /(representante|revendedor|quero vender|trabalhar (com|pra|para) (voce|você|voces|vocês|a pyx)|ser (um )?(parceiro|vendedor))/i;
+  /(representante|representar|revendedor|quero vender|trabalhar (com|pra|para) (voce|você|voces|vocês|a pyx)|ser (um )?(parceiro|vendedor))/i;
+
+function isReferralIntent(message: string): boolean {
+  return REFERRAL_PATTERNS.test(message) && !NOT_A_REFERRAL.test(message);
+}
+
+function isRepresentativeIntent(message: string): boolean {
+  return REPRESENTATIVE_PATTERNS.test(message);
+}
 
 function buildSystemPrompt(known: AgentKnownLead): string {
   return [
@@ -196,7 +207,7 @@ function extractFields(
   const extracted: AgentExtraction = {};
   // "Quero indicar a empresa do João, a conta dele é 5 mil": the bill and the
   // type belong to the referred party, not to the sender's own lead record.
-  if (REFERRAL_PATTERNS.test(message) || REPRESENTATIVE_PATTERNS.test(message)) {
+  if (isReferralIntent(message) || isRepresentativeIntent(message)) {
     return extracted;
   }
   if (!known.name) {
@@ -241,7 +252,7 @@ function scriptedReply(
       qualified: false,
     };
   }
-  if (REFERRAL_PATTERNS.test(message)) {
+  if (isReferralIntent(message)) {
     return {
       reply: "Que ótimo! No Indique e Ganhe, você ganha uma comissão quando a pessoa ou empresa indicada fecha o contrato. Vou passar você para um consultor da PYX, que registra a indicação e explica as condições.",
       extracted,
@@ -249,7 +260,7 @@ function scriptedReply(
       qualified: false,
     };
   }
-  if (REPRESENTATIVE_PATTERNS.test(message)) {
+  if (isRepresentativeIntent(message)) {
     return {
       reply: "Que bom ter seu interesse! Os representantes PYX vendem por conta própria, com comissão por cliente fechado. Vou passar você para um consultor, que explica as condições e o cadastro.",
       extracted,
