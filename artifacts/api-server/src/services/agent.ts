@@ -12,7 +12,9 @@ const MIN_PLAUSIBLE_BILL = 30;
  * "(81) 99972-5151" is never read as an amount.
  */
 function resolveBill(message: string): number | undefined {
-  const typed = parseBillAmount(stripPhones(message));
+  // "40% de desconto" is a percentage, not a R$ 40 bill.
+  const withoutPercent = message.replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
+  const typed = parseBillAmount(stripPhones(withoutPercent));
   return typed && typed >= MIN_PLAUSIBLE_BILL ? typed : undefined;
 }
 
@@ -183,7 +185,15 @@ function extractName(message: string): string | undefined {
   const explicit = /(?:meu nome (?:é|e)|me chamo|sou (?:o|a)|aqui (?:é|e) (?:o|a))\s+([\p{L}][\p{L}\s']{1,40})/iu.exec(
     message,
   );
-  const candidate = explicit?.[1] ?? (/^[\p{L}][\p{L}\s']{1,30}$/u.test(message.trim()) ? message : undefined);
+  // A bare message is only a name when it is really just a name: up to 3
+  // words and not starting with a pronoun, article or verb. Otherwise
+  // sentences like "me indique um plano" would be saved as someone's name.
+  const bare = /^[\p{L}][\p{L}\s']{1,30}$/u.test(message.trim()) ? message.trim() : undefined;
+  const bareWords = bare ? bare.split(/\s+/) : [];
+  const NOT_NAME_START =
+    /^(me|te|se|lhe|quero|preciso|pode|podem|indique|indica|indicar|meu|minha|um|uma|o|a|qual|quanto|quanta|como|onde|olá|ola|oi|sim|não|nao|fazer|faz|tem|tenho|plano|planos|desconto)$/i;
+  const candidate =
+    explicit?.[1] ?? (bare && bareWords.length <= 3 && !NOT_NAME_START.test(bareWords[0]) ? bare : undefined);
   if (!candidate) return undefined;
   const words = candidate.trim().split(/\s+/);
   const end = words.findIndex((word) => NAME_STOP_WORDS.test(word));
