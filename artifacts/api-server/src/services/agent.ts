@@ -56,8 +56,16 @@ const NOT_A_REFERRAL =
 const REPRESENTATIVE_PATTERNS =
   /(representante|representar|revendedor|quero vender|trabalhar (com|pra|para) (voce|você|voces|vocês|a pyx)|ser (um )?(parceiro|vendedor))/i;
 
+/** People and businesses a lead can refer: their presence means "indicar" is a real referral. */
+const REFERRAL_TARGET =
+  /(amig[oa]s?|prim[oa]s?|irmão|irmao|irmã|irma|mãe|mae|pai|tio|tia|vizinh[oa]s?|alguém|alguem|empresas?|negócio|negocio|lojas?|clientes?|pessoa|familiar|sócio|socio|colegas?|conhecid[oa]s?|esposa|marido|filh[oa]s?)/i;
+
 function isReferralIntent(message: string): boolean {
-  return REFERRAL_PATTERNS.test(message) && !NOT_A_REFERRAL.test(message);
+  if (!REFERRAL_PATTERNS.test(message)) return false;
+  // A person or business in the message makes it a referral even when a
+  // pricing word appears too ("quero indicar meu primo, qual o desconto?").
+  if (REFERRAL_TARGET.test(message)) return true;
+  return !NOT_A_REFERRAL.test(message);
 }
 
 function isRepresentativeIntent(message: string): boolean {
