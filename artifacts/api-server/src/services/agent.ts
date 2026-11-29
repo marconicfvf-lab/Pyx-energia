@@ -48,6 +48,11 @@ export interface AgentResult {
 const HANDOFF_PATTERNS =
   /(falar com (um )?(humano|atendente|pessoa|consultor)|atendimento humano|quero falar com alguem|quero falar com alguém)/i;
 
+/** Talking about someone else: the data in these messages is never the sender's. */
+const REFERRAL_PATTERNS = /(indicar|indicação|indicacao|indiquei|indique)/i;
+const REPRESENTATIVE_PATTERNS =
+  /(representante|revendedor|quero vender|trabalhar (com|pra|para) (voce|você|voces|vocês|a pyx)|ser (um )?(parceiro|vendedor))/i;
+
 function buildSystemPrompt(known: AgentKnownLead): string {
   return [
     "Você é a Sofia, consultora virtual da PYX Energia.",
@@ -189,6 +194,11 @@ function extractFields(
   history: AgentTurn[],
 ): AgentExtraction {
   const extracted: AgentExtraction = {};
+  // "Quero indicar a empresa do João, a conta dele é 5 mil": the bill and the
+  // type belong to the referred party, not to the sender's own lead record.
+  if (REFERRAL_PATTERNS.test(message) || REPRESENTATIVE_PATTERNS.test(message)) {
+    return extracted;
+  }
   if (!known.name) {
     const name = extractName(message);
     if (name) extracted.name = name;
@@ -226,6 +236,22 @@ function scriptedReply(
   if (HANDOFF_PATTERNS.test(message)) {
     return {
       reply: "Claro! Já estou chamando um consultor da PYX para falar com você por aqui.",
+      extracted,
+      handoff: true,
+      qualified: false,
+    };
+  }
+  if (REFERRAL_PATTERNS.test(message)) {
+    return {
+      reply: "Que ótimo! No Indique e Ganhe, você ganha uma comissão quando a pessoa ou empresa indicada fecha o contrato. Vou passar você para um consultor da PYX, que registra a indicação e explica as condições.",
+      extracted,
+      handoff: true,
+      qualified: false,
+    };
+  }
+  if (REPRESENTATIVE_PATTERNS.test(message)) {
+    return {
+      reply: "Que bom ter seu interesse! Os representantes PYX vendem por conta própria, com comissão por cliente fechado. Vou passar você para um consultor, que explica as condições e o cadastro.",
       extracted,
       handoff: true,
       qualified: false,
