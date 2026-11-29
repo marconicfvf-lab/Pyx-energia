@@ -60,11 +60,18 @@ const REPRESENTATIVE_PATTERNS =
 const REFERRAL_TARGET =
   /(amig[oa]s?|prim[oa]s?|irmão|irmao|irmã|irma|mãe|mae|pai|tio|tia|vizinh[oa]s?|alguém|alguem|empresas?|negócio|negocio|lojas?|clientes?|pessoa|familiar|sócio|socio|colegas?|conhecid[oa]s?|esposa|marido|filh[oa]s?)/i;
 
+/** "minha empresa" is the sender's own business, not someone they can refer. */
+const FIRST_PERSON_BUSINESS =
+  /(minha|minhas|meu|meus|nossa|nossas|nosso|nossos)\s+(empresas?|lojas?|negócio|negocio|negócios|negocios|comércio|comercio|indústria|industria)/gi;
+
 function isReferralIntent(message: string): boolean {
   if (!REFERRAL_PATTERNS.test(message)) return false;
-  // A person or business in the message makes it a referral even when a
-  // pricing word appears too ("quero indicar meu primo, qual o desconto?").
-  if (REFERRAL_TARGET.test(message)) return true;
+  // A person or someone else's business in the message makes it a referral
+  // even when a pricing word appears too ("quero indicar meu primo, qual o
+  // desconto?"). The sender's own business does not: "me indique um plano
+  // para minha empresa" is a pricing question.
+  const withoutOwnBusiness = message.replace(FIRST_PERSON_BUSINESS, " ");
+  if (REFERRAL_TARGET.test(withoutOwnBusiness)) return true;
   return !NOT_A_REFERRAL.test(message);
 }
 
