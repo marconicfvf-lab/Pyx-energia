@@ -12,6 +12,13 @@ export function partnersForState(state: string | null | undefined): string[] {
   return (state ? PLANT_PARTNERS[state] : undefined) ?? ["Joa Energia"];
 }
 
+/** Resumo das condições da usina pra Sofia apresentar na hora da escolha. */
+export function partnerOfferSummary(partner: string, icmsNote: string): string {
+  if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto sem fidelidade ou 25% com fidelidade de 1 ano — sem ICMS na sua conta, desconto cheio";
+  if (partner === "Joa Energia") return "Joa Energia: 20% sem fidelidade ou 25% com fidelidade, com " + icmsNote;
+  return "Altis Energia: desconto de até 40% conforme o tempo de contrato (1 a 3+ anos), com " + icmsNote;
+}
+
 export function matchPartnerChoice(text: string, options: string[]): string | null {
   const hits: { partner: string; index: number; negated: boolean }[] = [];
   for (const partner of options) {

@@ -20,7 +20,7 @@ import { estimateSavings } from "./pricing";
 import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
 import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { buildContractPdf, buildTermoPdf } from "./contractPdf";
-import { matchPartnerChoice, partnersForState } from "./partners";
+import { matchPartnerChoice, partnerOfferSummary, partnersForState } from "./partners";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
@@ -602,9 +602,10 @@ async function sendContractAndTermo(params: {
       let generator = lead.generatorName ?? null;
       if (!generator && partners.length === 1) generator = partners[0];
       if (!generator) {
+        const icmsNote = "o ICMS da energia compensada vindo na sua conta (usina acima de 1 MW)";
         const ask =
-          "[ESCOLHA-USINA] Antes de eu gerar seu contrato: no seu estado atendemos com duas usinas parceiras — " +
-          partners.join(" ou ") +
+          "[ESCOLHA-USINA] Antes de eu gerar seu contrato: no seu estado atendemos com duas usinas parceiras. " +
+          partners.map((pt) => partnerOfferSummary(pt, icmsNote)).join(". Já a ") +
           ". Qual você prefere?";
         let askProviderMessageId: string | undefined;
         if (input.channel === "whatsapp") {

@@ -61,6 +61,24 @@ export function compensatedEnergyValue(averageBill: number): number {
 
 /** Single source of truth for the discount offered to a lead. Without a
  * contract length the estimate stays conservative: one year, 25%. */
+/** Desconto por usina parceira (regra do Marconi, 30/11/2026):
+ * Conecta (só PE): 20% sem fidelidade / 25% com — única sem ICMS na conta do associado.
+ * Joa: 20/25% nominal, menos o ICMS do estado.
+ * Altis: tabela por prazo (25-40%) nominal, menos o ICMS do estado. */
+export function partnerDiscountPercent(
+  partnerName: string | null | undefined,
+  contractYears: number,
+  state: string | null | undefined,
+  withFidelity = true,
+): number {
+  const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
+  const round1 = (v: number) => Math.max(0, Math.round(v * 10) / 10);
+  if (partnerName === "Conecta Energia") return withFidelity && contractYears >= 1 ? 25 : 20;
+  if (partnerName === "Joa Energia") return round1((withFidelity && contractYears >= 1 ? 25 : 20) - icms);
+  if (partnerName === "Altis Energia") return round1(discountPercentForYears(contractYears) - icms);
+  return effectiveDiscountPercent(contractYears, state, withFidelity);
+}
+
 export function estimateSavings(
   averageBill: number,
   contractYears = 1,

@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import { effectiveDiscountPercent } from "./pricing";
+import { partnerDiscountPercent } from "./pricing";
 import { simulationReference } from "./simulationPdf";
 
 export interface ContractData {
