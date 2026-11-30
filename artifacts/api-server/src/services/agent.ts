@@ -178,29 +178,28 @@ const NOT_A_NAME =
 
 /** Words that end a name in a sentence like "meu nome é Lucas e meu whatsapp é...". */
 const NAME_STOP_WORDS =
-  /^(e|ou|mas|que|meu|minha|moro|sou|tel|telefone|celular|whatsapp|zap|numero|número|conta|cidade)$/i;
+  /^(e|ou|mas|que|meu|minha|moro|sou|tel|telefone|celular|whatsapp|zap|numero|número|conta|cidade|quero|queria|gostaria|preciso|estou|saber|mais|sobre|favor)$/i;
 
 function extractName(message: string): string | undefined {
   if (NOT_A_NAME.test(message.trim())) return undefined;
   const explicit = /(?:meu nome (?:é|e)|me chamo|sou (?:o|a)|aqui (?:é|e) (?:o|a))\s+([\p{L}][\p{L}\s']{1,40})/iu.exec(
     message,
   );
-  // A bare message is only a name when every word is capitalized the way a
-  // name is: "Maria Clara Silva Santos" is a name, "Me indique um plano" is
-  // a sentence and would be saved as someone's name otherwise.
+  // A bare message is only a name when no word is common vocabulary
+  // (pronouns, verbs, articles, question words). Capitalization is not a
+  // signal: people type "ana paula silva" in lowercase and questions in
+  // ALL CAPS. The funnel just asked for a name, so a short message of
+  // non-vocabulary words is almost always the answer.
   const bare = /^[\p{L}][\p{L}\s']{1,30}$/u.test(message.trim()) ? message.trim() : undefined;
   const bareWords = bare ? bare.split(/\s+/) : [];
   const NAME_CONNECTIVE = /^(de|da|do|das|dos|e)$/i;
+  const NOT_NAME_WORD =
+    /^(me|te|se|lhe|quero|queria|gostaria|preciso|pode|podem|indique|indica|indicar|meu|minha|um|uma|o|a|qual|quanto|quanta|como|onde|olá|ola|oi|sim|não|nao|fazer|faz|tem|tenho|plano|planos|desconto|isso|isto|funciona|saber|mais|sobre|no|na|em|por|para|pra|favor|você|voce|voces|vocês|estou|será|sera|conta|luz|energia|valor|tarifa|preço|preco|empresa|casa|moro|sou)$/i;
   const looksLikeName =
     bareWords.length >= 1 &&
     bareWords.length <= 4 &&
-    bareWords.every(
-      (word, index) => NAME_CONNECTIVE.test(word) || /^[\p{Lu}]/u.test(word),
-    );
-  const NOT_NAME_START =
-    /^(me|te|se|lhe|quero|preciso|pode|podem|indique|indica|indicar|meu|minha|um|uma|o|a|qual|quanto|quanta|como|onde|olá|ola|oi|sim|não|nao|fazer|faz|tem|tenho|plano|planos|desconto)$/i;
-  const candidate =
-    explicit?.[1] ?? (bare && looksLikeName && !NOT_NAME_START.test(bareWords[0]) ? bare : undefined);
+    bareWords.every((word) => NAME_CONNECTIVE.test(word) || !NOT_NAME_WORD.test(word));
+  const candidate = explicit?.[1] ?? (bare && looksLikeName ? bare : undefined);
   if (!candidate) return undefined;
   const words = candidate.trim().split(/\s+/);
   const end = words.findIndex((word) => NAME_STOP_WORDS.test(word));
