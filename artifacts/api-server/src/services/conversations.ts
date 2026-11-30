@@ -585,6 +585,9 @@ async function sendContractAndTermo(params: {
         else if (hasCom && !hasSem && (!temNao || aceiteIdiomatico)) plano = 1;
         // Na Altis o plano é por tempo de contrato, não com/sem fidelidade.
         if (plano == null && generator === "Altis Energia") {
+          const pctPlano: Record<string, number> = { "25": 1, "30": 2, "35": 3, "40": 4, "20": 0 };
+          const pctMencionado = /(?:^|[^\d])(40|35|30|25|20)\s*%/.exec(input.text);
+          if (plano == null && pctMencionado && !temNao) plano = pctPlano[pctMencionado[1]];
           const temMaisDe3 = /mais de 3 anos|acima de 3 anos/i.test(input.text);
           const anosMatch = /(\d)\s*anos?\b/i.exec(input.text.replace(/mais de 3 anos|acima de 3 anos/i, ""));
           const temDigitos = Boolean(anosMatch);
@@ -615,9 +618,7 @@ async function sendContractAndTermo(params: {
           // resposta não-inequívoca após pedido de confirmação: não emite nada
         } else {
         const planoUpdate: Record<string, unknown> = {};
-        if (plano === 0) planoUpdate.contractYears = 0;
-        else if (plano === 1 && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
-        else if (plano != null && plano > 1) planoUpdate.contractYears = plano;
+        if (plano != null) planoUpdate.contractYears = plano;
         if (choice || Object.keys(planoUpdate).length > 0) {
           await db.update(leadsTable).set({ ...(choice ? { generatorName: choice } : {}), ...planoUpdate }).where(eq(leadsTable.id, lead.id));
         }
