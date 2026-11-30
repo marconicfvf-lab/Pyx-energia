@@ -69,7 +69,7 @@ export function Calculator() {
   // Monthly and annual come from the same quote and update in the same render.
   // A deferred counter on only the monthly figure restarts on every keystroke
   // and can show a few hundred reais while the year total is already final.
-  const isPE = state === "PE";
+  const isPE = state === "PE" || state === "PA";
   const stateInfo = STATE_INFO[state] ?? STATE_INFO.PE;
   const selectState = (uf: BrazilState) => {
     if (uf === state) return;
@@ -429,7 +429,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Ficam de fora do desconto a taxa mínima de disponibilidade, a iluminação pública e os impostos (ICMS/PIS/COFINS), que por lei não são compensáveis — em Pernambuco o ICMS da energia compensada é legalmente isento por as usinas parceiras terem até 1 MW. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
+          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Ficam de fora do desconto a taxa mínima de disponibilidade, a iluminação pública e os impostos (ICMS/PIS/COFINS), que por lei não são compensáveis — em Pernambuco e no Pará o ICMS da energia compensada é legalmente isento por as usinas parceiras terem até 1 MW. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
         </p>
       </div>
     </div>
