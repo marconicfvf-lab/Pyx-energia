@@ -302,6 +302,15 @@ function scriptedReply(
       qualified: false,
     };
   }
+  if (averageBill != null && averageBill >= HIGH_VALUE_BILL) {
+    const savings = estimateSavings(averageBill);
+    return {
+      reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Como sua conta é de alto consumo, um especialista da PYX já assume nossa conversa para montar sua proposta personalizada. Se puder, já envia uma foto da última fatura por aqui que adianta tudo.`,
+      extracted,
+      handoff: true,
+      qualified: true,
+    };
+  }
   if (!name) {
     return {
       reply:
@@ -345,11 +354,9 @@ function scriptedReply(
     };
   }
   return {
-    reply: averageBill >= HIGH_VALUE_BILL
-      ? `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Como sua conta é de alto consumo, um especialista da PYX já assume nossa conversa para montar sua proposta personalizada. Se puder, já envia uma foto da última fatura por aqui que adianta tudo.`
-      : `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real da sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,
+    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real da sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,
     extracted,
-    handoff: averageBill >= HIGH_VALUE_BILL,
+    handoff: false,
     qualified: true,
   };
 }
