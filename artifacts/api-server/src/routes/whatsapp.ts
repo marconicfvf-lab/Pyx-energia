@@ -27,7 +27,14 @@ router.get("/webhooks/whatsapp", (req, res): void => {
 });
 
 router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
-  if (env.webhookToken && req.query["token"] !== env.webhookToken) {
+  if (!env.webhookToken) {
+    // Without the token the endpoint is open to forged media and messages, so
+    // it only stays open for local development.
+    if (process.env.NODE_ENV === "production") {
+      res.status(503).json({ error: "Webhook sem token configurado" });
+      return;
+    }
+  } else if (req.query["token"] !== env.webhookToken) {
     res.status(401).json({ error: "Token de webhook inválido" });
     return;
   }
