@@ -41,6 +41,9 @@ app.use(
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
 app.use(cors({ credentials: true, origin: true }));
+// WhatsApp media arrives embedded as base64 in the webhook payload, which is
+// far bigger than the 100 KB default; other routes keep the small limit.
+app.use("/api/webhooks/whatsapp", express.json({ limit: "12mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
