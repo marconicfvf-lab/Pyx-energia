@@ -20,7 +20,8 @@ function brl(v: number): string {
 }
 
 export function planLabel(contractYears: number | null, state: string | null): string {
-  if (state === "PE" || state === "PA") return (contractYears ?? 1) >= 1 ? "Com fidelidade de 1 ano" : "Sem fidelidade";
+  if ((contractYears ?? 1) < 1) return "Sem fidelidade";
+  if (state === "PE" && (contractYears ?? 1) <= 1) return "Com fidelidade de 1 ano";
   const y = contractYears ?? 1;
   if (y >= 4) return "Contrato de mais de 3 anos";
   return "Contrato de " + y + (y === 1 ? " ano" : " anos");

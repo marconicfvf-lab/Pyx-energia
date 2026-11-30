@@ -585,9 +585,11 @@ async function sendContractAndTermo(params: {
         else if (hasCom && !hasSem && (!temNao || aceiteIdiomatico)) plano = 1;
         // Na Altis o plano é por tempo de contrato, não com/sem fidelidade.
         if (plano == null && generator === "Altis Energia") {
-          const anosMatch = /(\d)\s*anos?\b/i.exec(input.text);
-          if (anosMatch && Number(anosMatch[1]) >= 1 && Number(anosMatch[1]) <= 10 && !temNao) plano = Number(anosMatch[1]);
-          else if (/mais de 3 anos|acima de 3 anos/i.test(input.text) && !temNao) plano = 4;
+          if (/mais de 3 anos|acima de 3 anos/i.test(input.text) && !temNao) plano = 4;
+          else {
+            const anosMatch = /(\d)\s*anos?\b/i.exec(input.text);
+            if (anosMatch && Number(anosMatch[1]) >= 1 && Number(anosMatch[1]) <= 10 && !temNao) plano = Number(anosMatch[1]);
+          }
         }
         if (confirmPendente && plano == null) {
           // A confirmação já foi pedida e a resposta não é um plano inequívoco
