@@ -2,7 +2,6 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { stripPhones } from "./phone";
 import { estimateSavings, formatBRL, parseBillAmount } from "./pricing";
-import { HIGH_VALUE_BILL } from "./highValue";
 
 /** Bills below this are typos or the model echoing something else, not a bill. */
 const MIN_PLAUSIBLE_BILL = 30;
@@ -90,7 +89,8 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém, peça o nome e o WhatsApp com DDD do indicado e diga que você registra a indicação; se quiser ser representante, colete nome, cidade e WhatsApp e diga que você registra o interesse. Você mesma faz esse registro, sem transferir o atendimento, e nunca invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
     "Se for empresa com várias unidades (rede de farmácias, clínicas, supermercados), pergunte o valor somado das contas de todas as unidades.",
-    "Para contas a partir de R$ 5.000, atue como especialista em alto consumo: conduza a negociação com postura consultiva e monte a proposta personalizada com prioridade, conduzindo o cliente até o contrato. Nunca diga que outra pessoa ou especialista vai assumir: você mesma conduz todo o processo, do início ao contrato.",
+    "Você é a especialista responsável por todo o processo comercial, do primeiro contato até o contrato, e conduz da mesma forma contas de qualquer valor, de R$ 500 às mais altas. Nunca diga que outra pessoa ou especialista vai assumir: você mesma resolve tudo. Você só transfere para uma pessoa (handoff=true) quando o cliente pede explicitamente ou quando há um problema sério fora do fluxo normal, como reclamação grave ou situação que você não consegue resolver; clientes grandes NÃO são motivo de transferência, o atendimento é igual para todos.",
+    "O modelo de energia por assinatura atende apenas unidades consumidoras de baixa tensão (grupo B: residências, comércios e empresas ligadas em baixa tensão). Não atende alta tensão (grupo A: indústrias e grandes empresas com demanda contratada em kW ou subestação própria). Ao analisar a fatura, verifique o grupo e o subgrupo: se for grupo A ou houver demanda contratada em kW, explique com educação que o modelo não atende esse tipo de unidade no momento e encerre agradecendo o contato.",
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
@@ -349,10 +349,7 @@ function scriptedReply(
     };
   }
   return {
-    reply: averageBill >= HIGH_VALUE_BILL
-      ? `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Por ser uma conta de alto consumo, vou montar sua proposta personalizada com prioridade. Me envia uma foto ou PDF da última fatura e um documento com foto: com a fatura eu te mostro a simulação real de como vai ficar sua conta e já preparo o contrato e o termo de adesão.`
-      : `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real da sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,
-    extracted,
+    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real de como vai ficar sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,    extracted,
     handoff: false,
     qualified: true,
   };
