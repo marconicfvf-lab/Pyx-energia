@@ -58,17 +58,20 @@ export function formatBRL(value: number): string {
  * or "mil"/"reais" right after — wins over a bare earlier number.
  */
 export function parseBillAmount(text: string): number | null {
+  // Some people type thousands with spaces ("R$ 50 000"); glue the groups
+  // back before scanning, but only when they really look like thousands.
+  const glued = text.replace(/(?<!\d)(\d{1,3})\s(\d{3})(?!\d)/g, "$1$2");
   const tokenRe = /(\d{1,3}(?:\.\d{3})+|\d+)(,\d{1,2})?/g;
   let firstValue: number | null = null;
   let match: RegExpExecArray | null;
-  while ((match = tokenRe.exec(text)) !== null) {
+  while ((match = tokenRe.exec(glued)) !== null) {
     const integerPart = match[1].replace(/\./g, "");
     const decimals = (match[2] ?? ",0").slice(1);
     let value = Number(`${integerPart}.${decimals}`);
     if (!Number.isFinite(value) || value <= 0) continue;
     const end = match.index + match[0].length;
-    const after = text.slice(end, end + 8);
-    const before = text.slice(Math.max(0, match.index - 5), match.index);
+    const after = glued.slice(end, end + 8);
+    const before = glued.slice(Math.max(0, match.index - 5), match.index);
     const milAfter = /^\s*mil\b/i.test(after);
     if (milAfter && value < 100) value *= 1000;
     if (firstValue === null) firstValue = value;
