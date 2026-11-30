@@ -45,6 +45,11 @@ function head(d: PDFKit.PDFDocument, title: string, ref: string) {
   d.moveDown(1);
 }
 
+function normalizedYears(data: ContractData): number {
+  if (data.state === "PE") return data.contractYears ?? 1;
+  return Math.max(1, data.contractYears ?? 1);
+}
+
 function generatorName(data: ContractData): string {
   return data.generatorName ?? "(gerador parceiro a ser designado na adesão)";
 }
@@ -60,10 +65,11 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
   const ref = simulationReference(data.leadId);
   head(d, "CONTRATO DE ADESÃO À GERAÇÃO COMPARTILHADA DE ENERGIA", ref);
-  const pct = effectiveDiscountPercent(data.contractYears ?? 1, data.state);
+  const years = normalizedYears(data);
+  const pct = effectiveDiscountPercent(years, data.state);
   const pctTxt = String(pct).replace(".", ",");
-  const plano = planLabel(data.contractYears, data.state);
-  const prazo = data.state === "PE" && (data.contractYears ?? 1) < 1
+  const plano = planLabel(years, data.state);
+  const prazo = data.state === "PE" && years < 1
     ? "4.1. O presente contrato vigora por prazo indeterminado, sem fidelidade, podendo ser rescindido por qualquer das partes com aviso prévio de 60 (sessenta) dias, respeitados os ciclos de faturamento em curso."
     : "4.1. O presente contrato vigora pelo prazo mínimo de fidelidade indicado na CLÁUSULA 3, contado do início da compensação de créditos, renovando-se automaticamente por igual período salvo manifestação contrária com 60 (sessenta) dias de antecedência.\n\n4.2. A rescisão antecipada por iniciativa do ADERENTE antes do término do prazo de fidelidade sujeita-se a multa compensatória correspondente a 20% (vinte por cento) do valor estimado das mensalidades vincendas, limitada a 3 (três) mensalidades médias.";
   const clauses: [string, string][] = [
@@ -91,13 +97,14 @@ export async function buildTermoPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
   const ref = simulationReference(data.leadId);
   head(d, "TERMO DE ADESÃO E RESUMO DO PLANO", ref);
-  const pct = effectiveDiscountPercent(data.contractYears ?? 1, data.state);
+  const years = normalizedYears(data);
+  const pct = effectiveDiscountPercent(years, data.state);
   const rows: [string, string][] = [
     ["Aderente", data.name ?? "(a informar)"],
     [data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF", data.cpfCnpj ?? "(a informar)"],
     ["Cidade/UF", [data.city, data.state].filter(Boolean).join("/") || "(a informar)"],
     ["Conta média informada", brl(data.averageBill)],
-    ["Plano", planLabel(data.contractYears, data.state)],
+    ["Plano", planLabel(years, data.state)],
     ["Desconto sobre a energia compensada", String(pct).replace(".", ",") + "%"],
     ["Referência da simulação", ref],
   ];
