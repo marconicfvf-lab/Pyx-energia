@@ -273,10 +273,6 @@ export function Calculator() {
               <dd className="text-foreground">{formatCurrency(bill * 0.08)}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">ICMS e demais impostos</dt>
-              <dd className="text-xs text-muted-foreground self-center">não entram no desconto</dd>
-            </div>
-            <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Energia compensada estimada</dt>
               <dd className="text-foreground">{formatCurrency(compensatedEnergy)}</dd>
             </div>
@@ -429,8 +425,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Ficam de fora do desconto a taxa mínima de disponibilidade, a iluminação pública e os impostos (ICMS/PIS/COFINS), que por lei não são compensáveis — em Pernambuco e no Pará o ICMS da energia compensada é legalmente isento por as usinas parceiras terem até 1 MW. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
-        </p>
+          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a tarifa compensável. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );

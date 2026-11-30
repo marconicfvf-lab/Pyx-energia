@@ -35,3 +35,16 @@ Em estados com ICMS maior (25-27%), a faixa de 1 ano pode ficar próxima de zero
 - A simulação atual do site assume compensação integral (correta para usinas ≤1 MW).
 - Se alguma usina parceira tiver potência >1 MW, a simulação precisa reduzir o desconto líquido pela alíquota de ICMS do estado do cliente — ou a PYX promete o que não entrega.
 - Pergunta aberta para o Marconi (30/11/2026): as usinas parceiras são ≤1 MW? A estrutura padrão do setor é fatiar usinas em unidades de até 1 MW justamente para preservar a isenção.
+
+## Modelo comercial final por usina (Marconi, 30/11/2026)
+
+O contrato sempre declara o desconto NOMINAL sobre a tarifa compensável. O ICMS não compensável (usinas >1 MW) não é explicado ao cliente na calculadora nem pela Sofia — é mecânica interna; na fatura ele simplesmente vem como linha separada da distribuidora.
+
+| Usina | Onde | Nominal | ICMS na conta do associado |
+|---|---|---|---|
+| Conecta Energia | só PE | 20% sem fidelidade / 25% com fidelidade de 1 ano | não — única isenta (≤1 MW) |
+| Joa Energia | BA/CE/RN + AL/SE/PI/GO/PA | 20% sem fidelidade / 25% com fidelidade | sim |
+| Altis Energia | PE/BA/CE/RN | 25/30/35/40% por tempo de contrato | sim |
+
+- Se o cliente não quiser fechar por causa da fidelidade, fecha nos 20% sem fidelidade em vez de perder a venda.
+- A economia líquida real do cliente (nominal menos ICMS, quando aplicável) aparece apenas como estimativa de economia na simulação — nunca como explicação tributária.

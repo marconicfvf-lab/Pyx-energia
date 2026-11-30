@@ -564,7 +564,15 @@ async function sendContractAndTermo(params: {
     const choice = matchPartnerChoice(input.text, partnersForState(lead.state));
     if (choice) {
       try {
-        await db.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id));
+        // A resposta pode combinar usina e plano ("Conecta sem fidelidade") —
+        // honra os dois, senão o contrato sairia com a fidelidade que o cliente acabou de recusar.
+        const hasSem = /sem fidelidade/i.test(input.text);
+        const hasCom = /com fidelidade/i.test(input.text);
+        const planoUpdate: Record<string, unknown> = {};
+        if (hasSem && !hasCom) planoUpdate.contractYears = 0;
+        else if (hasCom && !hasSem && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
+        await db.update(leadsTable).set({ generatorName: choice, ...planoUpdate }).where(eq(leadsTable.id, lead.id));
+        if (planoUpdate.contractYears != null) lead.contractYears = planoUpdate.contractYears as number;
         const { sent, reference } = await sendContractAndTermo({
           lead,
           phone,
