@@ -80,13 +80,64 @@ router.post("/leads", async (req, res): Promise<void> => {
   };
   // A contact who already wrote on WhatsApp, or who simulates twice, keeps one
   // lead: the form data fills it in instead of failing on the unique phone.
-  const [lead] = await db
-    .insert(leadsTable)
-    .values({ ...fields, phone, source: parsed.data.source })
-    .onConflictDoUpdate({ target: leadsTable.phone, set: fields })
-    .returning();
+  // Identity fields only fill blanks — a public form can never overwrite data
+  // the lead (or the bot) already provided, since these flow into contracts.
+  const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+  const fillIfBlank = <K extends keyof typeof fields>(key: K) =>
+    existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome"
+      ? undefined
+      : fields[key];
+  let lead: typeof leadsTable.$inferSelect | undefined;
+  if (existing) {
+    const updates: Record<string, unknown> = {
+      consentAt: fields.consentAt,
+      consentText: fields.consentText,
+      estimatedMonthlySavings: fields.estimatedMonthlySavings,
+      estimatedAnnualSavings: fields.estimatedAnnualSavings,
+    };
+    // When the stored type conflicts with what the person explicitly declares
+    // in the form, the form wins — a bot guess never beats the client's own word,
+    // and the document number is then coherent with the type.
+    const typeMismatch =
+      existing.customerType &&
+      parsed.data.customerType &&
+      existing.customerType.toLowerCase() !== parsed.data.customerType.toLowerCase();
+    if (typeMismatch) {
+      updates.customerType = parsed.data.customerType;
+      // Without a document matching the new type, drop the old number — a CPF
+      // must never be printed as CNPJ (or vice-versa) on legal documents.
+      updates.cpfCnpj = fields.cpfCnpj ?? null;
+    }
+    for (const key of ["name","customerType","cpfCnpj","company","jobTitle","segment","unitCount","state","city","distributor","averageBill"] as const) {
+      if (key === "customerType" && (existing.customerType || typeMismatch)) continue;
+      if (key === "cpfCnpj" && typeMismatch) continue;
+      const v = fillIfBlank(key as keyof typeof fields);
+      if (v !== undefined) updates[key] = v;
+    }
+    [lead] = await db.update(leadsTable).set(updates).where(eq(leadsTable.id, existing.id)).returning();
+  } else {
+    [lead] = await db
+      .insert(leadsTable)
+      .values({ ...fields, phone, source: parsed.data.source })
+      .onConflictDoNothing()
+      .returning();
+    if (!lead) {
+      [lead] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+    }
+  }
   if (lead) await flagHighValueLead(lead);
-  res.status(201).json(CreateLeadResponse.parse(lead));
+  // Never echo pre-existing identity data back to an anonymous visitor: the
+  // response carries only what this submission itself provided.
+  const safeLead = {
+    ...lead,
+    name: fields.name,
+    cpfCnpj: fields.cpfCnpj ?? null,
+    customerType: fields.customerType,
+    state: fields.state,
+    city: fields.city,
+    averageBill: fields.averageBill,
+  };
+  res.status(201).json(CreateLeadResponse.parse(safeLead));
 });
 
 router.use(requireAuth);
