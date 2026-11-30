@@ -84,7 +84,7 @@ router.post("/leads", async (req, res): Promise<void> => {
   // the lead (or the bot) already provided, since these flow into contracts.
   const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
   const fillIfBlank = <K extends keyof typeof fields>(key: K) =>
-    existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== ""
+    existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome"
       ? undefined
       : fields[key];
   let lead: typeof leadsTable.$inferSelect | undefined;
@@ -95,7 +95,13 @@ router.post("/leads", async (req, res): Promise<void> => {
       estimatedMonthlySavings: fields.estimatedMonthlySavings,
       estimatedAnnualSavings: fields.estimatedAnnualSavings,
     };
+    const typeMismatch =
+      existing.customerType &&
+      parsed.data.customerType &&
+      existing.customerType.toLowerCase() !== parsed.data.customerType.toLowerCase();
     for (const key of ["name","customerType","cpfCnpj","company","jobTitle","segment","unitCount","state","city","distributor","averageBill"] as const) {
+      if (key === "cpfCnpj" && typeMismatch) continue;
+      if (key === "customerType" && existing.customerType) continue;
       const v = fillIfBlank(key as keyof typeof fields);
       if (v !== undefined) updates[key] = v;
     }
@@ -111,7 +117,18 @@ router.post("/leads", async (req, res): Promise<void> => {
     }
   }
   if (lead) await flagHighValueLead(lead);
-  res.status(201).json(CreateLeadResponse.parse(lead));
+  // Never echo pre-existing identity data back to an anonymous visitor: the
+  // response carries only what this submission itself provided.
+  const safeLead = {
+    ...lead,
+    name: fields.name,
+    cpfCnpj: fields.cpfCnpj ?? null,
+    customerType: fields.customerType,
+    state: fields.state,
+    city: fields.city,
+    averageBill: fields.averageBill,
+  };
+  res.status(201).json(CreateLeadResponse.parse(safeLead));
 });
 
 router.use(requireAuth);
