@@ -35,7 +35,7 @@ export const ICMS_BY_STATE: Record<string, number> = {
   AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 18, RN: 20, SE: 20,
 };
 
-/** Regra do Marconi (30/11/2026): em Pernambuco e no Pará as usinas parceiras têm até
+/** Regra do Marconi (30/11/2026): em Pernambuco as usinas parceiras têm até
  * 1 MW, então o desconto é cheio — 20% sem fidelidade e 25% com fidelidade,
  * independente do prazo. Nos demais estados as usinas são maiores que 1 MW e o
  * ICMS do estado sai do desconto nominal do tempo de contrato. */
@@ -44,7 +44,7 @@ export function effectiveDiscountPercent(
   state: string | null | undefined,
   withFidelity = true,
 ): number {
-  if (state === "PE" || state === "PA") return withFidelity ? 25 : 20;
+  if (state === "PE") return withFidelity ? 25 : 20;
   const nominal = discountPercentForYears(contractYears);
   const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
   return Math.max(0, Math.round((nominal - icms) * 10) / 10);

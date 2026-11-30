@@ -20,7 +20,7 @@ function brl(v: number): string {
 }
 
 export function planLabel(contractYears: number | null, state: string | null): string {
-  if (state === "PE" || state === "PA") return (contractYears ?? 1) >= 1 ? "Com fidelidade de 1 ano" : "Sem fidelidade";
+  if (state === "PE") return (contractYears ?? 1) >= 1 ? "Com fidelidade de 1 ano" : "Sem fidelidade";
   const y = contractYears ?? 1;
   if (y >= 4) return "Contrato de mais de 3 anos";
   return "Contrato de " + y + (y === 1 ? " ano" : " anos");
@@ -63,7 +63,7 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const pct = effectiveDiscountPercent(data.contractYears ?? 1, data.state);
   const pctTxt = String(pct).replace(".", ",");
   const plano = planLabel(data.contractYears, data.state);
-  const prazo = (data.state === "PE" || data.state === "PA") && (data.contractYears ?? 1) < 1
+  const prazo = data.state === "PE" && (data.contractYears ?? 1) < 1
     ? "4.1. O presente contrato vigora por prazo indeterminado, sem fidelidade, podendo ser rescindido por qualquer das partes com aviso prévio de 60 (sessenta) dias, respeitados os ciclos de faturamento em curso."
     : "4.1. O presente contrato vigora pelo prazo mínimo de fidelidade indicado na CLÁUSULA 3, contado do início da compensação de créditos, renovando-se automaticamente por igual período salvo manifestação contrária com 60 (sessenta) dias de antecedência.\n\n4.2. A rescisão antecipada por iniciativa do ADERENTE antes do término do prazo de fidelidade sujeita-se a multa compensatória correspondente a 20% (vinte por cento) do valor estimado das mensalidades vincendas, limitada a 3 (três) mensalidades médias.";
   const clauses: [string, string][] = [
