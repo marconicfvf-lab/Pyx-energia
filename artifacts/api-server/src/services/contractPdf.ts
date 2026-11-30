@@ -20,7 +20,8 @@ function brl(v: number): string {
 }
 
 export function planLabel(contractYears: number | null, state: string | null): string {
-  if (state === "PE" || state === "PA") return (contractYears ?? 1) >= 1 ? "Com fidelidade de 1 ano" : "Sem fidelidade";
+  if ((contractYears ?? 1) < 1) return "Sem fidelidade";
+  if (state === "PE" && (contractYears ?? 1) <= 1) return "Com fidelidade de 1 ano";
   const y = contractYears ?? 1;
   if (y >= 4) return "Contrato de mais de 3 anos";
   return "Contrato de " + y + (y === 1 ? " ano" : " anos");
@@ -56,14 +57,24 @@ function partyLines(data: ContractData): string {
   return "ADERENTE: " + (data.name ?? "(a informar)") + ", " + tipo + ", " + (data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF") + " nº " + docNum + ", domiciliado em " + cidade + ", titular da unidade consumidora de baixa tensão informada na fatura anexada.";
 }
 
+/** Prazo efetivo do contrato conforme a usina: Conecta e Joa só oferecem
+ * fidelidade de 1 ano — um prazo maior herdado da simulação não pode virar exigência. */
+function contractYearsFor(data: ContractData): number {
+  const y = data.contractYears ?? 1;
+  if (y < 1) return 0;
+  if (data.generatorName === "Conecta Energia" || data.generatorName === "Joa Energia") return 1;
+  return y;
+}
+
 export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
   const ref = simulationReference(data.leadId);
   head(d, "CONTRATO DE ADESÃO À GERAÇÃO COMPARTILHADA DE ENERGIA", ref);
-  const pct = partnerNominalDiscount(data.generatorName ?? null, data.contractYears ?? 1, data.state);
+  const years = contractYearsFor(data);
+  const pct = partnerNominalDiscount(data.generatorName ?? null, years, data.state);
   const pctTxt = String(pct).replace(".", ",");
-  const plano = planLabel(data.contractYears, data.state);
-  const prazo = (data.state === "PE" || data.state === "PA") && (data.contractYears ?? 1) < 1
+  const plano = planLabel(years, data.state);
+  const prazo = years < 1
     ? "4.1. O presente contrato vigora por prazo indeterminado, sem fidelidade, podendo ser rescindido por qualquer das partes com aviso prévio de 60 (sessenta) dias, respeitados os ciclos de faturamento em curso."
     : "4.1. O presente contrato vigora pelo prazo mínimo de fidelidade indicado na CLÁUSULA 3, contado do início da compensação de créditos, renovando-se automaticamente por igual período salvo manifestação contrária com 60 (sessenta) dias de antecedência.\n\n4.2. A rescisão antecipada por iniciativa do ADERENTE antes do término do prazo de fidelidade sujeita-se a multa compensatória correspondente a 20% (vinte por cento) do valor estimado das mensalidades vincendas, limitada a 3 (três) mensalidades médias.";
   const clauses: [string, string][] = [
@@ -91,13 +102,14 @@ export async function buildTermoPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
   const ref = simulationReference(data.leadId);
   head(d, "TERMO DE ADESÃO E RESUMO DO PLANO", ref);
-  const pct = partnerNominalDiscount(data.generatorName ?? null, data.contractYears ?? 1, data.state);
+  const years = contractYearsFor(data);
+  const pct = partnerNominalDiscount(data.generatorName ?? null, years, data.state);
   const rows: [string, string][] = [
     ["Aderente", data.name ?? "(a informar)"],
     [data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF", data.cpfCnpj ?? "(a informar)"],
     ["Cidade/UF", [data.city, data.state].filter(Boolean).join("/") || "(a informar)"],
     ["Conta média informada", brl(data.averageBill)],
-    ["Plano", planLabel(data.contractYears, data.state)],
+    ["Plano", planLabel(years, data.state)],
     ["Desconto sobre a energia compensada", String(pct).replace(".", ",") + "%"],
     ["Referência da simulação", ref],
   ];

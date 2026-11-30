@@ -585,14 +585,21 @@ async function sendContractAndTermo(params: {
         else if (hasCom && !hasSem && (!temNao || aceiteIdiomatico)) plano = 1;
         // Na Altis o plano é por tempo de contrato, não com/sem fidelidade.
         if (plano == null && generator === "Altis Energia") {
-          const anosMatch = /(\d)\s*anos?\b/i.exec(input.text);
-          if (anosMatch && Number(anosMatch[1]) >= 1 && Number(anosMatch[1]) <= 10 && !temNao) plano = Number(anosMatch[1]);
-          else if (/mais de 3 anos|acima de 3 anos/i.test(input.text) && !temNao) plano = 4;
+          const pctPlano: Record<string, number> = { "25": 1, "30": 2, "35": 3, "40": 4, "20": 0 };
+          const pctMencionado = /(?:^|[^\d])(40|35|30|25|20)\s*%/.exec(input.text);
+          if (plano == null && pctMencionado && !temNao) plano = pctPlano[pctMencionado[1]];
+          const temMaisDe3 = /mais de 3 anos|acima de 3 anos/i.test(input.text);
+          const anosMatch = /(\d)\s*anos?\b/i.exec(input.text.replace(/mais de 3 anos|acima de 3 anos/i, ""));
+          const temDigitos = Boolean(anosMatch);
+          if (temMaisDe3 && temDigitos) plano = null; // duas faixas citadas (correção) — ambíguo, pergunta
+          else if (temMaisDe3 && !temNao) plano = 4;
+          else if (temDigitos && Number(anosMatch![1]) >= 1 && Number(anosMatch![1]) <= 10 && !temNao) plano = Number(anosMatch![1]);
         }
         if (confirmPendente && plano == null) {
           // A confirmação já foi pedida e a resposta não é um plano inequívoco
           // ("vou pensar", assunto paralelo): não emite contrato — a Sofia segue a conversa.
-        } else if ((mencionaFidelidade && plano == null) || (generator === "Altis Energia" && plano == null && /\d\s*anos?\b|fidelidade/i.test(input.text) && temNao)) {
+        } else if ((mencionaFidelidade && plano == null)
+          || (generator === "Altis Energia" && plano == null && /(\d\s*anos?\b|fidelidade|mais de 3|acima de 3)/i.test(input.text))) {
           const askPlan = generator === "Altis Energia"
             ? "[CONFIRMA-PLANO] Anotado: Altis Energia! Só pra eu gerar o contrato certinho: você prefere contrato de 1 ano (25%), 2 anos (30%), 3 anos (35%) ou mais de 3 anos (40%)?"
             : "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
@@ -611,9 +618,7 @@ async function sendContractAndTermo(params: {
           // resposta não-inequívoca após pedido de confirmação: não emite nada
         } else {
         const planoUpdate: Record<string, unknown> = {};
-        if (plano === 0) planoUpdate.contractYears = 0;
-        else if (plano === 1 && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
-        else if (plano != null && plano > 1) planoUpdate.contractYears = plano;
+        if (plano != null) planoUpdate.contractYears = plano;
         if (choice || Object.keys(planoUpdate).length > 0) {
           await db.update(leadsTable).set({ ...(choice ? { generatorName: choice } : {}), ...planoUpdate }).where(eq(leadsTable.id, lead.id));
         }
