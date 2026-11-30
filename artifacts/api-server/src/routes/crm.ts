@@ -83,8 +83,11 @@ router.post("/leads", async (req, res): Promise<void> => {
   // Identity fields only fill blanks — a public form can never overwrite data
   // the lead (or the bot) already provided, since these flow into contracts.
   const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+  const stateConflict = Boolean(existing?.state && parsed.data.state && existing.state !== parsed.data.state);
   const fillIfBlank = <K extends keyof typeof fields>(key: K) =>
-    existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome" && (existing as Record<string, unknown>)[key] !== "Outra"
+    key === "distributor" && stateConflict
+      ? undefined
+      : existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome" && (key !== "distributor" || (existing as Record<string, unknown>)[key] !== "Outra")
       ? undefined
       : fields[key];
   let lead: typeof leadsTable.$inferSelect | undefined;
