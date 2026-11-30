@@ -606,11 +606,16 @@ async function sendContractAndTermo(params: {
           "[ESCOLHA-USINA] Antes de eu gerar seu contrato: no seu estado atendemos com duas usinas parceiras — " +
           partners.join(" ou ") +
           ". Qual você prefere?";
+        let askProviderMessageId: string | undefined;
         if (input.channel === "whatsapp") {
           const sentAsk = await sendWhatsApp(phone, ask.replace("[ESCOLHA-USINA] ", ""));
           if (!sentAsk.ok) logger.error({ phone, error: sentAsk.error }, "Falha ao enviar pergunta da usina no WhatsApp");
+          askProviderMessageId = sentAsk.providerMessageId;
         }
-        await recordMessage(conversation.id, "saida", ask, { fromAgent: true });
+        await recordMessage(conversation.id, "saida", ask, {
+          fromAgent: true,
+          ...(askProviderMessageId ? { providerMessageId: askProviderMessageId } : {}),
+        });
         return { conversation, reply: ask.replace("[ESCOLHA-USINA] ", ""), handoff: false, leadId: lead.id };
       }
       if (!lead.generatorName && generator) {
@@ -659,6 +664,9 @@ async function sendContractAndTermo(params: {
     if (result.extracted.city && !lead.city) updates.city = result.extracted.city;
     if (result.extracted.customerType && !lead.customerType) {
       updates.customerType = result.extracted.customerType;
+    }
+    if (result.extracted.state && !lead.state) {
+      updates.state = result.extracted.state;
     }
     if (result.extracted.distributor && !lead.distributor) {
       updates.distributor = result.extracted.distributor;

@@ -13,9 +13,17 @@ export function partnersForState(state: string | null | undefined): string[] {
 }
 
 export function matchPartnerChoice(text: string, options: string[]): string | null {
+  const hits: { partner: string; index: number; negated: boolean }[] = [];
   for (const partner of options) {
     const brand = partner.split(" ")[0];
-    if (new RegExp("\\b" + brand + "\\b", "i").test(text)) return partner;
+    const re = new RegExp("\\b" + brand + "\\b", "gi");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const antes = text.slice(Math.max(0, m.index - 30), m.index);
+      const mesmaOracao = antes.split(/[.!?;\n]/).pop() ?? antes;
+      hits.push({ partner, index: m.index, negated: /\bn[aã]o\b/i.test(mesmaOracao) });
+    }
   }
-  return null;
+  hits.sort((a, b) => a.index - b.index);
+  return hits.find((h) => !h.negated)?.partner ?? null;
 }
