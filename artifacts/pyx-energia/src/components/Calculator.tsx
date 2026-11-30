@@ -13,6 +13,8 @@ import {
   MINIMUM_KWH_BY_CONNECTION,
   parseBillInput,
   quoteSavings,
+  effectiveDiscountPercent,
+  JOA_ONLY_STATES,
 } from "@/lib/pricing";
 
 const SLIDER_MIN = 500;
@@ -69,7 +71,8 @@ export function Calculator() {
   // Monthly and annual come from the same quote and update in the same render.
   // A deferred counter on only the monthly figure restarts on every keystroke
   // and can show a few hundred reais while the year total is already final.
-  const isPE = state === "PE" || state === "PA";
+  const isPE = state === "PE";
+  const fidelityPlans = isPE || JOA_ONLY_STATES.has(state);
   const stateInfo = STATE_INFO[state] ?? STATE_INFO.PE;
   const selectState = (uf: BrazilState) => {
     if (uf === state) return;
@@ -78,6 +81,12 @@ export function Calculator() {
     if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
   };
   const quote = quoteSavings(bill, connection, contractYears, state, contractYears >= 1);
+  const fidelityOptions = isPE
+    ? PE_CONTRACT_OPTIONS
+    : [
+        { value: 0, label: "Sem fidelidade · até " + effectiveDiscountPercent(0, state, false) + "% de desconto" },
+        { value: 1, label: "Com fidelidade · até " + effectiveDiscountPercent(1, state, true) + "% de desconto" },
+      ];
   const discountPercent = quote.discountPercent;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
@@ -105,7 +114,7 @@ export function Calculator() {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const planText = isPE
+    const planText = fidelityPlans
       ? contractYears >= 1
         ? "quero o desconto de 25% com fidelidade"
         : "quero o desconto de 20% sem fidelidade"
@@ -254,7 +263,7 @@ export function Calculator() {
               onChange={(event) => setContractYears(Number(event.target.value))}
               className="h-10 rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
             >
-              {(isPE ? PE_CONTRACT_OPTIONS : CONTRACT_OPTIONS).map((option) => (
+              {(fidelityPlans ? fidelityOptions : CONTRACT_OPTIONS).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

@@ -39,15 +39,23 @@ export const ICMS_BY_STATE: Record<string, number> = {
  * 1 MW, então o desconto é cheio — 20% sem fidelidade e 25% com fidelidade,
  * independente do prazo. Nos demais estados as usinas são maiores que 1 MW e o
  * ICMS do estado sai do desconto nominal do tempo de contrato. */
+/** Estados onde a única parceira é a Joa: o produto é 20% sem fidelidade /
+ * 25% com fidelidade, nominal menos ICMS. A tabela por prazo (até 40%) só existe
+ * onde a Altis opera (PE/BA/CE/RN); em PE o padrão é a Conecta, isenta de ICMS. */
+export const JOA_ONLY_STATES = new Set(["AL", "SE", "PI", "GO", "PA"]);
+
 export function effectiveDiscountPercent(
   contractYears: number,
   state: string | null | undefined,
   withFidelity = true,
 ): number {
-  if (state === "PE" || state === "PA") return withFidelity ? 25 : 20;
-  const nominal = discountPercentForYears(contractYears);
+  const fid = withFidelity && contractYears >= 1;
+  const round1 = (v: number) => Math.max(0, Math.round(v * 10) / 10);
   const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
-  return Math.max(0, Math.round((nominal - icms) * 10) / 10);
+  if (state === "PE") return fid ? 25 : 20;
+  if (state && JOA_ONLY_STATES.has(state)) return round1((fid ? 25 : 20) - icms);
+  const nominal = discountPercentForYears(contractYears);
+  return round1(nominal - icms);
 }
 
 /**
