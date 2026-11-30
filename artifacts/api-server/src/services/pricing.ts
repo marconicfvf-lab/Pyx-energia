@@ -36,7 +36,7 @@ export function effectiveDiscountPercent(
   state: string | null | undefined,
   withFidelity = true,
 ): number {
-  if (state === "PE") return withFidelity ? 25 : 20;
+  if (state === "PE") return withFidelity && contractYears >= 1 ? 25 : 20;
   const nominal = discountPercentForYears(contractYears);
   const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
   return Math.max(0, Math.round((nominal - icms) * 10) / 10);

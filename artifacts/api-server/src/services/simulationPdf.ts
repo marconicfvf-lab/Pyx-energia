@@ -8,6 +8,7 @@ export interface SimulationData {
   averageBill: number;
   customerType: string | null;
   contractYears?: number | null;
+  state?: string | null;
 }
 
 export function simulationReference(leadId: number): string {
@@ -23,7 +24,7 @@ function formatBRL(value: number): string {
  * simulation the client approved. */
 export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
   const years = data.contractYears ?? 1;
-  const savings = estimateSavings(data.averageBill, years);
+  const savings = estimateSavings(data.averageBill, years, data.state);
   const reference = simulationReference(data.leadId);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 56 });

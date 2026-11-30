@@ -25,6 +25,7 @@ export interface AgentKnownLead {
   distributor?: string | null;
   averageBill?: number | null;
   contractYears?: number | null;
+  state?: string | null;
 }
 
 export interface AgentTurn {
@@ -39,6 +40,7 @@ export interface AgentExtraction {
   distributor?: string;
   averageBill?: number;
   contractYears?: number | null;
+  state?: string | null;
 }
 
 export interface AgentResult {
@@ -103,7 +105,7 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor; nesse caso avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
     `Dados já conhecidos: ${JSON.stringify(known)}.`,
     known.averageBill
-      ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill).annual)} por ano. Use exatamente esses valores.`
+      ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill, known.contractYears ?? 1, known.state).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill, known.contractYears ?? 1, known.state).annual)} por ano. Use exatamente esses valores.`
       : "Você ainda não sabe o valor da conta deste lead: pergunte e não apresente nenhuma estimativa de economia até receber o valor.",
     "Nunca invente dados do cliente. Só cite o valor da conta, a cidade ou a economia se esses dados estiverem na lista de dados conhecidos ou tiverem sido informados pelo lead nesta conversa; caso contrário, pergunte.",
   ].join("\n");
@@ -260,6 +262,8 @@ function extractFields(
   }
   const bill = resolveBill(message);
   if (bill && !known.averageBill) extracted.averageBill = bill;
+  const ufMatch = /\b(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)\b/.exec(message.toUpperCase());
+  if (ufMatch && !extracted.state) extracted.state = ufMatch[1];
   // Questions are not choices ("quanto fica o de 3 anos?"), and a later
   // declarative mention corrects an earlier one.
   if (!/\?\s*$/.test(message.trim())) {
@@ -269,6 +273,7 @@ function extractFields(
       if (years >= 1 && years <= 10) extracted.contractYears = years;
     }
     if (/mais de 3 anos|acima de 3 anos/i.test(message)) extracted.contractYears = 4;
+    if (/sem fidelidade/i.test(message)) extracted.contractYears = 0;
   }
   if (/cnpj|empresa|comercio|comércio|loja|industria|indústria/i.test(message)) {
     extracted.customerType = "CNPJ";
@@ -378,7 +383,7 @@ function scriptedReply(
       qualified: false,
     };
   }
-  const savings = estimateSavings(averageBill, known.contractYears ?? extracted.contractYears ?? 1);
+  const savings = estimateSavings(averageBill, known.contractYears ?? extracted.contractYears ?? 1, known.state ?? extracted.state);
   if (known.hasPhone === false) {
     return {
       reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano). Me passa seu WhatsApp com DDD que eu envio a proposta e os próximos passos.`,

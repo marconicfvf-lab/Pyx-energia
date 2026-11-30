@@ -128,7 +128,7 @@ export default function Empresas() {
       return;
     }
 
-    const monthlySavings = estimateMonthlySavings(averageBill);
+    const monthlySavings = estimateMonthlySavings(averageBill, undefined, 1, state);
     const searchParams = new URLSearchParams(window.location.search);
     const campaign = searchParams.get("utm_campaign");
     const source = searchParams.get("utm_source");
@@ -280,7 +280,7 @@ export default function Empresas() {
               </div>
               <div className="space-y-3 md:hidden">
                 {SAMPLE_BILLS.map((sampleBill) => {
-                  const monthlySavings = estimateMonthlySavings(sampleBill);
+                  const monthlySavings = estimateMonthlySavings(sampleBill, undefined, 1, "PE");
                   return (
                     <article
                       key={sampleBill}
@@ -319,7 +319,7 @@ export default function Empresas() {
                   </thead>
                   <tbody>
                     {SAMPLE_BILLS.map((sampleBill) => {
-                      const monthlySavings = estimateMonthlySavings(sampleBill);
+                      const monthlySavings = estimateMonthlySavings(sampleBill, undefined, 1, "PE");
                       return (
                         <tr key={sampleBill} className="border-b border-white/5 last:border-0">
                           <td className="px-3 py-4 font-medium text-foreground">
