@@ -104,7 +104,9 @@ router.post("/leads", async (req, res): Promise<void> => {
       existing.customerType.toLowerCase() !== parsed.data.customerType.toLowerCase();
     if (typeMismatch) {
       updates.customerType = parsed.data.customerType;
-      updates.cpfCnpj = fields.cpfCnpj;
+      // Without a document matching the new type, drop the old number — a CPF
+      // must never be printed as CNPJ (or vice-versa) on legal documents.
+      updates.cpfCnpj = fields.cpfCnpj ?? null;
     }
     for (const key of ["name","customerType","cpfCnpj","company","jobTitle","segment","unitCount","state","city","distributor","averageBill"] as const) {
       if (key === "customerType" && (existing.customerType || typeMismatch)) continue;
