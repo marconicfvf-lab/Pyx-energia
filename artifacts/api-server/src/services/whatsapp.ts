@@ -7,11 +7,24 @@ export interface SendResult {
   error?: string;
 }
 
+export interface InboundMedia {
+  mimeType: string;
+  fileName?: string;
+  caption?: string;
+  /** Base64 content when the provider embeds it in the webhook payload. */
+  base64?: string;
+  /** Meta Cloud media id, downloaded through the Graph API. */
+  cloudMediaId?: string;
+  /** Evolution message key, used to ask the instance for the base64 content. */
+  evolutionMessageKey?: Record<string, unknown>;
+}
+
 export interface InboundMessage {
   phone: string;
   text: string;
   displayName?: string;
   providerMessageId?: string;
+  media?: InboundMedia;
   /**
    * True when the message was sent by the PYX number itself (typed on the
    * phone or in WhatsApp Web), so it is mirrored as outbound, not answered.
@@ -81,6 +94,51 @@ export async function sendWhatsApp(phone: string, text: string): Promise<SendRes
   }
 }
 
+/**
+ * Resolves the actual bytes of an inbound media. Evolution only embeds base64
+ * in the webhook when the instance is configured to, so the fallback is the
+ * instance API; the Cloud API always requires the two-step Graph download.
+ */
+export async function downloadInboundMedia(media: InboundMedia): Promise<Buffer | null> {
+  try {
+    if (media.base64) {
+      return Buffer.from(media.base64, "base64");
+    }
+    if (media.cloudMediaId) {
+      if (!env.cloudAccessToken) return null;
+      const metaResponse = await fetch(
+        `https://graph.facebook.com/v21.0/${media.cloudMediaId}`,
+        { headers: { authorization: `Bearer ${env.cloudAccessToken}` } },
+      );
+      if (!metaResponse.ok) return null;
+      const meta = (await metaResponse.json()) as { url?: string };
+      if (!meta.url) return null;
+      const fileResponse = await fetch(meta.url, {
+        headers: { authorization: `Bearer ${env.cloudAccessToken}` },
+      });
+      if (!fileResponse.ok) return null;
+      return Buffer.from(await fileResponse.arrayBuffer());
+    }
+    if (media.evolutionMessageKey) {
+      if (!env.evolutionBaseUrl || !env.evolutionApiKey || !env.evolutionInstance) return null;
+      const url = `${env.evolutionBaseUrl.replace(/\/$/, "")}/chat/getBase64FromMediaMessage/${env.evolutionInstance}`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: env.evolutionApiKey },
+        body: JSON.stringify({ message: { key: media.evolutionMessageKey }, convertToMp4: false }),
+      });
+      if (!response.ok) return null;
+      const payload = (await response.json()) as { base64?: string };
+      if (!payload.base64) return null;
+      return Buffer.from(payload.base64, "base64");
+    }
+    return null;
+  } catch (error) {
+    logger.error({ err: error }, "Falha ao baixar mídia do WhatsApp");
+    return null;
+  }
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
@@ -100,8 +158,33 @@ export function parseInbound(payload: Record<string, unknown>): InboundMessage |
     const message = asRecord(evolutionData["message"]);
     const extended = asRecord(message["extendedTextMessage"]);
     const text = readString(message, "conversation") ?? readString(extended, "text");
-    if (!text) return null;
     const fromMe = evolutionKey["fromMe"] === true;
+    // Photos and PDFs arrive as imageMessage/documentMessage. The base64 only
+    // comes along when the instance is configured to embed it; otherwise the
+    // message key is enough to ask the instance for the content later.
+    const mediaMessage = asRecord(message["imageMessage"]).mimetype
+      ? asRecord(message["imageMessage"])
+      : asRecord(message["documentMessage"]).mimetype
+        ? asRecord(message["documentMessage"])
+        : undefined;
+    if (mediaMessage) {
+      return {
+        phone: remoteJid.split("@")[0],
+        text: readString(mediaMessage, "caption") ?? "[arquivo]",
+        ...(fromMe ? {} : { displayName: readString(evolutionData, "pushName") }),
+        providerMessageId: readString(evolutionKey, "id"),
+        media: {
+          mimeType: readString(mediaMessage, "mimetype") ?? "application/octet-stream",
+          ...(readString(mediaMessage, "fileName") ? { fileName: readString(mediaMessage, "fileName") } : {}),
+          ...(readString(mediaMessage, "caption") ? { caption: readString(mediaMessage, "caption") } : {}),
+          ...(readString(evolutionData, "base64") ?? readString(message, "base64")
+            ? { base64: (readString(evolutionData, "base64") ?? readString(message, "base64")) as string }
+            : { evolutionMessageKey: evolutionKey }),
+        },
+        fromMe,
+      };
+    }
+    if (!text) return null;
     return {
       phone: remoteJid.split("@")[0],
       text,
@@ -129,6 +212,27 @@ export function parseInbound(payload: Record<string, unknown>): InboundMessage |
           text: body,
           displayName: readString(profile, "name"),
           providerMessageId: readString(message, "id"),
+          fromMe: false,
+        };
+      }
+      // Media messages carry the content as a Graph API media id instead of text.
+      const mediaKind = readString(message, "type");
+      const mediaPayload =
+        mediaKind === "image" || mediaKind === "document" ? asRecord(message[mediaKind]) : undefined;
+      if (mediaPayload && from) {
+        const profile = asRecord(asRecord(contacts[0])["profile"]);
+        const mediaId = readString(mediaPayload, "id");
+        return {
+          phone: from,
+          text: readString(mediaPayload, "caption") ?? "[arquivo]",
+          displayName: readString(profile, "name"),
+          providerMessageId: readString(message, "id"),
+          media: {
+            mimeType: readString(mediaPayload, "mime_type") ?? "application/octet-stream",
+            ...(readString(mediaPayload, "filename") ? { fileName: readString(mediaPayload, "filename") } : {}),
+            ...(readString(mediaPayload, "caption") ? { caption: readString(mediaPayload, "caption") } : {}),
+            ...(mediaId ? { cloudMediaId: mediaId } : {}),
+          },
           fromMe: false,
         };
       }

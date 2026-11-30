@@ -5,6 +5,7 @@ import {
   conversationsTable,
   db,
   followUpTasksTable,
+  leadDocumentsTable,
   leadsTable,
   messagesTable,
   optOutsTable,
@@ -17,9 +18,63 @@ import { flagHighValueLead } from "./highValue";
 import { extractPhone } from "./phone";
 import { estimateSavings } from "./pricing";
 import { sendWhatsApp } from "./whatsapp";
+import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
-const OPT_OUT_PATTERN = /^\s*(sair|parar|pare|stop|descadastrar|nao quero|não quero)\b/i;
+// Stop-words need a word boundary ("parece" is not "pare"). "Não quero" only
+// counts when it is the whole message or the objection is about RECEIVING or
+// BEING contacted — "não quero continuar recebendo" and "não quero que me
+// chamem" are opt-outs, while "não quero enviar meu RG por mensagem" is the
+// customer talking about what they send, not about stopping contact.
+const OPT_OUT_PATTERN =
+  /^\s*(?:(?:sair|parar|pare|stop|descadastrar)\b|n[ãa]o quero(?:(?:\s+mais)?\s*[!.]*$|\b[\s\S]{0,80}(?:receb(?:er|endo|a)|me (?:cham|mand|lig|envi|incomod|contat|procur|importun|perturb)\w*|(?:mais|nenhuma|nem)\s+mensag|mensag\w*\s+de\s+(?:voc|vcs)|contato|propaganda)))/i;
+
+// Regex only settles the clear-cut cases. Messages starting with a negation
+// that the pattern does not settle are classified by Gemini, because opt-out
+// intent is a language problem, not a pattern problem; when Gemini is
+// unavailable the safe default is to keep the conversation open.
+const OPT_OUT_MAYBE = /^\s*(n[ãa]o\b|me (tira|exclu|remov|apag)|chega\b)/i;
+
+async function isOptOutMessage(text: string): Promise<boolean> {
+  if (OPT_OUT_PATTERN.test(text)) return true;
+  if (!OPT_OUT_MAYBE.test(text) || !env.geminiApiKey) return false;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.geminiModel}:generateContent`;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.geminiApiKey },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text:
+                  "Um cliente de energia solar mandou a mensagem abaixo no WhatsApp da empresa. " +
+                  "Responda apenas SIM se ele está pedindo para a empresa parar de mandar mensagens " +
+                  "ou de entrar em contato com ele (descadastro), e NÃO para qualquer outro caso: " +
+                  "recusa de enviar documentos, de pagar taxa, comentário sobre algo que recebeu, etc. " +
+                  "Mensagem: " + JSON.stringify(text),
+              },
+            ],
+          },
+        ],
+        generationConfig: { temperature: 0, maxOutputTokens: 8 },
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return false;
+    const payload = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const answer = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    return /^\s*sim\b/i.test(answer);
+  } catch (error) {
+    logger.warn({ err: error }, "Classificação de descadastro indisponível");
+    return false;
+  }
+}
+
 const HISTORY_LIMIT = 20;
 const FOLLOW_UP_HOURS = 24;
 const ECHO_SETTLE_MS = 3000;
@@ -186,6 +241,23 @@ async function advanceStage(lead: Lead, stage: Lead["stage"]): Promise<void> {
   });
 }
 
+export interface InboundMediaInput {
+  mimeType: string;
+  fileName?: string;
+  caption?: string;
+  /** Null when the provider download failed; the lead is asked to resend. */
+  content: Buffer | null;
+}
+
+function guessDocumentKind(media: InboundMediaInput): "fatura" | "documento" | "outro" {
+  const hint = `${media.fileName ?? ""} ${media.caption ?? ""}`.toLowerCase();
+  if (/(\brg\b|\bcnh\b|documento|cpf|cnpj|contrato social)/i.test(hint)) return "documento";
+  if (/(fatura|conta)/i.test(hint)) return "fatura";
+  // In this funnel an uncaptioned photo or PDF is almost always the bill.
+  if (/^(image\/|application\/pdf)/.test(media.mimeType)) return "fatura";
+  return "outro";
+}
+
 export async function handleInbound(input: {
   channel: "whatsapp" | "site";
   contactKey: string;
@@ -193,6 +265,7 @@ export async function handleInbound(input: {
   displayName?: string;
   phone?: string;
   providerMessageId?: string;
+  media?: InboundMediaInput;
 }): Promise<InboundResult> {
   const conversation = await getOrCreateConversation(
     input.channel,
@@ -214,7 +287,7 @@ export async function handleInbound(input: {
       .where(and(eq(contactsTable.phone, phone), eq(contactsTable.status, "enviado")));
   }
 
-  if (phone && OPT_OUT_PATTERN.test(input.text)) {
+  if (phone && (await isOptOutMessage(input.text))) {
     await registerOptOut(phone);
     const reply = "Tudo bem, não vamos mais te enviar mensagens. Obrigado!";
     await db
@@ -245,6 +318,61 @@ export async function handleInbound(input: {
       lead.phone = phone;
       phoneAttached = true;
     }
+  }
+
+  if (input.media && lead) {
+    const media = input.media;
+    const kind = guessDocumentKind(media);
+    let stored = false;
+    if (media.content) {
+      await db.insert(leadDocumentsTable).values({
+        leadId: lead.id,
+        kind,
+        mimeType: media.mimeType,
+        ...(media.fileName ? { fileName: media.fileName } : {}),
+        ...(media.caption ? { caption: media.caption } : {}),
+        content: media.content,
+        ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
+      });
+      stored = true;
+      const sizeKb = Math.max(1, Math.round(media.content.length / 1024));
+      await db.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: `${kind === "fatura" ? "Fatura recebida" : kind === "documento" ? "Documento recebido" : "Arquivo recebido"} pelo WhatsApp (${media.mimeType}, ${sizeKb} KB).`,
+      });
+      if (kind === "fatura") {
+        await advanceStage(lead, "fatura");
+      }
+      // The team needs to know a file arrived: the fatura analysis and the
+      // contract are human work in the current operation.
+      if (env.alertWhatsapp) {
+        await sendWhatsApp(
+          env.alertWhatsapp,
+          `${kind === "fatura" ? "Fatura" : "Documento"} novo de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+        );
+      }
+    }
+    if (!conversation.botEnabled || conversation.status === "humano") {
+      return { conversation, reply: null, handoff: true, leadId: lead.id };
+    }
+    const reply = !stored
+      ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
+      : kind === "fatura"
+        ? "Fatura recebida! Vou analisar e te mando a simulação real de como vai ficar sua conta. Se ainda não enviou, me manda também um documento com foto (RG ou CNH) — depois disso você recebe o contrato e o termo de adesão."
+        : "Documento recebido, obrigado! Se ainda não mandou, me envia também a foto da última fatura de energia para eu montar a simulação real da sua conta.";
+    let mediaProviderMessageId: string | undefined;
+    if (input.channel === "whatsapp" && phone) {
+      const sent = await sendWhatsApp(phone, reply);
+      if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
+      mediaProviderMessageId = sent.providerMessageId;
+    }
+    await recordMessage(conversation.id, "saida", reply, {
+      fromAgent: true,
+      ...(mediaProviderMessageId ? { providerMessageId: mediaProviderMessageId } : {}),
+    });
+    await scheduleFollowUp(lead.id, "Analisar documentos recebidos", 4);
+    return { conversation, reply, handoff: false, leadId: lead.id };
   }
 
   if (!conversation.botEnabled || conversation.status === "humano") {

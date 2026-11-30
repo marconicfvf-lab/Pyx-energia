@@ -4,7 +4,7 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { handleInbound, recordOutboundEcho } from "../services/conversations";
 import { normalizePhone } from "../services/phone";
-import { parseInbound } from "../services/whatsapp";
+import { downloadInboundMedia, parseInbound } from "../services/whatsapp";
 
 const router: IRouter = Router();
 
@@ -27,7 +27,14 @@ router.get("/webhooks/whatsapp", (req, res): void => {
 });
 
 router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
-  if (env.webhookToken && req.query["token"] !== env.webhookToken) {
+  if (!env.webhookToken) {
+    // Without the token the endpoint is open to forged media and messages, so
+    // it only stays open for local development.
+    if (process.env.NODE_ENV === "production") {
+      res.status(503).json({ error: "Webhook sem token configurado" });
+      return;
+    }
+  } else if (req.query["token"] !== env.webhookToken) {
     res.status(401).json({ error: "Token de webhook inválido" });
     return;
   }
@@ -59,6 +66,7 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
       acknowledge();
       return;
     }
+    const mediaContent = inbound.media ? await downloadInboundMedia(inbound.media) : null;
     await handleInbound({
       channel: "whatsapp",
       contactKey: phone,
@@ -66,6 +74,16 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
       text: inbound.text,
       ...(inbound.displayName ? { displayName: inbound.displayName } : {}),
       ...(inbound.providerMessageId ? { providerMessageId: inbound.providerMessageId } : {}),
+      ...(inbound.media
+        ? {
+            media: {
+              mimeType: inbound.media.mimeType,
+              ...(inbound.media.fileName ? { fileName: inbound.media.fileName } : {}),
+              ...(inbound.media.caption ? { caption: inbound.media.caption } : {}),
+              content: mediaContent,
+            },
+          }
+        : {}),
     });
   } catch (error) {
     logger.error({ err: error }, "Falha ao processar mensagem do WhatsApp");
