@@ -13,7 +13,7 @@ import {
   type Lead,
   type Message,
 } from "@workspace/db";
-import { extractName, runAgent, type AgentTurn } from "./agent";
+import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
 import { flagHighValueLead } from "./highValue";
 import { extractPhone, stripPhones } from "./phone";
 import { estimateSavings } from "./pricing";
@@ -312,11 +312,27 @@ export async function handleInbound(input: {
   const historyForContext = await loadHistory(conversation.id);
   const lastAgentText =
     [...historyForContext].reverse().find((turn) => turn.role === "agente")?.text ?? "";
-  const referralIntake = /indicação registrada/.test(lastAgentText);
-  const representativeIntake = /cadastro de representantes/.test(lastAgentText);
+  // The Gemini phrasing varies, so the intake triggers on any agent message
+  // that speaks of referrals/representatives while asking for contact data,
+  // not only on the exact scripted sentences.
+  const asksContactData =
+    /(me (passa|manda|envia)|pode me (passar|mandar|enviar)|compartilha|whatsapp com ddd)/i.test(
+      lastAgentText,
+    ) && /(nome|telefone|whatsapp|contato|número|numero)/i.test(lastAgentText);
+  const referralIntake =
+    /indicação registrada/.test(lastAgentText) || (/indic/i.test(lastAgentText) && asksContactData);
+  const representativeIntake =
+    /cadastro de representantes/.test(lastAgentText) ||
+    (!referralIntake && /representante|revendedor/i.test(lastAgentText) && asksContactData);
   const phoneInMessage = extractPhone(input.text);
 
-  if (phoneInMessage && (referralIntake || representativeIntake) && lead) {
+  if (
+    phoneInMessage &&
+    (referralIntake || representativeIntake) &&
+    lead &&
+    conversation.botEnabled &&
+    conversation.status !== "humano"
+  ) {
     let reply: string;
     if (referralIntake) {
       const referredName = extractName(stripPhones(input.text)) ?? `Indicação de ${lead.name}`;
@@ -342,6 +358,14 @@ export async function handleInbound(input: {
       });
       reply = `Indicação registrada! A PYX entra em contato com ${referredName.split(" ")[0]} para apresentar as condições. Quando fechar o contrato, sua comissão é garantida.`;
     } else {
+      const repUpdates: Partial<typeof leadsTable.$inferInsert> = {};
+      const candidateName = extractName(stripPhones(input.text));
+      const candidateCity = extractCity(input.text, true);
+      if (candidateName && lead.name === "Contato sem nome") repUpdates.name = candidateName;
+      if (candidateCity && !lead.city) repUpdates.city = candidateCity;
+      if (Object.keys(repUpdates).length > 0) {
+        await db.update(leadsTable).set(repUpdates).where(eq(leadsTable.id, lead.id));
+      }
       await db.insert(activitiesTable).values({
         leadId: lead.id,
         type: "whatsapp",

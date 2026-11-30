@@ -215,7 +215,7 @@ export function extractName(message: string): string | undefined {
 
 const CITY_STOP_WORDS = /^(média|media|torno|conta|valor|mais|menos|cerca|média de|media de)\b/i;
 
-function extractCity(message: string, awaitingCity: boolean): string | undefined {
+export function extractCity(message: string, awaitingCity: boolean): string | undefined {
   const match =
     /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em|fica em|é em)\s+([\p{L}][\p{L}\s']{2,30})/iu.exec(
       message,
