@@ -24,10 +24,18 @@ const CONNECTION_OPTIONS: { value: ConnectionType; label: string }[] = [
   { value: "trifasica", label: "Trifásica" },
 ];
 
+const CONTRACT_OPTIONS: { value: number; label: string }[] = [
+  { value: 1, label: "1 ano · 25% de desconto" },
+  { value: 2, label: "2 anos · 30% de desconto" },
+  { value: 3, label: "3 anos · 35% de desconto" },
+  { value: 4, label: "Mais de 3 anos · 40% de desconto" },
+];
+
 export function Calculator() {
   const [bill, setBill] = useState(2500);
   const [billFocused, setBillFocused] = useState(false);
   const [connection, setConnection] = useState<ConnectionType>(DEFAULT_CONNECTION);
+  const [contractYears, setContractYears] = useState(1);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [customerType, setCustomerType] = useState<"CPF" | "CNPJ">("CPF");
@@ -42,7 +50,7 @@ export function Calculator() {
   // Monthly and annual come from the same quote and update in the same render.
   // A deferred counter on only the monthly figure restarts on every keystroke
   // and can show a few hundred reais while the year total is already final.
-  const quote = quoteSavings(bill, connection);
+  const quote = quoteSavings(bill, connection, contractYears);
   const discountPercent = quote.discountPercent;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
@@ -156,6 +164,23 @@ export function Calculator() {
               className="h-10 rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
             >
               {CONNECTION_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label htmlFor="calculator-contract" className="text-sm font-medium text-foreground">
+              Tempo de contrato
+            </label>
+            <select
+              id="calculator-contract"
+              value={contractYears}
+              onChange={(event) => setContractYears(Number(event.target.value))}
+              className="h-10 rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
+            >
+              {CONTRACT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -310,7 +335,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: 20% de R$ 500 a R$ 3.000, 30% acima de R$ 3.000 até R$ 5.000, 35% acima de R$ 5.000 até R$ 10.000 e 40% acima de R$ 10.000, aplicados sobre a energia compensada. Para chegar aos R$ 10 mil, vale somar as contas de filiais, negócios ou imóveis do mesmo cliente. Da base do desconto ficam de fora a taxa mínima de disponibilidade, a iluminação pública municipal e os impostos; a bandeira tarifária entra na base. Contas acima de R$ 10 mil têm 40% de desconto em Pernambuco e no Ceará. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
+          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Da base ficam de fora apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
         </p>
       </div>
     </div>

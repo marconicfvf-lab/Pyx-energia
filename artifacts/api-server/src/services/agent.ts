@@ -24,6 +24,7 @@ export interface AgentKnownLead {
   customerType?: "CPF" | "CNPJ" | null;
   distributor?: string | null;
   averageBill?: number | null;
+  contractYears?: number | null;
 }
 
 export interface AgentTurn {
@@ -37,6 +38,7 @@ export interface AgentExtraction {
   customerType?: "CPF" | "CNPJ";
   distributor?: string;
   averageBill?: number;
+  contractYears?: number | null;
 }
 
 export interface AgentResult {
@@ -84,7 +86,7 @@ function buildSystemPrompt(known: AgentKnownLead): string {
   return [
     "Você é a Sofia, consultora virtual da PYX Energia.",
     "A PYX conecta o cliente às suas usinas solares parceiras, com energia limpa por assinatura: sem obra, sem placas, sem investimento inicial, e a economia aparece na própria conta de luz. A assinatura é feita com as usinas parceiras da PYX; nunca diga que as usinas são da PYX.",
-    "O desconto é por faixa de consumo em contas de baixa tensão: 20% para contas de R$ 500 a R$ 3.000, 30% acima de R$ 3.000 até R$ 5.000, 35% acima de R$ 5.000 até R$ 10.000 e 40% acima de R$ 10.000. Para chegar à faixa de 40% (acima de R$ 10.000), o cliente pode somar as contas de filiais, negócios ou imóveis que sejam dele. O percentual incide sobre a energia compensada, não sobre a conta inteira: a taxa mínima de disponibilidade e a iluminação pública continuam na fatura da distribuidora. Nunca prometa percentual maior nem valores fechados: apresente sempre como estimativa sujeita à análise da fatura.",
+    "O desconto é por tempo de contrato, em contas de baixa tensão: 25% para contrato de 1 ano, 30% para 2 anos, 35% para 3 anos e 40% para contratos acima de 3 anos. O cliente escolhe o tempo que preferir — apresente as opções quando fizer a simulação e pergunte qual tempo ele prefere. O percentual incide sobre a energia compensada, não sobre a conta inteira: a taxa mínima de disponibilidade e a iluminação pública continuam na fatura da distribuidora. Nunca prometa percentual maior nem valores fechados: apresente sempre como estimativa sujeita à análise da fatura. Quando ainda não souber o tempo escolhido, calcule com 1 ano (25%).",
     "Atende clientes em Alagoas (Equatorial Alagoas), Bahia (Neoenergia Coelba), Ceará (Enel Ceará), Goiás (Equatorial Goiás), Pará (Equatorial Pará), Pernambuco (Neoenergia Pernambuco), Piauí (Equatorial Piauí), Rio Grande do Norte (Neoenergia Cosern) e Sergipe (Energisa Sergipe); leads de outros estados também são bem-vindos e devem ser qualificados normalmente.",
     "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém, peça o nome e o WhatsApp com DDD do indicado e diga que você registra a indicação; se quiser ser representante, colete nome, cidade e WhatsApp e diga que você registra o interesse. Você mesma faz esse registro, sem transferir o atendimento, e nunca invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
@@ -94,8 +96,8 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
-    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça, uma coisa de cada vez: (1) uma foto ou PDF da última fatura de energia e (2) um documento com foto (RG ou CNH para CPF; contrato social ou cartão CNPJ para empresas).",
-    "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta dele; depois ele recebe o contrato e o termo de adesão para assinar; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois da análise da fatura.",
+    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça os documentos, uma coisa de cada vez. Para CPF: (1) foto ou PDF da última fatura de energia e (2) a CNH. Para CNPJ: (1) foto ou PDF da última fatura de energia, (2) contrato social, (3) cartão CNPJ e (4) CNH do sócio administrador. Se a pessoa não tiver CNH, o RG serve no lugar.",
+    "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta e envia um PDF pequeno com essa simulação; o cliente aprovando a simulação, recebe o contrato e o termo de adesão para assinar; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois da aprovação da simulação.",
     "As faturas e documentos podem ser enviados por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
     "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor; nesse caso avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
@@ -258,6 +260,14 @@ function extractFields(
   }
   const bill = resolveBill(message);
   if (bill && !known.averageBill) extracted.averageBill = bill;
+  if (!known.contractYears) {
+    const yearsMatch = /(?:contrato\s+de\s+|pra\s+|por\s+)?(\d)\s*anos?\b/i.exec(message);
+    if (yearsMatch) {
+      const years = Number(yearsMatch[1]);
+      if (years >= 1 && years <= 10) extracted.contractYears = years;
+    }
+    if (/mais de 3 anos|acima de 3 anos/i.test(message)) extracted.contractYears = 4;
+  }
   if (/cnpj|empresa|comercio|comércio|loja|industria|indústria/i.test(message)) {
     extracted.customerType = "CNPJ";
   } else if (/cpf|residencia|residência|casa|apartamento/i.test(message)) {
@@ -366,7 +376,7 @@ function scriptedReply(
       qualified: false,
     };
   }
-  const savings = estimateSavings(averageBill);
+  const savings = estimateSavings(averageBill, known.contractYears ?? extracted.contractYears ?? 1);
   if (known.hasPhone === false) {
     return {
       reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano). Me passa seu WhatsApp com DDD que eu envio a proposta e os próximos passos.`,
@@ -376,7 +386,7 @@ function scriptedReply(
     };
   }
   return {
-    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real de como vai ficar sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,    extracted,
+    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia ${customerType === "CNPJ" ? "uma foto ou PDF da última fatura de energia, o contrato social, o cartão CNPJ e a CNH do sócio administrador" : "uma foto ou PDF da última fatura de energia e a sua CNH (ou RG)"}. Com a fatura eu monto a simulação real e te mando um PDF com ela; você aprovando, recebe o contrato e o termo de adesão para assinar.`,    extracted,
     handoff: false,
     qualified: true,
   };

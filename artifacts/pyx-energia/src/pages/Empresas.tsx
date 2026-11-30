@@ -4,7 +4,7 @@ import { BrazilState, LeadSegment, useCreateLead } from "@workspace/api-client-r
 import { Footer } from "@/components/Footer";
 import { BrandLogo } from "@/components/BrandLogo";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
-import { discountPercentFor, estimateMonthlySavings } from "@/lib/pricing";
+import { discountPercentForYears, estimateMonthlySavings } from "@/lib/pricing";
 import { pages, usePageMeta } from "@/lib/seo";
 import { trackLead, trackWhatsAppClick, withAttribution } from "@/lib/tracking";
 import { whatsappUrl } from "@/lib/whatsapp";
@@ -292,7 +292,7 @@ export default function Empresas() {
                       <dl className="mt-3 space-y-2 text-sm">
                         <div className="flex justify-between gap-4">
                           <dt className="text-muted-foreground">Desconto</dt>
-                          <dd className="text-primary">{discountPercentFor(sampleBill)}%</dd>
+                          <dd className="text-primary">{discountPercentForYears(1)}%</dd>
                         </div>
                         <div className="flex justify-between gap-4">
                           <dt className="text-muted-foreground">Economia/mês</dt>
@@ -326,7 +326,7 @@ export default function Empresas() {
                             {formatCurrency(sampleBill)}
                           </td>
                           <td className="px-3 py-4 text-primary">
-                            {discountPercentFor(sampleBill)}%
+                            {discountPercentForYears(1)}%
                           </td>
                           <td className="px-3 py-4">{formatCurrency(monthlySavings)}</td>
                           <td className="px-3 py-4">{formatCurrency(monthlySavings * 12)}</td>
@@ -337,11 +337,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3). Acima de R$ 10 mil, o desconto de 40%
-                vale para conta única ou para a soma das contas de filiais, negócios ou imóveis do
-                mesmo cliente. A proposta final
-                depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa
-                mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3) com contrato de 1 ano (25%). Com 2, 3 ou mais anos o desconto sobe para 30%, 35% e 40%. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>

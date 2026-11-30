@@ -4,19 +4,21 @@ export interface SavingsEstimate {
   annual: number;
 }
 
-/** Faixas de desconto por valor médio da conta (baixa tensão). */
-export const DISCOUNT_TIERS = [
-  { maxBill: 3000, discountPercent: 20 },
-  { maxBill: 5000, discountPercent: 30 },
-  { maxBill: 10000, discountPercent: 35 },
-  { maxBill: Number.POSITIVE_INFINITY, discountPercent: 40 },
+/** Faixas de desconto por tempo de contrato, em anos (regra do Marconi,
+ * 30/11/2026): quanto mais longo o contrato, maior o desconto. */
+export const CONTRACT_DISCOUNT_TIERS = [
+  { minYears: 4, discountPercent: 40 },
+  { minYears: 3, discountPercent: 35 },
+  { minYears: 2, discountPercent: 30 },
+  { minYears: 1, discountPercent: 25 },
 ] as const;
 
 export const MAX_DISCOUNT_PERCENT = 40;
+export const MIN_DISCOUNT_PERCENT = 25;
 
-export function discountPercentFor(averageBill: number): number {
-  const tier = DISCOUNT_TIERS.find((item) => averageBill <= item.maxBill);
-  return tier ? tier.discountPercent : MAX_DISCOUNT_PERCENT;
+export function discountPercentForYears(contractYears: number): number {
+  const tier = CONTRACT_DISCOUNT_TIERS.find((item) => contractYears >= item.minYears);
+  return tier ? tier.discountPercent : MIN_DISCOUNT_PERCENT;
 }
 
 /**
@@ -36,9 +38,10 @@ export function compensatedEnergyValue(averageBill: number): number {
   return Math.max(0, averageBill - DEFAULT_MINIMUM_KWH * ESTIMATED_TARIFF_PER_KWH - naoEnergia);
 }
 
-/** Single source of truth for the discount offered to a lead. */
-export function estimateSavings(averageBill: number): SavingsEstimate {
-  const discountPercent = discountPercentFor(averageBill);
+/** Single source of truth for the discount offered to a lead. Without a
+ * contract length the estimate stays conservative: one year, 25%. */
+export function estimateSavings(averageBill: number, contractYears = 1): SavingsEstimate {
+  const discountPercent = discountPercentForYears(contractYears);
   const compensated = compensatedEnergyValue(averageBill);
   const monthly = Math.round(compensated * (discountPercent / 100) * 100) / 100;
   return { discountPercent, monthly, annual: Math.round(monthly * 12 * 100) / 100 };

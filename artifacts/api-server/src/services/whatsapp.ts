@@ -254,3 +254,102 @@ export function parseInbound(payload: Record<string, unknown>): InboundMessage |
   }
   return null;
 }
+
+export interface OutboundDocument {
+  content: Buffer;
+  mimeType: string;
+  fileName: string;
+  caption?: string;
+}
+
+async function sendDocumentViaEvolution(phone: string, doc: OutboundDocument): Promise<SendResult> {
+  if (!env.evolutionBaseUrl || !env.evolutionApiKey || !env.evolutionInstance) {
+    return { ok: false, error: "Evolution API não configurada" };
+  }
+  const url = env.evolutionBaseUrl.replace(/\/$/, "") + "/message/sendMedia/" + env.evolutionInstance;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: env.evolutionApiKey },
+    body: JSON.stringify({
+      number: phone,
+      mediatype: "document",
+      mimetype: doc.mimeType,
+      fileName: doc.fileName,
+      caption: doc.caption ?? "",
+      media: doc.content.toString("base64"),
+    }),
+  });
+  if (!response.ok) {
+    return { ok: false, error: "Evolution API " + response.status + ": " + (await response.text()) };
+  }
+  const payload = (await response.json()) as { key?: { id?: string } };
+  return { ok: true, providerMessageId: payload.key?.id };
+}
+
+async function sendDocumentViaCloud(phone: string, doc: OutboundDocument): Promise<SendResult> {
+  if (!env.cloudPhoneNumberId || !env.cloudAccessToken) {
+    return { ok: false, error: "WhatsApp Cloud API não configurada" };
+  }
+  // Documents go in two steps: upload the bytes to the media store, then send
+  // the message referencing the uploaded media id.
+  const uploadUrl = "https://graph.facebook.com/v21.0/" + env.cloudPhoneNumberId + "/media";
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("type", doc.mimeType);
+  form.append("file", new Blob([new Uint8Array(doc.content)], { type: doc.mimeType }), doc.fileName);
+  const uploadResponse = await fetch(uploadUrl, {
+    method: "POST",
+    headers: { authorization: "Bearer " + env.cloudAccessToken },
+    body: form,
+  });
+  if (!uploadResponse.ok) {
+    return { ok: false, error: "Cloud upload " + uploadResponse.status + ": " + (await uploadResponse.text()) };
+  }
+  const uploaded = (await uploadResponse.json()) as { id?: string };
+  if (!uploaded.id) return { ok: false, error: "Cloud upload sem id de mídia" };
+
+  const url = "https://graph.facebook.com/v21.0/" + env.cloudPhoneNumberId + "/messages";
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer " + env.cloudAccessToken,
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: phone,
+      type: "document",
+      document: {
+        id: uploaded.id,
+        filename: doc.fileName,
+        ...(doc.caption ? { caption: doc.caption } : {}),
+      },
+    }),
+  });
+  if (!response.ok) {
+    return { ok: false, error: "Cloud API " + response.status + ": " + (await response.text()) };
+  }
+  const payload = (await response.json()) as { messages?: Array<{ id?: string }> };
+  return { ok: true, providerMessageId: payload.messages?.[0]?.id };
+}
+
+/** Sends a PDF/image document to a WhatsApp contact through the configured
+ * provider; in log mode it records the intent without sending anything. */
+export async function sendWhatsAppDocument(phone: string, doc: OutboundDocument): Promise<SendResult> {
+  try {
+    switch (env.whatsappProvider) {
+      case "evolution":
+        return await sendDocumentViaEvolution(phone, doc);
+      case "cloud":
+        return await sendDocumentViaCloud(phone, doc);
+      default:
+        logger.info(
+          { phone, fileName: doc.fileName, bytes: doc.content.length },
+          "WhatsApp em modo log: documento não enviado",
+        );
+        return { ok: true, providerMessageId: "log-" + Date.now() };
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}

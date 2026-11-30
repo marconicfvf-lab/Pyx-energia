@@ -17,7 +17,8 @@ import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
 import { flagHighValueLead } from "./highValue";
 import { extractPhone, stripPhones } from "./phone";
 import { estimateSavings } from "./pricing";
-import { sendWhatsApp } from "./whatsapp";
+import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
+import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
@@ -428,6 +429,30 @@ export async function handleInbound(input: {
       });
       if (kind === "fatura") {
         await advanceStage(lead, "fatura");
+        // With the fatura in hand the client gets the small simulation PDF:
+        // approving it is the green light for the contract and the term.
+        if (input.channel === "whatsapp" && phone && lead.averageBill) {
+          try {
+            const pdf = await buildSimulationPdf({
+              leadId: lead.id,
+              name: lead.name,
+              city: lead.city,
+              averageBill: lead.averageBill,
+              customerType: lead.customerType,
+              contractYears: lead.contractYears,
+            });
+            const reference = simulationReference(lead.id);
+            const docSent = await sendWhatsAppDocument(phone, {
+              content: pdf,
+              mimeType: "application/pdf",
+              fileName: "simulacao-" + reference + ".pdf",
+              caption: "Sua simulação de economia · ref. " + reference,
+            });
+            if (!docSent.ok) logger.error({ phone, error: docSent.error }, "Falha ao enviar PDF da simulação");
+          } catch (error) {
+            logger.error({ err: error }, "Falha ao gerar PDF da simulação");
+          }
+        }
       }
       // The team needs to know a file arrived: the fatura analysis and the
       // contract are human work in the current operation.
@@ -444,7 +469,7 @@ export async function handleInbound(input: {
     const reply = !stored
       ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
       : kind === "fatura"
-        ? "Fatura recebida! Vou analisar e te mando a simulação real de como vai ficar sua conta. Se ainda não enviou, me manda também um documento com foto (RG ou CNH) — depois disso você recebe o contrato e o termo de adesão."
+        ? "Fatura recebida! Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, você recebe o contrato e o termo de adesão para assinar. Se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
         : "Documento recebido, obrigado! Se ainda não mandou, me envia também a foto da última fatura de energia para eu montar a simulação real da sua conta.";
     let mediaProviderMessageId: string | undefined;
     if (input.channel === "whatsapp" && phone) {
@@ -474,6 +499,7 @@ export async function handleInbound(input: {
       customerType: lead?.customerType ?? null,
       distributor: lead?.distributor ?? null,
       averageBill: lead?.averageBill ?? null,
+      contractYears: lead?.contractYears ?? null,
     },
     history,
     input.text,
@@ -492,9 +518,19 @@ export async function handleInbound(input: {
     if (result.extracted.distributor && !lead.distributor) {
       updates.distributor = result.extracted.distributor;
     }
+    if (result.extracted.contractYears && !lead.contractYears) {
+      updates.contractYears = result.extracted.contractYears;
+    }
     if (result.extracted.averageBill && !lead.averageBill) {
-      const savings = estimateSavings(result.extracted.averageBill);
+      const savings = estimateSavings(
+        result.extracted.averageBill,
+        result.extracted.contractYears ?? lead.contractYears ?? 1,
+      );
       updates.averageBill = result.extracted.averageBill;
+      updates.estimatedMonthlySavings = savings.monthly;
+      updates.estimatedAnnualSavings = savings.annual;
+    } else if (updates.contractYears && lead.averageBill) {
+      const savings = estimateSavings(lead.averageBill, result.extracted.contractYears ?? 1);
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     }
