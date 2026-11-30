@@ -12,7 +12,9 @@ const MIN_PLAUSIBLE_BILL = 30;
  * "(81) 99972-5151" is never read as an amount.
  */
 function resolveBill(message: string): number | undefined {
-  const typed = parseBillAmount(stripPhones(message));
+  // "40% de desconto" is a percentage, not a R$ 40 bill.
+  const withoutPercent = message.replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
+  const typed = parseBillAmount(stripPhones(withoutPercent));
   return typed && typed >= MIN_PLAUSIBLE_BILL ? typed : undefined;
 }
 
@@ -47,6 +49,37 @@ export interface AgentResult {
 
 const HANDOFF_PATTERNS =
   /(falar com (um )?(humano|atendente|pessoa|consultor)|atendimento humano|quero falar com alguem|quero falar com alguém)/i;
+
+/** Talking about someone else: the data in these messages is never the sender's. */
+const REFERRAL_PATTERNS = /(indicar|indicação|indicacao|indiquei|indique|indicando|indico)/i;
+/** "Pode me indicar o desconto/o plano?" is a question about prices, not a referral. */
+const NOT_A_REFERRAL =
+  /(indic\w*|indiqu\w*)\s+(me\s+)?(o|a|um|uma|qual)?\s*(desconto|plano|valor|tarifa|preço|preco|percentual|melhor)/i;
+const REPRESENTATIVE_PATTERNS =
+  /(representante|representar|revendedor|quero vender|trabalhar (com|pra|para) (voce|você|voces|vocês|a pyx)|ser (um )?(parceiro|vendedor))/i;
+
+/** People and businesses a lead can refer: their presence means "indicar" is a real referral. */
+const REFERRAL_TARGET =
+  /(amig[oa]s?|prim[oa]s?|irmão|irmao|irmã|irma|mãe|mae|pai|tio|tia|vizinh[oa]s?|alguém|alguem|empresas?|negócio|negocio|lojas?|clientes?|pessoa|familiar|sócio|socio|colegas?|conhecid[oa]s?|esposa|marido|filh[oa]s?)/i;
+
+/** "minha empresa" is the sender's own business, not someone they can refer. */
+const FIRST_PERSON_BUSINESS =
+  /(minha|minhas|meu|meus|nossa|nossas|nosso|nossos)\s+(empresas?|lojas?|negócio|negocio|negócios|negocios|comércio|comercio|indústria|industria)/gi;
+
+function isReferralIntent(message: string): boolean {
+  if (!REFERRAL_PATTERNS.test(message)) return false;
+  // A person or someone else's business in the message makes it a referral
+  // even when a pricing word appears too ("quero indicar meu primo, qual o
+  // desconto?"). The sender's own business does not: "me indique um plano
+  // para minha empresa" is a pricing question.
+  const withoutOwnBusiness = message.replace(FIRST_PERSON_BUSINESS, " ");
+  if (REFERRAL_TARGET.test(withoutOwnBusiness)) return true;
+  return !NOT_A_REFERRAL.test(message);
+}
+
+function isRepresentativeIntent(message: string): boolean {
+  return REPRESENTATIVE_PATTERNS.test(message);
+}
 
 function buildSystemPrompt(known: AgentKnownLead): string {
   return [
@@ -145,20 +178,36 @@ const NOT_A_NAME =
 
 /** Words that end a name in a sentence like "meu nome é Lucas e meu whatsapp é...". */
 const NAME_STOP_WORDS =
-  /^(e|ou|mas|que|meu|minha|moro|sou|tel|telefone|celular|whatsapp|zap|numero|número|conta|cidade)$/i;
+  /^(e|ou|mas|que|meu|minha|moro|sou|tel|telefone|celular|whatsapp|zap|numero|número|conta|cidade|quero|queria|gostaria|preciso|estou|saber|mais|sobre|favor)$/i;
 
 function extractName(message: string): string | undefined {
   if (NOT_A_NAME.test(message.trim())) return undefined;
   const explicit = /(?:meu nome (?:é|e)|me chamo|sou (?:o|a)|aqui (?:é|e) (?:o|a))\s+([\p{L}][\p{L}\s']{1,40})/iu.exec(
     message,
   );
-  const candidate = explicit?.[1] ?? (/^[\p{L}][\p{L}\s']{1,30}$/u.test(message.trim()) ? message : undefined);
+  // A bare message is only a name when no word is common vocabulary
+  // (pronouns, verbs, articles, question words). Capitalization is not a
+  // signal: people type "ana paula silva" in lowercase and questions in
+  // ALL CAPS. The funnel just asked for a name, so a short message of
+  // non-vocabulary words is almost always the answer.
+  const bare = /^[\p{L}][\p{L}\s']{1,30}$/u.test(message.trim()) ? message.trim() : undefined;
+  const bareWords = bare ? bare.split(/\s+/) : [];
+  const NAME_CONNECTIVE = /^(de|da|do|das|dos|e)$/i;
+  const NOT_NAME_WORD =
+    /^(me|te|se|lhe|quero|queria|gostaria|preciso|pode|podem|indique|indica|indicar|meu|minha|um|uma|o|a|qual|quanto|quanta|como|onde|olá|ola|oi|sim|não|nao|fazer|faz|tem|tenho|plano|planos|desconto|isso|isto|funciona|saber|mais|sobre|no|na|em|por|para|pra|favor|você|voce|voces|vocês|estou|será|sera|conta|energia|valor|tarifa|fatura|faturas|boleto|boletos|recibo|pagamento|imposto|impostos|preço|preco|empresa|casa|moro|sou)$/i;
+  const looksLikeName =
+    bareWords.length >= 1 &&
+    bareWords.length <= 4 &&
+    bareWords.every((word) => NAME_CONNECTIVE.test(word) || !NOT_NAME_WORD.test(word));
+  const candidate = explicit?.[1] ?? (bare && looksLikeName ? bare : undefined);
   if (!candidate) return undefined;
   const words = candidate.trim().split(/\s+/);
   const end = words.findIndex((word) => NAME_STOP_WORDS.test(word));
   const cleaned = (end === -1 ? words : words.slice(0, end))
-    .slice(0, 3)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .slice(0, 4)
+    .map((part) =>
+      NAME_CONNECTIVE.test(part) ? part.toLowerCase() : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase(),
+    )
     .join(" ");
   return cleaned.length >= 2 ? cleaned : undefined;
 }
@@ -189,6 +238,11 @@ function extractFields(
   history: AgentTurn[],
 ): AgentExtraction {
   const extracted: AgentExtraction = {};
+  // "Quero indicar a empresa do João, a conta dele é 5 mil": the bill and the
+  // type belong to the referred party, not to the sender's own lead record.
+  if (isReferralIntent(message) || isRepresentativeIntent(message)) {
+    return extracted;
+  }
   if (!known.name) {
     const name = extractName(message);
     if (name) extracted.name = name;
@@ -226,6 +280,22 @@ function scriptedReply(
   if (HANDOFF_PATTERNS.test(message)) {
     return {
       reply: "Claro! Já estou chamando um consultor da PYX para falar com você por aqui.",
+      extracted,
+      handoff: true,
+      qualified: false,
+    };
+  }
+  if (isReferralIntent(message)) {
+    return {
+      reply: "Que ótimo! No Indique e Ganhe, você ganha uma comissão quando a pessoa ou empresa indicada fecha o contrato. Vou passar você para um consultor da PYX, que registra a indicação e explica as condições.",
+      extracted,
+      handoff: true,
+      qualified: false,
+    };
+  }
+  if (isRepresentativeIntent(message)) {
+    return {
+      reply: "Que bom ter seu interesse! Os representantes PYX vendem por conta própria, com comissão por cliente fechado. Vou passar você para um consultor, que explica as condições e o cadastro.",
       extracted,
       handoff: true,
       qualified: false,

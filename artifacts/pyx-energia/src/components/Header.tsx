@@ -125,30 +125,32 @@ export function Header() {
       <div
         className={`fixed inset-0 bg-background z-40 transition-transform duration-300 ease-in-out ${
           isMobileMenuOpen ? "translate-x-0" : "translate-x-full"
-        } xl:hidden flex flex-col items-center justify-center gap-8`}
+        } xl:hidden flex flex-col overflow-y-auto`}
       >
-        <div className="pointer-events-none absolute inset-0 pyx-grid opacity-60" />
-        {navLinks.map((link) => (
-          <a
-            key={link.label}
-            href={sectionHref(link.href)}
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="relative text-3xl font-display font-light text-foreground hover:text-primary"
+        <div className="pointer-events-none fixed inset-0 pyx-grid opacity-60" />
+        <div className="m-auto flex flex-col items-center gap-8 px-6 py-24">
+          {navLinks.map((link) => (
+            <a
+              key={link.label}
+              href={sectionHref(link.href)}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="relative text-3xl font-display font-light text-foreground hover:text-primary"
+            >
+              {link.label}
+            </a>
+          ))}
+          <Button
+            size="lg"
+            className="relative mt-4 gap-2 rounded-full glow-button"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              scrollToSimulator();
+            }}
           >
-            {link.label}
-          </a>
-        ))}
-        <Button
-          size="lg"
-          className="relative mt-4 gap-2 rounded-full glow-button"
-          onClick={() => {
-            setIsMobileMenuOpen(false);
-            scrollToSimulator();
-          }}
-        >
-          <Zap className="h-5 w-5" />
-          Simular Economia Agora
-        </Button>
+            <Zap className="h-5 w-5" />
+            Simular Economia Agora
+          </Button>
+        </div>
       </div>
     </>
   );
