@@ -574,6 +574,7 @@ export async function handleInbound(input: {
       distributor: lead?.distributor ?? null,
       averageBill: lead?.averageBill ?? null,
       contractYears: lead?.contractYears ?? null,
+      state: lead?.state ?? null,
     },
     history,
     input.text,
@@ -592,7 +593,7 @@ export async function handleInbound(input: {
     if (result.extracted.distributor && !lead.distributor) {
       updates.distributor = result.extracted.distributor;
     }
-    if (result.extracted.contractYears && result.extracted.contractYears !== lead.contractYears) {
+    if (result.extracted.contractYears != null && result.extracted.contractYears !== lead.contractYears) {
       updates.contractYears = result.extracted.contractYears;
     }
     if (result.extracted.averageBill && !lead.averageBill) {
