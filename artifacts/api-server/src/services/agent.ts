@@ -90,12 +90,13 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém ou ser representante, oriente a chamar a PYX no WhatsApp e não invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
     "Se for empresa com várias unidades (rede de farmácias, clínicas, supermercados), pergunte o valor somado das contas de todas as unidades.",
-    "Para contas a partir de R$ 5.000, diga que um especialista da PYX vai entrar em contato para uma proposta personalizada e peça as faturas.",
+    "Para contas a partir de R$ 5.000, diga que um especialista da PYX assume a conversa para montar uma proposta personalizada e que ele já vai falar com o cliente; peça a fatura mesmo assim, porque ela adianta a proposta.",
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
-    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e convide para enviar a última fatura para a proposta final.",
-    "As faturas podem ser enviadas por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
+    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça, uma coisa de cada vez: (1) uma foto ou PDF da última fatura de energia e (2) um documento com foto (RG ou CNH para CPF; contrato social ou cartão CNPJ para empresas).",
+    "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta dele; depois ele recebe o contrato e o termo de adesão para assinar; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois da análise da fatura.",
+    "As faturas e documentos podem ser enviados por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
     "Se o lead pedir atendimento humano, demonstrar irritação ou fizer pergunta jurídica/contratual complexa, defina handoff=true e avise que um consultor assume a conversa.",
     `Dados já conhecidos: ${JSON.stringify(known)}.`,
@@ -344,9 +345,11 @@ function scriptedReply(
     };
   }
   return {
-    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Me envia uma foto da última fatura que eu fecho a proposta exata.${averageBill >= HIGH_VALUE_BILL ? " Como sua conta é de alto consumo, um especialista da PYX vai entrar em contato para uma proposta personalizada." : ""}`,
+    reply: averageBill >= HIGH_VALUE_BILL
+      ? `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Como sua conta é de alto consumo, um especialista da PYX já assume nossa conversa para montar sua proposta personalizada. Se puder, já envia uma foto da última fatura por aqui que adianta tudo.`
+      : `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real da sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,
     extracted,
-    handoff: false,
+    handoff: averageBill >= HIGH_VALUE_BILL,
     qualified: true,
   };
 }
@@ -361,9 +364,14 @@ export async function runAgent(
   // The model sees what this turn revealed, so it never has to guess a value.
   const enriched: AgentKnownLead = { ...known, ...fallback.extracted };
   const generated = await callGemini(enriched, history, message);
-  if (!generated) return fallback;
-  return {
-    ...generated,
-    extracted: fallback.extracted,
-  };
+  const result = generated
+    ? { ...generated, extracted: fallback.extracted }
+    : fallback;
+  // High consumption (>= R$ 5 mil) is always handled by a specialist: the bot
+  // answers this turn and steps out of the conversation.
+  const effectiveBill = enriched.averageBill;
+  if (effectiveBill != null && effectiveBill >= HIGH_VALUE_BILL && !result.handoff) {
+    result.handoff = true;
+  }
+  return result;
 }
