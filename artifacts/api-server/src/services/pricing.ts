@@ -85,7 +85,7 @@ export function partnerNominalDiscount(
   if (partnerName === "Conecta Energia" || partnerName === "Joa Energia") {
     return withFidelity && contractYears >= 1 ? 25 : 20;
   }
-  if (partnerName === "Altis Energia") return discountPercentForYears(contractYears);
+  if (partnerName === "Altis Energia") return contractYears < 1 ? 20 : discountPercentForYears(contractYears);
   if (state === "PE") return withFidelity && contractYears >= 1 ? 25 : 20;
   return discountPercentForYears(contractYears);
 }

@@ -563,6 +563,11 @@ async function sendContractAndTermo(params: {
     history.some((m) => m.role === "agente" && (m.text.includes("[ESCOLHA-USINA]") || m.text.includes("[CONFIRMA-PLANO]"))) &&
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
   ) {
+    if (/\?\s*$/.test(input.text.trim())) {
+      // Pergunta não é escolha ("qual é a multa do plano com fidelidade?") —
+      // segue o fluxo normal e a Sofia responde sem emitir contrato.
+    } else {
+    const confirmPendente = history.some((m) => m.role === "agente" && m.text.includes("[CONFIRMA-PLANO]"));
     const choice = matchPartnerChoice(input.text, partnersForState(lead.state));
     const generator = choice ?? lead.generatorName ?? null;
     if (generator) {
@@ -584,7 +589,10 @@ async function sendContractAndTermo(params: {
           if (anosMatch && Number(anosMatch[1]) >= 1 && Number(anosMatch[1]) <= 10 && !temNao) plano = Number(anosMatch[1]);
           else if (/mais de 3 anos|acima de 3 anos/i.test(input.text) && !temNao) plano = 4;
         }
-        if ((mencionaFidelidade && plano == null) || (generator === "Altis Energia" && plano == null && /\d\s*anos?\b|fidelidade/i.test(input.text) && temNao)) {
+        if (confirmPendente && plano == null) {
+          // A confirmação já foi pedida e a resposta não é um plano inequívoco
+          // ("vou pensar", assunto paralelo): não emite contrato — a Sofia segue a conversa.
+        } else if ((mencionaFidelidade && plano == null) || (generator === "Altis Energia" && plano == null && /\d\s*anos?\b|fidelidade/i.test(input.text) && temNao)) {
           const askPlan = generator === "Altis Energia"
             ? "[CONFIRMA-PLANO] Anotado: Altis Energia! Só pra eu gerar o contrato certinho: você prefere contrato de 1 ano (25%), 2 anos (30%), 3 anos (35%) ou mais de 3 anos (40%)?"
             : "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
@@ -599,6 +607,9 @@ async function sendContractAndTermo(params: {
           }
           return { conversation, reply: askPlan.replace("[CONFIRMA-PLANO] ", ""), handoff: false, leadId: lead.id };
         }
+        if (confirmPendente && plano == null) {
+          // resposta não-inequívoca após pedido de confirmação: não emite nada
+        } else {
         const planoUpdate: Record<string, unknown> = {};
         if (plano === 0) planoUpdate.contractYears = 0;
         else if (plano === 1 && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
@@ -622,9 +633,11 @@ async function sendContractAndTermo(params: {
           await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
           return { conversation, reply, handoff: false, leadId: lead.id };
         }
+        }
       } catch (error) {
         logger.error({ err: error }, "Falha ao gerar contrato/termo após escolha da usina");
       }
+    }
     }
   }
 
