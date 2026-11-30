@@ -20,6 +20,7 @@ import { estimateSavings } from "./pricing";
 import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
 import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { buildContractPdf, buildTermoPdf } from "./contractPdf";
+import { matchPartnerChoice, partnersForState } from "./partners";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
@@ -506,6 +507,85 @@ export async function handleInbound(input: {
   const history = await loadHistory(conversation.id);
   history.pop();
 
+async function sendContractAndTermo(params: {
+  lead: Lead;
+  phone: string;
+  conversationId: number;
+  generatorName: string | null;
+}): Promise<{ sent: number; reference: string }> {
+  const reference = simulationReference(params.lead.id);
+  const contractData = {
+    leadId: params.lead.id,
+    name: params.lead.name,
+    cpfCnpj: params.lead.cpfCnpj,
+    customerType: params.lead.customerType,
+    city: params.lead.city,
+    state: params.lead.state,
+    averageBill: params.lead.averageBill ?? 0,
+    contractYears: params.lead.contractYears,
+    generatorName: params.generatorName,
+  };
+  const contractPdf = await buildContractPdf(contractData);
+  const termoPdf = await buildTermoPdf(contractData);
+  let sent = 0;
+  for (const doc of [
+    { pdf: contractPdf, fileName: "contrato-" + reference + ".pdf", caption: "Seu contrato de adesão · ref. " + reference },
+    { pdf: termoPdf, fileName: "termo-adesao-" + reference + ".pdf", caption: "Termo de adesão · ref. " + reference },
+  ]) {
+    const r = await sendWhatsAppDocument(params.phone, {
+      content: doc.pdf,
+      mimeType: "application/pdf",
+      fileName: doc.fileName,
+      caption: doc.caption,
+    });
+    if (r.ok) {
+      sent++;
+      await recordMessage(params.conversationId, "saida", "[PDF] " + doc.caption, {
+        fromAgent: true,
+        ...(r.providerMessageId ? { providerMessageId: r.providerMessageId } : {}),
+      });
+    } else {
+      logger.error({ phone: params.phone, error: r.error }, "Falha ao enviar documento do contrato");
+    }
+  }
+  return { sent, reference };
+}
+
+  // Escolha da usina parceira: se o estado tem mais de uma opção e o cliente
+  // ainda não escolheu, a resposta com o nome da usina dispara o contrato.
+  if (
+    lead &&
+    phone &&
+    input.channel === "whatsapp" &&
+    lead.averageBill &&
+    history.some((m) => m.role === "agente" && m.text.includes("[ESCOLHA-USINA]")) &&
+    !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
+  ) {
+    const choice = matchPartnerChoice(input.text, partnersForState(lead.state));
+    if (choice) {
+      try {
+        await db.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id));
+        const { sent, reference } = await sendContractAndTermo({
+          lead,
+          phone,
+          conversationId: conversation.id,
+          generatorName: choice,
+        });
+        if (sent === 2) {
+          await advanceStage(lead, "assinatura");
+          const reply =
+            "Anotado: usina " + choice + "! Acabei de te enviar o contrato e o termo de adesão, ambos com a referência " +
+            reference +
+            " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social, cartão CNPJ e CNH do sócio administrador), já aproveita pra mandar.";
+          await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
+          return { conversation, reply, handoff: false, leadId: lead.id };
+        }
+      } catch (error) {
+        logger.error({ err: error }, "Falha ao gerar contrato/termo após escolha da usina");
+      }
+    }
+  }
+
   // Approval of the simulation PDF triggers contract + adhesion term delivery.
   if (
     lead &&
@@ -518,40 +598,30 @@ export async function handleInbound(input: {
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
   ) {
     try {
-      const reference = simulationReference(lead.id);
-      const contractData = {
-        leadId: lead.id,
-        name: lead.name,
-        cpfCnpj: lead.cpfCnpj,
-        customerType: lead.customerType,
-        city: lead.city,
-        state: lead.state,
-        averageBill: lead.averageBill,
-        contractYears: lead.contractYears,
-      };
-      const contractPdf = await buildContractPdf(contractData);
-      const termoPdf = await buildTermoPdf(contractData);
-      let sent = 0;
-      for (const doc of [
-        { pdf: contractPdf, fileName: "contrato-" + reference + ".pdf", caption: "Seu contrato de adesão · ref. " + reference },
-        { pdf: termoPdf, fileName: "termo-adesao-" + reference + ".pdf", caption: "Termo de adesão · ref. " + reference },
-      ]) {
-        const r = await sendWhatsAppDocument(phone, {
-          content: doc.pdf,
-          mimeType: "application/pdf",
-          fileName: doc.fileName,
-          caption: doc.caption,
-        });
-        if (r.ok) {
-          sent++;
-          await recordMessage(conversation.id, "saida", "[PDF] " + doc.caption, {
-            fromAgent: true,
-            ...(r.providerMessageId ? { providerMessageId: r.providerMessageId } : {}),
-          });
-        } else {
-          logger.error({ phone, error: r.error }, "Falha ao enviar documento do contrato");
+      const partners = partnersForState(lead.state);
+      let generator = lead.generatorName ?? null;
+      if (!generator && partners.length === 1) generator = partners[0];
+      if (!generator) {
+        const ask =
+          "[ESCOLHA-USINA] Antes de eu gerar seu contrato: no seu estado atendemos com duas usinas parceiras — " +
+          partners.join(" ou ") +
+          ". Qual você prefere?";
+        if (input.channel === "whatsapp") {
+          const sentAsk = await sendWhatsApp(phone, ask.replace("[ESCOLHA-USINA] ", ""));
+          if (!sentAsk.ok) logger.error({ phone, error: sentAsk.error }, "Falha ao enviar pergunta da usina no WhatsApp");
         }
+        await recordMessage(conversation.id, "saida", ask, { fromAgent: true });
+        return { conversation, reply: ask.replace("[ESCOLHA-USINA] ", ""), handoff: false, leadId: lead.id };
       }
+      if (!lead.generatorName && generator) {
+        await db.update(leadsTable).set({ generatorName: generator }).where(eq(leadsTable.id, lead.id));
+      }
+      const { sent, reference } = await sendContractAndTermo({
+        lead,
+        phone,
+        conversationId: conversation.id,
+        generatorName: generator,
+      });
       if (sent === 2) {
         await advanceStage(lead, "assinatura");
         const reply =

@@ -77,6 +77,7 @@ export const leadsTable = pgTable(
     distributor: text("distributor"),
     averageBill: real("average_bill"),
     contractYears: integer("contract_years"),
+    generatorName: text("generator_name"),
     estimatedMonthlySavings: real("estimated_monthly_savings"),
     estimatedAnnualSavings: real("estimated_annual_savings"),
     source: text("source").notNull().default("calculator"),
