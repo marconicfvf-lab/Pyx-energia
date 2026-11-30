@@ -217,10 +217,10 @@ const CITY_STOP_WORDS = /^(média|media|torno|conta|valor|mais|menos|cerca|médi
 
 export function extractCity(message: string, awaitingCity: boolean): string | undefined {
   const match =
-    /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em|fica em|é em)\s+([\p{L}][\p{L}\s']{2,30})/iu.exec(
+    /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em|fica em|é em)\s+([\p{L}][\p{L} ']{2,30})/iu.exec(
       message,
     );
-  const candidate = match?.[1]?.split(/[,.;]|\be\b/)[0];
+  const candidate = match?.[1]?.split(/[,.;\n]|\be\b/)[0];
   // "A conta é em média de 6 mil" is about the bill, not about a city.
   if (candidate && CITY_STOP_WORDS.test(candidate.trim())) return undefined;
   const city = sanitizeLabel(candidate);
