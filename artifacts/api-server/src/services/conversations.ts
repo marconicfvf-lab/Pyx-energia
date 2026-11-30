@@ -19,6 +19,7 @@ import { extractPhone, stripPhones } from "./phone";
 import { estimateSavings } from "./pricing";
 import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
 import { buildSimulationPdf, simulationReference } from "./simulationPdf";
+import { buildContractPdf, buildTermoPdf } from "./contractPdf";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
@@ -503,6 +504,65 @@ export async function handleInbound(input: {
 
   const history = await loadHistory(conversation.id);
   history.pop();
+
+  // Approval of the simulation PDF triggers contract + adhesion term delivery.
+  if (
+    lead &&
+    phone &&
+    input.channel === "whatsapp" &&
+    lead.averageBill &&
+    /^\s*(ok+[!.]?|aprovo[u]?[!.]?|aprovad[oa][!.]?|aceito[!.]?|concordo[!.]?|pode mandar|fechado[!.]?|autorizo|quero sim)/i.test(input.text.trim()) &&
+    history.some((m) => m.role === "agente" && m.text.includes("[PDF] Simulação")) &&
+    !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
+  ) {
+    try {
+      const reference = simulationReference(lead.id);
+      const contractData = {
+        leadId: lead.id,
+        name: lead.name,
+        cpfCnpj: lead.cpfCnpj,
+        customerType: lead.customerType,
+        city: lead.city,
+        state: lead.state,
+        averageBill: lead.averageBill,
+        contractYears: lead.contractYears,
+      };
+      const contractPdf = await buildContractPdf(contractData);
+      const termoPdf = await buildTermoPdf(contractData);
+      let sent = 0;
+      for (const doc of [
+        { pdf: contractPdf, fileName: "contrato-" + reference + ".pdf", caption: "Seu contrato de adesão · ref. " + reference },
+        { pdf: termoPdf, fileName: "termo-adesao-" + reference + ".pdf", caption: "Termo de adesão · ref. " + reference },
+      ]) {
+        const r = await sendWhatsAppDocument(phone, {
+          content: doc.pdf,
+          mimeType: "application/pdf",
+          fileName: doc.fileName,
+          caption: doc.caption,
+        });
+        if (r.ok) {
+          sent++;
+          await recordMessage(conversation.id, "saida", "[PDF] " + doc.caption, {
+            fromAgent: true,
+            ...(r.providerMessageId ? { providerMessageId: r.providerMessageId } : {}),
+          });
+        } else {
+          logger.error({ phone, error: r.error }, "Falha ao enviar documento do contrato");
+        }
+      }
+      if (sent === 2) {
+        await advanceStage(lead, "assinatura");
+        const reply =
+          "Perfeito! Acabei de te enviar dois documentos: o contrato de adesão e o termo de adesão, ambos com a referência " +
+          reference +
+          " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social, cartão CNPJ e CNH do sócio administrador), já aproveita pra mandar.";
+        await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
+        return { conversation, reply, handoff: false, leadId: lead.id };
+      }
+    } catch (error) {
+      logger.error({ err: error }, "Falha ao gerar contrato/termo");
+    }
+  }
   const result = await runAgent(
     {
       name: lead?.name === "Contato sem nome" ? null : (lead?.name ?? null),
