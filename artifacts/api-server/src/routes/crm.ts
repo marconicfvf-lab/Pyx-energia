@@ -321,10 +321,19 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Documento não encontrado" });
     return;
   }
+  // Customer-controlled bytes: only images and PDFs may open inline, anything
+  // else downloads as an attachment so an HTML "invoice" never runs scripts on
+  // the CRM origin. The filename gets an ASCII fallback plus the RFC 5987
+  // encoded form because headers are Latin-1 only.
+  const inline = /^(image\/|application\/pdf)/.test(document.mimeType);
+  const rawName = document.fileName ?? "documento-" + document.id;
+  const asciiName = rawName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "'");
+  const encodedName = encodeURIComponent(rawName).replace(/'/g, "%27");
   res.setHeader("content-type", document.mimeType);
+  res.setHeader("x-content-type-options", "nosniff");
   res.setHeader(
     "content-disposition",
-    `inline; filename="${(document.fileName ?? "documento-" + document.id).replace(/"/g, "")}"`,
+    `${inline ? "inline" : "attachment"}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
   );
   res.send(document.content);
 });
