@@ -25,10 +25,15 @@ const CONNECTION_OPTIONS: { value: ConnectionType; label: string }[] = [
 ];
 
 const CONTRACT_OPTIONS: { value: number; label: string }[] = [
-  { value: 1, label: "1 ano · 25% de desconto" },
-  { value: 2, label: "2 anos · 30% de desconto" },
-  { value: 3, label: "3 anos · 35% de desconto" },
-  { value: 4, label: "Mais de 3 anos · 40% de desconto" },
+  { value: 1, label: "1 ano · até 7% líquido" },
+  { value: 2, label: "2 anos · até 12% líquido" },
+  { value: 3, label: "3 anos · até 17% líquido" },
+  { value: 4, label: "Mais de 3 anos · até 22% líquido" },
+];
+
+const PE_CONTRACT_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: "Sem fidelidade · 20% de desconto" },
+  { value: 1, label: "Com fidelidade · 25% de desconto" },
 ];
 
 export function Calculator() {
@@ -50,7 +55,8 @@ export function Calculator() {
   // Monthly and annual come from the same quote and update in the same render.
   // A deferred counter on only the monthly figure restarts on every keystroke
   // and can show a few hundred reais while the year total is already final.
-  const quote = quoteSavings(bill, connection, contractYears);
+  const isPE = state === "PE";
+  const quote = quoteSavings(bill, connection, contractYears, state, contractYears >= 1);
   const discountPercent = quote.discountPercent;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
@@ -71,7 +77,12 @@ export function Calculator() {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.`;
+    const planText = isPE
+      ? contractYears >= 1
+        ? "quero o desconto de 25% com fidelidade"
+        : "quero o desconto de 20% sem fidelidade"
+      : `quero contrato de ${contractYears >= 4 ? "mais de 3 anos" : contractYears + (contractYears === 1 ? " ano" : " anos")}`;
+    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e ${planText}. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.`;
     createLead.mutate(
       {
         data: {
@@ -180,7 +191,7 @@ export function Calculator() {
               onChange={(event) => setContractYears(Number(event.target.value))}
               className="h-10 rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
             >
-              {CONTRACT_OPTIONS.map((option) => (
+              {(isPE ? PE_CONTRACT_OPTIONS : CONTRACT_OPTIONS).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

@@ -407,6 +407,7 @@ export async function handleInbound(input: {
   }
 
   if (input.media && lead) {
+    let pdfSent = false;
     const media = input.media;
     const kind = guessDocumentKind(media);
     let stored = false;
@@ -449,6 +450,15 @@ export async function handleInbound(input: {
               caption: "Sua simulação de economia · ref. " + reference,
             });
             if (!docSent.ok) logger.error({ phone, error: docSent.error }, "Falha ao enviar PDF da simulação");
+            pdfSent = docSent.ok;
+            if (docSent.ok) {
+              // Record the bot's document so the provider echo is recognized as
+              // an agent message instead of a human one (which would mute Sofia).
+              await recordMessage(conversation.id, "saida", "[PDF] Simulação de economia · ref. " + reference, {
+                fromAgent: true,
+                ...(docSent.providerMessageId ? { providerMessageId: docSent.providerMessageId } : {}),
+              });
+            }
           } catch (error) {
             logger.error({ err: error }, "Falha ao gerar PDF da simulação");
           }
@@ -469,7 +479,9 @@ export async function handleInbound(input: {
     const reply = !stored
       ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
       : kind === "fatura"
-        ? "Fatura recebida! Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, você recebe o contrato e o termo de adesão para assinar. Se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
+        ? pdfSent
+          ? "Fatura recebida! Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, você recebe o contrato e o termo de adesão para assinar. Se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
+          : "Fatura recebida, obrigado! Para eu montar a simulação certinha, me confirma o valor médio da sua conta de luz. E se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
         : "Documento recebido, obrigado! Se ainda não mandou, me envia também a foto da última fatura de energia para eu montar a simulação real da sua conta.";
     let mediaProviderMessageId: string | undefined;
     if (input.channel === "whatsapp" && phone) {
@@ -518,7 +530,7 @@ export async function handleInbound(input: {
     if (result.extracted.distributor && !lead.distributor) {
       updates.distributor = result.extracted.distributor;
     }
-    if (result.extracted.contractYears && !lead.contractYears) {
+    if (result.extracted.contractYears && result.extracted.contractYears !== lead.contractYears) {
       updates.contractYears = result.extracted.contractYears;
     }
     if (result.extracted.averageBill && !lead.averageBill) {

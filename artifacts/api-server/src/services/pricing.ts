@@ -21,6 +21,27 @@ export function discountPercentForYears(contractYears: number): number {
   return tier ? tier.discountPercent : MIN_DISCOUNT_PERCENT;
 }
 
+/** ICMS "por dentro" sobre energia por estado (2026). Usinas acima de 1 MW não
+ * têm isenção na compensação: o imposto embutido segue devido e sai do desconto. */
+export const ICMS_BY_STATE: Record<string, number> = {
+  AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 18, RN: 20, SE: 20,
+};
+
+/** Regra do Marconi (30/11/2026): em Pernambuco as usinas parceiras têm até
+ * 1 MW, então o desconto é cheio — 20% sem fidelidade e 25% com fidelidade,
+ * independente do prazo. Nos demais estados as usinas são maiores que 1 MW e o
+ * ICMS do estado sai do desconto nominal do tempo de contrato. */
+export function effectiveDiscountPercent(
+  contractYears: number,
+  state: string | null | undefined,
+  withFidelity = true,
+): number {
+  if (state === "PE") return withFidelity ? 25 : 20;
+  const nominal = discountPercentForYears(contractYears);
+  const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
+  return Math.max(0, Math.round((nominal - icms) * 10) / 10);
+}
+
 /**
  * O desconto incide só sobre a energia compensada. Saem da base a taxa mínima
  * de disponibilidade (trifásica, 100 kWh), a iluminação pública municipal e os
@@ -40,8 +61,13 @@ export function compensatedEnergyValue(averageBill: number): number {
 
 /** Single source of truth for the discount offered to a lead. Without a
  * contract length the estimate stays conservative: one year, 25%. */
-export function estimateSavings(averageBill: number, contractYears = 1): SavingsEstimate {
-  const discountPercent = discountPercentForYears(contractYears);
+export function estimateSavings(
+  averageBill: number,
+  contractYears = 1,
+  state?: string | null,
+  withFidelity = true,
+): SavingsEstimate {
+  const discountPercent = effectiveDiscountPercent(contractYears, state, withFidelity);
   const compensated = compensatedEnergyValue(averageBill);
   const monthly = Math.round(compensated * (discountPercent / 100) * 100) / 100;
   return { discountPercent, monthly, annual: Math.round(monthly * 12 * 100) / 100 };

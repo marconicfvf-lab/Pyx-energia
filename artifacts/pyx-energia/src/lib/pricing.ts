@@ -29,6 +29,27 @@ export function discountPercentForYears(contractYears: number): number {
   return tier ? tier.discountPercent : MIN_DISCOUNT_PERCENT;
 }
 
+/** ICMS "por dentro" sobre energia por estado (2026). Usinas acima de 1 MW não
+ * têm isenção na compensação: o imposto embutido segue devido e sai do desconto. */
+export const ICMS_BY_STATE: Record<string, number> = {
+  AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 18, RN: 20, SE: 20,
+};
+
+/** Regra do Marconi (30/11/2026): em Pernambuco as usinas parceiras têm até
+ * 1 MW, então o desconto é cheio — 20% sem fidelidade e 25% com fidelidade,
+ * independente do prazo. Nos demais estados as usinas são maiores que 1 MW e o
+ * ICMS do estado sai do desconto nominal do tempo de contrato. */
+export function effectiveDiscountPercent(
+  contractYears: number,
+  state: string | null | undefined,
+  withFidelity = true,
+): number {
+  if (state === "PE") return withFidelity ? 25 : 20;
+  const nominal = discountPercentForYears(contractYears);
+  const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
+  return Math.max(0, Math.round((nominal - icms) * 10) / 10);
+}
+
 /**
  * Tarifa de referência quando não há fatura para ler.
  * Calibrada em R$ 1,0821/kWh — média real medida em 9 faturas Neoenergia (out/2026).
@@ -74,8 +95,10 @@ export function estimateMonthlySavings(
   averageBill: number,
   connection: ConnectionType = DEFAULT_CONNECTION,
   contractYears = 1,
+  state?: string | null,
+  withFidelity = true,
 ): number {
-  return compensatedEnergyValue(averageBill, connection) * (discountPercentForYears(contractYears) / 100);
+  return compensatedEnergyValue(averageBill, connection) * (effectiveDiscountPercent(contractYears, state, withFidelity) / 100);
 }
 
 /** Same whole-real formatting used by the home simulator. */
@@ -104,10 +127,12 @@ export function quoteSavings(
   averageBill: number,
   connection: ConnectionType = DEFAULT_CONNECTION,
   contractYears = 1,
+  state?: string | null,
+  withFidelity = true,
 ) {
-  const monthly = estimateMonthlySavings(averageBill, connection, contractYears);
+  const monthly = estimateMonthlySavings(averageBill, connection, contractYears, state, withFidelity);
   return {
-    discountPercent: discountPercentForYears(contractYears),
+    discountPercent: effectiveDiscountPercent(contractYears, state, withFidelity),
     compensatedEnergy: compensatedEnergyValue(averageBill, connection),
     minimumCharge: availabilityCost(connection),
     monthly,

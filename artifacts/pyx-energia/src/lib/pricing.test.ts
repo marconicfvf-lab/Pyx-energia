@@ -21,28 +21,28 @@ describe("simulator quote", () => {
 
   it("keeps taxes in the base and monthly/annual in lockstep", () => {
     const quote1y = quoteSavings(parseBillInput("14000"));
-    assert.equal(quote1y.discountPercent, 25);
+    assert.equal(quote1y.discountPercent, 4.5);
     assert.equal(brl(quote1y.compensatedEnergy), "R$ 12.772");
-    assert.equal(brl(quote1y.monthly), "R$ 3.193");
-    assert.equal(brl(quote1y.annual), "R$ 38.315");
+    assert.equal(brl(quote1y.monthly), "R$ 575");
+    assert.equal(brl(quote1y.annual), "R$ 6.897");
     assert.equal(quote1y.annual, quote1y.monthly * 12);
 
     const quote4y = quoteSavings(parseBillInput("14000"), "trifasica", 4);
-    assert.equal(quote4y.discountPercent, 40);
-    assert.equal(brl(quote4y.monthly), "R$ 5.109");
-    assert.equal(brl(quote4y.annual), "R$ 61.305");
+    assert.equal(quote4y.discountPercent, 19.5);
+    assert.equal(brl(quote4y.monthly), "R$ 2.490");
+    assert.equal(brl(quote4y.annual), "R$ 29.886");
 
     for (const bill of [500, 2500, 14000, 20000]) {
       const quote = quoteSavings(bill);
       assert.equal(quote.annual, quote.monthly * 12);
-      assert.equal(quote.discountPercent, 25);
+      assert.equal(quote.discountPercent, 4.5);
     }
-    assert.equal(brl(quoteSavings(500).monthly), "R$ 88");
-    assert.equal(brl(quoteSavings(500).annual), "R$ 1.055");
-    assert.equal(brl(quoteSavings(2500).monthly), "R$ 548");
-    assert.equal(brl(quoteSavings(2500).annual), "R$ 6.575");
-    assert.equal(brl(quoteSavings(20000).monthly), "R$ 4.573");
-    assert.equal(brl(quoteSavings(20000).annual), "R$ 54.875");
+    assert.equal(brl(quoteSavings(500).monthly), "R$ 16");
+    assert.equal(brl(quoteSavings(500).annual), "R$ 190");
+    assert.equal(brl(quoteSavings(2500).monthly), "R$ 99");
+    assert.equal(brl(quoteSavings(2500).annual), "R$ 1.184");
+    assert.equal(brl(quoteSavings(20000).monthly), "R$ 823");
+    assert.equal(brl(quoteSavings(20000).annual), "R$ 9.878");
   });
 
   it("parses intermediate keystrokes and pt-BR thousands without leaving a stale bill", () => {
@@ -53,7 +53,7 @@ describe("simulator quote", () => {
       [1, 14, 140, 1400, 14000],
     );
     for (const quote of quotes) assert.equal(quote.annual, quote.monthly * 12);
-    assert.equal(brl(quotes[4].monthly), "R$ 3.193");
+    assert.equal(brl(quotes[4].monthly), "R$ 575");
     assert.equal(parseBillInput("14.000"), 14000);
     assert.equal(parseBillInput("R$ 2.500"), 2500);
     assert.equal(parseBillInput(""), 0);
