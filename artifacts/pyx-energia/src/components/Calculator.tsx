@@ -62,6 +62,9 @@ export function Calculator() {
   const minimumCharge = quote.minimumCharge;
   const estimatedSavings = quote.monthly;
   const yearlySavings = quote.annual;
+  const yearlyKwh = Math.round((compensatedEnergy / 1.0821) * 12);
+  const co2KgYear = Math.round(yearlyKwh * 0.0354);
+  const treesPerYear = Math.max(1, Math.round(co2KgYear / 63));
 
   const handleWhatsApp = () => {
     setFormError("");
@@ -241,6 +244,9 @@ export function Calculator() {
               </div>
             </div>
           </div>
+          <p className="mt-4 text-sm text-muted-foreground border-t border-primary/10 pt-3">
+            Cerca de <span className="text-foreground font-medium">{co2KgYear} kg de CO₂</span> neutralizados por ano — equivalente ao plantio de <span className="text-foreground font-medium">{treesPerYear} {treesPerYear === 1 ? "árvore" : "árvores"}</span>.
+          </p>
         </div>
 
         <div className="space-y-3 mb-8">
