@@ -21,12 +21,13 @@ import { sendWhatsApp } from "./whatsapp";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
-// Stop-words need a word boundary ("parece" is not "pare"), and "não quero"
-// only counts when it is the whole message or is clearly about receiving
-// contact: "não quero continuar recebendo mensagens" is an opt-out, while
-// "não quero mandar meu RG agora" is not.
+// Stop-words need a word boundary ("parece" is not "pare"). "Não quero" only
+// counts when it is the whole message or the objection is about RECEIVING or
+// BEING contacted — "não quero continuar recebendo" and "não quero que me
+// chamem" are opt-outs, while "não quero enviar meu RG por mensagem" is the
+// customer talking about what they send, not about stopping contact.
 const OPT_OUT_PATTERN =
-  /^\s*(?:(?:sair|parar|pare|stop|descadastrar)\b|n[ãa]o quero(?:(?:\s+mais)?\s*[!.]*$|\b(?=[\s\S]*(?:receber|mensagem|mensagens|contato|propaganda))))/i;
+  /^\s*(?:(?:sair|parar|pare|stop|descadastrar)\b|n[ãa]o quero(?:(?:\s+mais)?\s*[!.]*$|\b[\s\S]{0,80}(?:receber|recebendo|que me|me mandem|me mandar|me chamem|me liguem|me ligar|me enviem|me incomodar|mais mensagens|contato|propaganda)))/i;
 const HISTORY_LIMIT = 20;
 const FOLLOW_UP_HOURS = 24;
 const ECHO_SETTLE_MS = 3000;
