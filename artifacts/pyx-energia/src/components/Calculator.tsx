@@ -72,6 +72,7 @@ export function Calculator() {
   const isPE = state === "PE";
   const stateInfo = STATE_INFO[state] ?? STATE_INFO.PE;
   const selectState = (uf: BrazilState) => {
+    if (uf === state) return;
     setState(uf);
     const dists = STATE_INFO[uf]?.distributors ?? [];
     if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
@@ -90,6 +91,10 @@ export function Calculator() {
     setFormError("");
     if (!name.trim() || !phone.trim() || !cpfCnpj.trim() || !city.trim()) {
       setFormError("Preencha seus dados para receber a simulação pelo WhatsApp.");
+      return;
+    }
+    if (distributor === "__outra__" && !customDistributor.trim()) {
+      setFormError("Digite o nome da sua distribuidora.");
       return;
     }
     if (!isCoveredState(state)) {
