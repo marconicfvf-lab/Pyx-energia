@@ -42,7 +42,26 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
 app.use(cors({ credentials: true, origin: true }));
 // WhatsApp media arrives embedded as base64 in the webhook payload, which is
-// far bigger than the 100 KB default; other routes keep the small limit.
+// far bigger than the 100 KB default; other routes keep the small limit. The
+// POST token is checked before accepting the large body, so unauthenticated
+// callers cannot impose the parse cost. (The GET verification handshake uses
+// hub.verify_token inside the route instead.)
+app.use("/api/webhooks/whatsapp", (req, res, next) => {
+  if (req.method !== "POST") {
+    next();
+    return;
+  }
+  if (!env.webhookToken) {
+    if (process.env.NODE_ENV === "production") {
+      res.status(503).json({ error: "Webhook sem token configurado" });
+      return;
+    }
+  } else if (req.query["token"] !== env.webhookToken) {
+    res.status(401).json({ error: "Token de webhook inválido" });
+    return;
+  }
+  next();
+});
 app.use("/api/webhooks/whatsapp", express.json({ limit: "12mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
