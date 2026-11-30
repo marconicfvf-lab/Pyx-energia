@@ -279,7 +279,9 @@ function extractFields(
     const hasSem = /sem fidelidade/i.test(message);
     const comIdx = message.search(/com fidelidade/i);
     const hasCom = comIdx >= 0;
-    const comNegated = hasCom && /\bn[aã]o\b/i.test(message.slice(Math.max(0, comIdx - 30), comIdx));
+    const antesDoCom = message.slice(Math.max(0, comIdx - 30), comIdx);
+    const mesmaOracao = antesDoCom.split(/[.!?;\n]/).pop() ?? antesDoCom;
+    const comNegated = hasCom && /\bn[aã]o\b/i.test(mesmaOracao);
     if (hasSem && hasCom) {
       // Os dois planos citados (correção com negação): ambíguo demais — não
       // extrai prazo nenhum, nem os anos possivelmente ligados ao plano rejeitado.
