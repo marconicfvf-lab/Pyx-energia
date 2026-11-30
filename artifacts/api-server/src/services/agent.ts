@@ -270,12 +270,20 @@ function extractFields(
  * Deterministic script used when Gemini is unavailable, so the funnel keeps
  * qualifying leads instead of going silent.
  */
+function wantsHuman(message: string): boolean {
+  const re = new RegExp(HANDOFF_PATTERNS.source, "i");
+  const match = re.exec(message);
+  if (!match) return false;
+  const before = message.slice(Math.max(0, match.index - 30), match.index);
+  return !/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.,;!?]{0,22}$/i.test(before);
+}
+
 function mentionsHighVoltage(message: string): boolean {
   const re = /alta\s*tens[ãa]o|grupo\s*a\b|demanda contratada|subesta[çc][ãa]o/gi;
   let match: RegExpExecArray | null;
   while ((match = re.exec(message)) !== null) {
     const before = message.slice(Math.max(0, match.index - 30), match.index);
-    if (!/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.!?]{0,22}$/i.test(before)) return true;
+    if (!/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.,;!?]{0,22}$/i.test(before)) return true;
   }
   return false;
 }
@@ -292,7 +300,7 @@ function scriptedReply(
   const customerType = known.customerType ?? extracted.customerType;
   const averageBill = known.averageBill ?? extracted.averageBill;
 
-  if (HANDOFF_PATTERNS.test(message)) {
+  if (wantsHuman(message)) {
     return {
       reply: "Claro! Já estou chamando um consultor da PYX para falar com você por aqui.",
       extracted,
