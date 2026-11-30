@@ -60,7 +60,7 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
   const ref = simulationReference(data.leadId);
   head(d, "CONTRATO DE ADESÃO À GERAÇÃO COMPARTILHADA DE ENERGIA", ref);
-  const pct = effectiveDiscountPercent(data.contractYears ?? 1, data.state);
+  const pct = partnerDiscountPercent(data.generatorName ?? null, data.contractYears ?? 1, data.state);
   const pctTxt = String(pct).replace(".", ",");
   const plano = planLabel(data.contractYears, data.state);
   const prazo = (data.state === "PE" || data.state === "PA") && (data.contractYears ?? 1) < 1
@@ -91,7 +91,7 @@ export async function buildTermoPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
   const ref = simulationReference(data.leadId);
   head(d, "TERMO DE ADESÃO E RESUMO DO PLANO", ref);
-  const pct = effectiveDiscountPercent(data.contractYears ?? 1, data.state);
+  const pct = partnerDiscountPercent(data.generatorName ?? null, data.contractYears ?? 1, data.state);
   const rows: [string, string][] = [
     ["Aderente", data.name ?? "(a informar)"],
     [data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF", data.cpfCnpj ?? "(a informar)"],
