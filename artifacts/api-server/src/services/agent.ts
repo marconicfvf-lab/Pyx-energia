@@ -281,7 +281,8 @@ function extractFields(
     const hasCom = comIdx >= 0;
     const antesDoCom = message.slice(Math.max(0, comIdx - 30), comIdx);
     const mesmaOracao = antesDoCom.split(/[.!?;\n]/).pop() ?? antesDoCom;
-    const comNegated = hasCom && /\bn[aã]o\b/i.test(mesmaOracao);
+    const aceiteIdiomatico = /n[aã]o\s+(tenho|vejo|sinto|temos)\s+(nenhum\w*\s+)?(problema|obje[çc][ãa]o|empecilho)/i.test(message) || /sem problema/i.test(message);
+    const comNegated = hasCom && /\bn[aã]o\b/i.test(mesmaOracao) && !aceiteIdiomatico;
     if (hasSem && hasCom) {
       // Os dois planos citados (correção com negação): ambíguo demais — não
       // extrai prazo nenhum, nem os anos possivelmente ligados ao plano rejeitado.
