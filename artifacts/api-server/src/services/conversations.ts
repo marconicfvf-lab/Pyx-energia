@@ -551,48 +551,64 @@ async function sendContractAndTermo(params: {
   return { sent, reference };
 }
 
-  // Escolha da usina parceira: se o estado tem mais de uma opção e o cliente
-  // ainda não escolheu, a resposta com o nome da usina dispara o contrato.
+  // Escolha da usina parceira: se o estado tem mais de uma opção, a resposta
+  // com o nome da usina dispara o contrato. Plano de fidelidade só é gravado
+  // quando a frase é inequívoca — qualquer ambiguidade vira pergunta de
+  // confirmação, porque contrato com o plano errado é o erro mais caro do funil.
   if (
     lead &&
     phone &&
     input.channel === "whatsapp" &&
     lead.averageBill &&
-    history.some((m) => m.role === "agente" && m.text.includes("[ESCOLHA-USINA]")) &&
+    history.some((m) => m.role === "agente" && (m.text.includes("[ESCOLHA-USINA]") || m.text.includes("[CONFIRMA-PLANO]"))) &&
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
   ) {
     const choice = matchPartnerChoice(input.text, partnersForState(lead.state));
-    if (choice) {
+    const generator = choice ?? lead.generatorName ?? null;
+    if (generator) {
       try {
-        // A resposta pode combinar usina e plano ("Conecta sem fidelidade") —
-        // honra os dois, senão o contrato sairia com a fidelidade que o cliente acabou de recusar.
         const hasSem = /sem fidelidade/i.test(input.text);
-        const comIdx = input.text.search(/com fidelidade/i);
-        const hasCom = comIdx >= 0;
-        const antesCom = input.text.slice(Math.max(0, comIdx - 30), comIdx);
-        // Negar fidelidade é o erro mais caro (contrato com multa recusada), então
-        // qualquer "não" na mesma oração conta como recusa — exceto os idiomatismos
-        // de aceite ("não tenho problema", "não vejo problema").
-        const oracaoCom = antesCom.split(/[.!?;\n]/).pop() ?? antesCom;
-        const temNao = /\bn[aã]o\b/i.test(oracaoCom);
-        const aceiteIdiomatico = /n[aã]o\s+(tenho|vejo|sinto|temos)\s+(nenhum\w*\s+)?(problema|obje[çc][ãa]o|empecilho)/i.test(input.text) || /sem problema/i.test(input.text);
-        const comNegado = hasCom && temNao && !aceiteIdiomatico;
+        const hasCom = /com fidelidade/i.test(input.text);
+        const temNao = /\bn[ãa]o\b/i.test(input.text);
+        const aceiteIdiomatico = /n[ãa]o\s+(tenho|vejo|sinto|temos)\s+(nenhum\w*\s+)?(problema|obje[çc][ãa]o|empecilho)/i.test(input.text);
+        const mencionaFidelidade = hasSem || hasCom;
+        // Inequívoco: elogio direto a um plano sem "não" na mensagem (ou com o
+        // idiomatismo de aceite). Todo o resto — negações, os dois planos,
+        // correções — é ambíguo demais para contrato.
+        let plano: number | null = null;
+        if (hasSem && !hasCom && !temNao) plano = 0;
+        else if (hasCom && !hasSem && (!temNao || aceiteIdiomatico)) plano = 1;
+        if (mencionaFidelidade && plano == null) {
+          const askPlan =
+            "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
+          const sentAsk = await sendWhatsApp(phone, askPlan.replace("[CONFIRMA-PLANO] ", ""));
+          if (!sentAsk.ok) logger.error({ phone, error: sentAsk.error }, "Falha ao confirmar plano no WhatsApp");
+          await recordMessage(conversation.id, "saida", askPlan, {
+            fromAgent: true,
+            ...(sentAsk.providerMessageId ? { providerMessageId: sentAsk.providerMessageId } : {}),
+          });
+          if (choice) {
+            await db.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id));
+          }
+          return { conversation, reply: askPlan.replace("[CONFIRMA-PLANO] ", ""), handoff: false, leadId: lead.id };
+        }
         const planoUpdate: Record<string, unknown> = {};
-        if (hasSem && !hasCom) planoUpdate.contractYears = 0;
-        else if (hasCom && !hasSem && !comNegado && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
-        else if (comNegado && !hasSem) planoUpdate.contractYears = 0;
-        await db.update(leadsTable).set({ generatorName: choice, ...planoUpdate }).where(eq(leadsTable.id, lead.id));
+        if (plano === 0) planoUpdate.contractYears = 0;
+        else if (plano === 1 && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
+        if (choice || Object.keys(planoUpdate).length > 0) {
+          await db.update(leadsTable).set({ ...(choice ? { generatorName: choice } : {}), ...planoUpdate }).where(eq(leadsTable.id, lead.id));
+        }
         if (planoUpdate.contractYears != null) lead.contractYears = planoUpdate.contractYears as number;
         const { sent, reference } = await sendContractAndTermo({
           lead,
           phone,
           conversationId: conversation.id,
-          generatorName: choice,
+          generatorName: generator,
         });
         if (sent === 2) {
           await advanceStage(lead, "assinatura");
           const reply =
-            "Anotado: usina " + choice + "! Acabei de te enviar o contrato e o termo de adesão, ambos com a referência " +
+            "Anotado: usina " + generator + "! Acabei de te enviar o contrato e o termo de adesão, ambos com a referência " +
             reference +
             " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social, cartão CNPJ e CNH do sócio administrador), já aproveita pra mandar.";
           await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
