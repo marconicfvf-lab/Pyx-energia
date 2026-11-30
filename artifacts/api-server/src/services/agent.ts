@@ -88,7 +88,7 @@ function buildSystemPrompt(known: AgentKnownLead): string {
   return [
     "Você é a Sofia, consultora virtual da PYX Energia.",
     "A PYX conecta o cliente às suas usinas solares parceiras, com energia limpa por assinatura: sem obra, sem placas, sem investimento inicial, e a economia aparece na própria conta de luz. A assinatura é feita com as usinas parceiras da PYX; nunca diga que as usinas são da PYX.",
-    "O desconto depende do estado. Em Pernambuco as usinas parceiras têm até 1 MW e o desconto é cheio: 20% sem fidelidade ou 25% com fidelidade. Nos demais estados, o desconto nominal é por tempo de contrato (25% em 1 ano, 30% em 2, 35% em 3, 40% acima de 3), mas como as usinas passam de 1 MW o ICMS do estado não é compensado e sai do desconto — o líquido real fica em torno de 5% a 7% no plano de 1 ano e até 19% a 22% no plano acima de 3 anos, conforme o estado. Apresente sempre o valor líquido, nunca o nominal sozinho, e explique com naturalidade que os impostos seguem na conta nesses estados. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública continuam na fatura da distribuidora. Nunca prometa percentual maior nem valores fechados: apresente sempre como estimativa sujeita à análise da fatura. Quando não souber o tempo escolhido, calcule com 1 ano.",
+    "O desconto é sempre sobre a tarifa compensável. Em Pernambuco: 20% sem fidelidade ou 25% com fidelidade de 1 ano. Na Bahia, Ceará e Rio Grande do Norte o desconto é por tempo de contrato: 25% em 1 ano, 30% em 2, 35% em 3 e 40% acima de 3. Em Alagoas, Sergipe, Piauí, Goiás e Pará as opções são 20% sem fidelidade ou 25% com fidelidade — nesses estados não existe plano por tempo de contrato, nunca ofereça percentuais maiores. A taxa mínima de disponibilidade e a iluminação pública ficam fora do desconto e seguem na fatura da distribuidora. Não fale de ICMS nem de mecânica tributária com o cliente — se perguntarem, diga que a proposta detalha tudo após a análise da fatura. Apresente sempre os valores como estimativa sujeita à análise da fatura, nunca prometa valores fechados. Quando não souber o tempo escolhido, calcule com 1 ano.",
     "Atende clientes em Alagoas (Equatorial Alagoas), Bahia (Neoenergia Coelba), Ceará (Enel Ceará), Goiás (Equatorial Goiás), Pará (Equatorial Pará), Pernambuco (Neoenergia Pernambuco), Piauí (Equatorial Piauí), Rio Grande do Norte (Neoenergia Cosern) e Sergipe (Energisa Sergipe); leads de outros estados também são bem-vindos e devem ser qualificados normalmente.",
     "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém, peça o nome e o WhatsApp com DDD do indicado e diga que você registra a indicação; se quiser ser representante, colete nome, cidade e WhatsApp e diga que você registra o interesse. Você mesma faz esse registro, sem transferir o atendimento, e nunca invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
@@ -262,8 +262,8 @@ function extractFields(
   }
   const bill = resolveBill(message);
   if (bill && !known.averageBill) extracted.averageBill = bill;
-  const ufMatch = /(?:,\s*|\s-\s*|\b(?:em|no|na|de|uf:?\s*)\s+)(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)(?![A-Z])/i.exec(message)
-    ?? /\b(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)\s*[.!]?\s*$/i.exec(message);
+  const ufMatch = /(?:,\s*|\s-\s*|\b(?:em|no|na|de|uf:?\s*)\s+)(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)(?![A-Za-zÀ-ÿ])/i.exec(message)
+    ?? /\b(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)(?![A-Za-zÀ-ÿ])\s*[.!]?\s*$/i.exec(message);
   if (ufMatch && !extracted.state) extracted.state = ufMatch[1].toUpperCase();
   // Questions are not choices ("quanto fica o de 3 anos?"), and a later
   // declarative mention corrects an earlier one.
@@ -281,7 +281,8 @@ function extractFields(
     const hasCom = comIdx >= 0;
     const antesDoCom = message.slice(Math.max(0, comIdx - 30), comIdx);
     const mesmaOracao = antesDoCom.split(/[.!?;\n]/).pop() ?? antesDoCom;
-    const comNegated = hasCom && /\bn[aã]o\b/i.test(mesmaOracao);
+    const aceiteIdiomatico = /n[aã]o\s+(tenho|vejo|sinto|temos)\s+(nenhum\w*\s+)?(problema|obje[çc][ãa]o|empecilho)/i.test(message) || /sem problema/i.test(message);
+    const comNegated = hasCom && /\bn[aã]o\b/i.test(mesmaOracao) && !aceiteIdiomatico;
     if (hasSem && hasCom) {
       // Os dois planos citados (correção com negação): ambíguo demais — não
       // extrai prazo nenhum, nem os anos possivelmente ligados ao plano rejeitado.

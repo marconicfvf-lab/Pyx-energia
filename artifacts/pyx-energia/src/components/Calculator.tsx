@@ -13,6 +13,8 @@ import {
   MINIMUM_KWH_BY_CONNECTION,
   parseBillInput,
   quoteSavings,
+  effectiveDiscountPercent,
+  JOA_ONLY_STATES,
 } from "@/lib/pricing";
 
 const SLIDER_MIN = 500;
@@ -70,14 +72,26 @@ export function Calculator() {
   // A deferred counter on only the monthly figure restarts on every keystroke
   // and can show a few hundred reais while the year total is already final.
   const isPE = state === "PE";
+  const fidelityPlans = isPE || JOA_ONLY_STATES.has(state);
   const stateInfo = STATE_INFO[state] ?? STATE_INFO.PE;
   const selectState = (uf: BrazilState) => {
     if (uf === state) return;
     setState(uf);
     const dists = STATE_INFO[uf]?.distributors ?? [];
     if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
+    // Os planos mudam conforme o estado: nos estados de fidelidade (PE e só-Joa)
+    // só existem os valores 0/1, e nos de tabela não existe o zero.
+    const novoEhFidelidade = uf === "PE" || JOA_ONLY_STATES.has(uf);
+    if (novoEhFidelidade && contractYears > 1) setContractYears(1);
+    if (!novoEhFidelidade && contractYears === 0) setContractYears(1);
   };
   const quote = quoteSavings(bill, connection, contractYears, state, contractYears >= 1);
+  const fidelityOptions = isPE
+    ? PE_CONTRACT_OPTIONS
+    : [
+        { value: 0, label: "Sem fidelidade · até " + effectiveDiscountPercent(0, state, false) + "% de desconto" },
+        { value: 1, label: "Com fidelidade · até " + effectiveDiscountPercent(1, state, true) + "% de desconto" },
+      ];
   const discountPercent = quote.discountPercent;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
@@ -105,7 +119,7 @@ export function Calculator() {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const planText = isPE
+    const planText = fidelityPlans
       ? contractYears >= 1
         ? "quero o desconto de 25% com fidelidade"
         : "quero o desconto de 20% sem fidelidade"
@@ -254,7 +268,7 @@ export function Calculator() {
               onChange={(event) => setContractYears(Number(event.target.value))}
               className="h-10 rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
             >
-              {(isPE ? PE_CONTRACT_OPTIONS : CONTRACT_OPTIONS).map((option) => (
+              {(fidelityPlans ? fidelityOptions : CONTRACT_OPTIONS).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -271,10 +285,6 @@ export function Calculator() {
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Iluminação pública (não compensável)</dt>
               <dd className="text-foreground">{formatCurrency(bill * 0.08)}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">ICMS e demais impostos</dt>
-              <dd className="text-xs text-muted-foreground self-center">não entram no desconto</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Energia compensada estimada</dt>
@@ -429,8 +439,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Ficam de fora do desconto a taxa mínima de disponibilidade, a iluminação pública e os impostos (ICMS/PIS/COFINS), que por lei não são compensáveis — em Pernambuco o ICMS da energia compensada é legalmente isento por as usinas parceiras terem até 1 MW. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
-        </p>
+          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a tarifa compensável. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );
