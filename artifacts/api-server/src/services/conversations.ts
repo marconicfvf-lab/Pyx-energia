@@ -27,7 +27,7 @@ import { logger } from "../lib/logger";
 // chamem" are opt-outs, while "não quero enviar meu RG por mensagem" is the
 // customer talking about what they send, not about stopping contact.
 const OPT_OUT_PATTERN =
-  /^\s*(?:(?:sair|parar|pare|stop|descadastrar)\b|n[ãa]o quero(?:(?:\s+mais)?\s*[!.]*$|\b[\s\S]{0,80}(?:receb(?:er|endo)|me (?:cham|mand|lig|envi|incomod|contat|procur|importun|perturb)\w*|(?:mais|nenhuma|nem)\s+mensag|mensag\w*\s+de\s+(?:voc|vcs)|contato|propaganda)))/i;
+  /^\s*(?:(?:sair|parar|pare|stop|descadastrar)\b|n[ãa]o quero(?:(?:\s+mais)?\s*[!.]*$|\b[\s\S]{0,80}(?:receb(?:er|endo|a)|me (?:cham|mand|lig|envi|incomod|contat|procur|importun|perturb)\w*|(?:mais|nenhuma|nem)\s+mensag|mensag\w*\s+de\s+(?:voc|vcs)|contato|propaganda)))/i;
 
 // Regex only settles the clear-cut cases. Messages starting with a negation
 // that the pattern does not settle are classified by Gemini, because opt-out
