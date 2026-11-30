@@ -194,7 +194,7 @@ function extractName(message: string): string | undefined {
   const bareWords = bare ? bare.split(/\s+/) : [];
   const NAME_CONNECTIVE = /^(de|da|do|das|dos|e)$/i;
   const NOT_NAME_WORD =
-    /^(me|te|se|lhe|quero|queria|gostaria|preciso|pode|podem|indique|indica|indicar|meu|minha|um|uma|o|a|qual|quanto|quanta|como|onde|olá|ola|oi|sim|não|nao|fazer|faz|tem|tenho|plano|planos|desconto|isso|isto|funciona|saber|mais|sobre|no|na|em|por|para|pra|favor|você|voce|voces|vocês|estou|será|sera|conta|energia|valor|tarifa|preço|preco|empresa|casa|moro|sou)$/i;
+    /^(me|te|se|lhe|quero|queria|gostaria|preciso|pode|podem|indique|indica|indicar|meu|minha|um|uma|o|a|qual|quanto|quanta|como|onde|olá|ola|oi|sim|não|nao|fazer|faz|tem|tenho|plano|planos|desconto|isso|isto|funciona|saber|mais|sobre|no|na|em|por|para|pra|favor|você|voce|voces|vocês|estou|será|sera|conta|energia|valor|tarifa|fatura|faturas|boleto|boletos|recibo|pagamento|imposto|impostos|preço|preco|empresa|casa|moro|sou)$/i;
   const looksLikeName =
     bareWords.length >= 1 &&
     bareWords.length <= 4 &&
