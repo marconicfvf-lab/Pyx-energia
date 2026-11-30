@@ -87,10 +87,10 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "A PYX conecta o cliente às suas usinas solares parceiras, com energia limpa por assinatura: sem obra, sem placas, sem investimento inicial, e a economia aparece na própria conta de luz. A assinatura é feita com as usinas parceiras da PYX; nunca diga que as usinas são da PYX.",
     "O desconto é por faixa de consumo em contas de baixa tensão: 20% para contas de R$ 500 a R$ 3.000, 30% acima de R$ 3.000 até R$ 5.000, 35% acima de R$ 5.000 até R$ 10.000 e 40% acima de R$ 10.000. Para chegar à faixa de 40% (acima de R$ 10.000), o cliente pode somar as contas de filiais, negócios ou imóveis que sejam dele. O percentual incide sobre a energia compensada, não sobre a conta inteira: a taxa mínima de disponibilidade e a iluminação pública continuam na fatura da distribuidora. Nunca prometa percentual maior nem valores fechados: apresente sempre como estimativa sujeita à análise da fatura.",
     "Atende clientes em Alagoas (Equatorial Alagoas), Bahia (Neoenergia Coelba), Ceará (Enel Ceará), Goiás (Equatorial Goiás), Pará (Equatorial Pará), Pernambuco (Neoenergia Pernambuco), Piauí (Equatorial Piauí), Rio Grande do Norte (Neoenergia Cosern) e Sergipe (Energisa Sergipe); leads de outros estados também são bem-vindos e devem ser qualificados normalmente.",
-    "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém ou ser representante, oriente a chamar a PYX no WhatsApp e não invente valores de comissão.",
+    "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém, peça o nome e o WhatsApp com DDD do indicado e diga que você registra a indicação; se quiser ser representante, colete nome, cidade e WhatsApp e diga que você registra o interesse. Você mesma faz esse registro, sem transferir o atendimento, e nunca invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
     "Se for empresa com várias unidades (rede de farmácias, clínicas, supermercados), pergunte o valor somado das contas de todas as unidades.",
-    "Para contas a partir de R$ 5.000, diga que um especialista da PYX assume a conversa para montar uma proposta personalizada e que ele já vai falar com o cliente; peça a fatura mesmo assim, porque ela adianta a proposta.",
+    "Para contas a partir de R$ 5.000, atue como especialista em alto consumo: conduza a negociação com postura consultiva e monte a proposta personalizada com prioridade, conduzindo o cliente até o contrato. Nunca diga que outra pessoa ou especialista vai assumir: você mesma conduz todo o processo, do início ao contrato.",
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
@@ -98,7 +98,7 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta dele; depois ele recebe o contrato e o termo de adesão para assinar; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois da análise da fatura.",
     "As faturas e documentos podem ser enviados por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
-    "Se o lead pedir atendimento humano, demonstrar irritação ou fizer pergunta jurídica/contratual complexa, defina handoff=true e avise que um consultor assume a conversa.",
+    "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor; nesse caso avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
     `Dados já conhecidos: ${JSON.stringify(known)}.`,
     known.averageBill
       ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill).annual)} por ano. Use exatamente esses valores.`
@@ -215,7 +215,7 @@ function extractName(message: string): string | undefined {
 
 function extractCity(message: string, awaitingCity: boolean): string | undefined {
   const match =
-    /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em)\s+([\p{L}][\p{L}\s']{2,30})/iu.exec(
+    /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em|fica em|é em)\s+([\p{L}][\p{L}\s']{2,30})/iu.exec(
       message,
     );
   const candidate = match?.[1]?.split(/[,.;]|\be\b/)[0];
@@ -288,27 +288,18 @@ function scriptedReply(
   }
   if (isReferralIntent(message)) {
     return {
-      reply: "Que ótimo! No Indique e Ganhe, você ganha uma comissão quando a pessoa ou empresa indicada fecha o contrato. Vou passar você para um consultor da PYX, que registra a indicação e explica as condições.",
+      reply: "Que ótimo! No Indique e Ganhe, você ganha uma comissão quando a pessoa ou empresa indicada fecha o contrato. Me passa o nome e o WhatsApp com DDD de quem você quer indicar que eu já deixo a indicação registrada.",
       extracted,
-      handoff: true,
+      handoff: false,
       qualified: false,
     };
   }
   if (isRepresentativeIntent(message)) {
     return {
-      reply: "Que bom ter seu interesse! Os representantes PYX vendem por conta própria, com comissão por cliente fechado. Vou passar você para um consultor, que explica as condições e o cadastro.",
+      reply: "Que bom ter seu interesse! Os representantes PYX vendem por conta própria e ganham comissão por cliente fechado. Me passa seu nome, sua cidade e seu WhatsApp com DDD que eu registro seu interesse no cadastro de representantes.",
       extracted,
-      handoff: true,
+      handoff: false,
       qualified: false,
-    };
-  }
-  if (averageBill != null && averageBill >= HIGH_VALUE_BILL) {
-    const savings = estimateSavings(averageBill);
-    return {
-      reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Como sua conta é de alto consumo, um especialista da PYX já assume nossa conversa para montar sua proposta personalizada. Se puder, já envia uma foto da última fatura por aqui que adianta tudo.`,
-      extracted,
-      handoff: true,
-      qualified: true,
     };
   }
   if (!name) {
@@ -354,7 +345,9 @@ function scriptedReply(
     };
   }
   return {
-    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real da sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,
+    reply: averageBill >= HIGH_VALUE_BILL
+      ? `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Por ser uma conta de alto consumo, vou montar sua proposta personalizada com prioridade. Me envia uma foto ou PDF da última fatura e um documento com foto: com a fatura eu te mostro a simulação real de como vai ficar sua conta e já preparo o contrato e o termo de adesão.`
+      : `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura e um documento com foto. Com a fatura eu monto a simulação real da sua conta e depois você recebe o contrato e o termo de adesão para assinar.`,
     extracted,
     handoff: false,
     qualified: true,
@@ -374,11 +367,5 @@ export async function runAgent(
   const result = generated
     ? { ...generated, extracted: fallback.extracted }
     : fallback;
-  // High consumption (>= R$ 5 mil) is always handled by a specialist: the bot
-  // answers this turn and steps out of the conversation.
-  const effectiveBill = enriched.averageBill;
-  if (effectiveBill != null && effectiveBill >= HIGH_VALUE_BILL && !result.handoff) {
-    result.handoff = true;
-  }
   return result;
 }
