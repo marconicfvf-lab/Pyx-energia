@@ -13,11 +13,12 @@ import {
   type Lead,
   type Message,
 } from "@workspace/db";
-import { runAgent, type AgentTurn } from "./agent";
+import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
 import { flagHighValueLead } from "./highValue";
-import { extractPhone } from "./phone";
+import { extractPhone, stripPhones } from "./phone";
 import { estimateSavings } from "./pricing";
-import { sendWhatsApp } from "./whatsapp";
+import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
+import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
@@ -306,8 +307,93 @@ export async function handleInbound(input: {
     input.channel === "whatsapp" ? "whatsapp" : "chat-site",
   );
 
+  // Referral and representative intake: when the last thing the bot did was
+  // ask for those contact details, a phone in the answer belongs to the
+  // referred person (or confirms the candidate), never to the sender's lead.
+  const historyForContext = await loadHistory(conversation.id);
+  const lastAgentText =
+    [...historyForContext].reverse().find((turn) => turn.role === "agente")?.text ?? "";
+  // The Gemini phrasing varies, so the intake triggers on any agent message
+  // that speaks of referrals/representatives while asking for contact data,
+  // not only on the exact scripted sentences.
+  const asksContactData =
+    /(me (passa|manda|envia)|pode me (passar|mandar|enviar)|compartilha|whatsapp com ddd)/i.test(
+      lastAgentText,
+    ) && /(nome|telefone|whatsapp|contato|número|numero)/i.test(lastAgentText);
+  const referralIntake =
+    /indicação registrada/.test(lastAgentText) || (/indic/i.test(lastAgentText) && asksContactData);
+  const representativeIntake =
+    /cadastro de representantes/.test(lastAgentText) ||
+    (!referralIntake && /representante|revendedor/i.test(lastAgentText) && asksContactData);
+  const phoneInMessage = extractPhone(input.text);
+
+  if (
+    phoneInMessage &&
+    (referralIntake || representativeIntake) &&
+    lead &&
+    conversation.botEnabled &&
+    conversation.status !== "humano"
+  ) {
+    let reply: string;
+    if (referralIntake) {
+      const referredName = extractName(stripPhones(input.text)) ?? `Indicação de ${lead.name}`;
+      const inserted = await db
+        .insert(leadsTable)
+        .values({ name: referredName, phone: phoneInMessage, source: "indicacao" })
+        .onConflictDoNothing()
+        .returning();
+      const referredId =
+        inserted[0]?.id ??
+        (await db.select().from(leadsTable).where(eq(leadsTable.phone, phoneInMessage)).limit(1))[0]?.id;
+      if (referredId) {
+        await db.insert(followUpTasksTable).values({
+          leadId: referredId,
+          title: `Contatar indicação de ${lead.name}`,
+          dueAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+        });
+      }
+      await db.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: `Indicação registrada: ${referredName} (${phoneInMessage}).`,
+      });
+      reply = `Indicação registrada! A PYX entra em contato com ${referredName.split(" ")[0]} para apresentar as condições. Quando fechar o contrato, sua comissão é garantida.`;
+    } else {
+      const repUpdates: Partial<typeof leadsTable.$inferInsert> = {};
+      const candidateName = extractName(stripPhones(input.text));
+      const candidateCity = extractCity(input.text, true);
+      if (candidateName && lead.name === "Contato sem nome") repUpdates.name = candidateName;
+      if (candidateCity && !lead.city) repUpdates.city = candidateCity;
+      if (Object.keys(repUpdates).length > 0) {
+        await db.update(leadsTable).set(repUpdates).where(eq(leadsTable.id, lead.id));
+      }
+      await db.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: "Cadastro de representante registrado pelo robô.",
+      });
+      await db.insert(followUpTasksTable).values({
+        leadId: lead.id,
+        title: "Concluir cadastro de representante",
+        dueAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+      });
+      reply = "Cadastro registrado! Você entra na seleção de representantes e eu te chamo aqui mesmo com as condições e o material de vendas. Enquanto isso, se quiser economizar na sua própria conta de luz, é só me dizer o valor médio dela.";
+    }
+    let intakeProviderMessageId: string | undefined;
+    if (input.channel === "whatsapp" && phone) {
+      const sent = await sendWhatsApp(phone, reply);
+      if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
+      intakeProviderMessageId = sent.providerMessageId;
+    }
+    await recordMessage(conversation.id, "saida", reply, {
+      fromAgent: true,
+      ...(intakeProviderMessageId ? { providerMessageId: intakeProviderMessageId } : {}),
+    });
+    return { conversation, reply, handoff: false, leadId: lead.id };
+  }
+
   let phoneAttached = false;
-  if (lead && phone && isPendingPhone(lead.phone)) {
+  if (lead && phone && isPendingPhone(lead.phone) && !referralIntake && !representativeIntake) {
     const [conflict] = await db
       .select({ id: leadsTable.id })
       .from(leadsTable)
@@ -321,6 +407,7 @@ export async function handleInbound(input: {
   }
 
   if (input.media && lead) {
+    let pdfSent = false;
     const media = input.media;
     const kind = guessDocumentKind(media);
     let stored = false;
@@ -343,6 +430,39 @@ export async function handleInbound(input: {
       });
       if (kind === "fatura") {
         await advanceStage(lead, "fatura");
+        // With the fatura in hand the client gets the small simulation PDF:
+        // approving it is the green light for the contract and the term.
+        if (input.channel === "whatsapp" && phone && lead.averageBill) {
+          try {
+            const pdf = await buildSimulationPdf({
+              leadId: lead.id,
+              name: lead.name,
+              city: lead.city,
+              averageBill: lead.averageBill,
+              customerType: lead.customerType,
+              contractYears: lead.contractYears,
+            });
+            const reference = simulationReference(lead.id);
+            const docSent = await sendWhatsAppDocument(phone, {
+              content: pdf,
+              mimeType: "application/pdf",
+              fileName: "simulacao-" + reference + ".pdf",
+              caption: "Sua simulação de economia · ref. " + reference,
+            });
+            if (!docSent.ok) logger.error({ phone, error: docSent.error }, "Falha ao enviar PDF da simulação");
+            pdfSent = docSent.ok;
+            if (docSent.ok) {
+              // Record the bot's document so the provider echo is recognized as
+              // an agent message instead of a human one (which would mute Sofia).
+              await recordMessage(conversation.id, "saida", "[PDF] Simulação de economia · ref. " + reference, {
+                fromAgent: true,
+                ...(docSent.providerMessageId ? { providerMessageId: docSent.providerMessageId } : {}),
+              });
+            }
+          } catch (error) {
+            logger.error({ err: error }, "Falha ao gerar PDF da simulação");
+          }
+        }
       }
       // The team needs to know a file arrived: the fatura analysis and the
       // contract are human work in the current operation.
@@ -359,7 +479,9 @@ export async function handleInbound(input: {
     const reply = !stored
       ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
       : kind === "fatura"
-        ? "Fatura recebida! Vou analisar e te mando a simulação real de como vai ficar sua conta. Se ainda não enviou, me manda também um documento com foto (RG ou CNH) — depois disso você recebe o contrato e o termo de adesão."
+        ? pdfSent
+          ? "Fatura recebida! Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, você recebe o contrato e o termo de adesão para assinar. Se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
+          : "Fatura recebida, obrigado! Para eu montar a simulação certinha, me confirma o valor médio da sua conta de luz. E se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
         : "Documento recebido, obrigado! Se ainda não mandou, me envia também a foto da última fatura de energia para eu montar a simulação real da sua conta.";
     let mediaProviderMessageId: string | undefined;
     if (input.channel === "whatsapp" && phone) {
@@ -389,6 +511,7 @@ export async function handleInbound(input: {
       customerType: lead?.customerType ?? null,
       distributor: lead?.distributor ?? null,
       averageBill: lead?.averageBill ?? null,
+      contractYears: lead?.contractYears ?? null,
     },
     history,
     input.text,
@@ -407,9 +530,20 @@ export async function handleInbound(input: {
     if (result.extracted.distributor && !lead.distributor) {
       updates.distributor = result.extracted.distributor;
     }
+    if (result.extracted.contractYears && result.extracted.contractYears !== lead.contractYears) {
+      updates.contractYears = result.extracted.contractYears;
+    }
     if (result.extracted.averageBill && !lead.averageBill) {
-      const savings = estimateSavings(result.extracted.averageBill);
+      const savings = estimateSavings(
+        result.extracted.averageBill,
+        result.extracted.contractYears ?? lead.contractYears ?? 1,
+        result.extracted.state ?? lead.state,
+      );
       updates.averageBill = result.extracted.averageBill;
+      updates.estimatedMonthlySavings = savings.monthly;
+      updates.estimatedAnnualSavings = savings.annual;
+    } else if (updates.contractYears && lead.averageBill) {
+      const savings = estimateSavings(lead.averageBill, result.extracted.contractYears ?? 1, result.extracted.state ?? lead.state);
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     }

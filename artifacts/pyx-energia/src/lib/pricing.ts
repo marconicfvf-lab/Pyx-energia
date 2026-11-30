@@ -9,18 +9,45 @@
  *   - impostos (ICMS/PIS/COFINS destacados na fatura)
  * A BANDEIRA TARIFÁRIA PERMANECE na base — ela é energia, não tributo.
  */
-export const DISCOUNT_TIERS = [
-  { maxBill: 3000, discountPercent: 20 },
-  { maxBill: 5000, discountPercent: 30 },
-  { maxBill: 10000, discountPercent: 35 },
-  { maxBill: Number.POSITIVE_INFINITY, discountPercent: 40 },
+/**
+ * Faixas de desconto por tempo de contrato, em anos (regra do Marconi,
+ * 30/11/2026): o cliente escolhe quanto tempo de contrato prefere e o
+ * desconto cresce com o prazo. O valor da conta não muda o percentual.
+ */
+export const CONTRACT_DISCOUNT_TIERS = [
+  { minYears: 4, discountPercent: 40 },
+  { minYears: 3, discountPercent: 35 },
+  { minYears: 2, discountPercent: 30 },
+  { minYears: 1, discountPercent: 25 },
 ] as const;
 
 export const MAX_DISCOUNT_PERCENT = 40;
+export const MIN_DISCOUNT_PERCENT = 25;
 
-export function discountPercentFor(averageBill: number): number {
-  const tier = DISCOUNT_TIERS.find((item) => averageBill <= item.maxBill);
-  return tier ? tier.discountPercent : MAX_DISCOUNT_PERCENT;
+export function discountPercentForYears(contractYears: number): number {
+  const tier = CONTRACT_DISCOUNT_TIERS.find((item) => contractYears >= item.minYears);
+  return tier ? tier.discountPercent : MIN_DISCOUNT_PERCENT;
+}
+
+/** ICMS "por dentro" sobre energia por estado (2026). Usinas acima de 1 MW não
+ * têm isenção na compensação: o imposto embutido segue devido e sai do desconto. */
+export const ICMS_BY_STATE: Record<string, number> = {
+  AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 18, RN: 20, SE: 20,
+};
+
+/** Regra do Marconi (30/11/2026): em Pernambuco as usinas parceiras têm até
+ * 1 MW, então o desconto é cheio — 20% sem fidelidade e 25% com fidelidade,
+ * independente do prazo. Nos demais estados as usinas são maiores que 1 MW e o
+ * ICMS do estado sai do desconto nominal do tempo de contrato. */
+export function effectiveDiscountPercent(
+  contractYears: number,
+  state: string | null | undefined,
+  withFidelity = true,
+): number {
+  if (state === "PE") return withFidelity ? 25 : 20;
+  const nominal = discountPercentForYears(contractYears);
+  const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
+  return Math.max(0, Math.round((nominal - icms) * 10) / 10);
 }
 
 /**
@@ -35,7 +62,7 @@ export const ESTIMATED_TARIFF_PER_KWH = 1.0821;
  * nas contas pequenas; 5,4% na Unimed Madalena). Usamos 8% como estimativa
  * conservadora para contas médias e grandes, onde o peso do IP cai.
  */
-export const NON_ENERGY_SHARE = 0.08;
+export const NON_ENERGY_SHARE = 0.08; // somente iluminação pública: os impostos ficam na base (regra do Marconi, 30/11/2026)
 
 export const MINIMUM_KWH_BY_CONNECTION = {
   monofasica: 30,
@@ -67,8 +94,11 @@ export function compensatedEnergyValue(
 export function estimateMonthlySavings(
   averageBill: number,
   connection: ConnectionType = DEFAULT_CONNECTION,
+  contractYears = 1,
+  state?: string | null,
+  withFidelity = true,
 ): number {
-  return compensatedEnergyValue(averageBill, connection) * (discountPercentFor(averageBill) / 100);
+  return compensatedEnergyValue(averageBill, connection) * (effectiveDiscountPercent(contractYears, state, withFidelity) / 100);
 }
 
 /** Same whole-real formatting used by the home simulator. */
@@ -93,10 +123,16 @@ export function parseBillInput(raw: string): number {
  * One quote for the simulator. Monthly and annual savings are the same
  * estimate: annual is exactly monthly × 12, so the two figures cannot drift.
  */
-export function quoteSavings(averageBill: number, connection: ConnectionType = DEFAULT_CONNECTION) {
-  const monthly = estimateMonthlySavings(averageBill, connection);
+export function quoteSavings(
+  averageBill: number,
+  connection: ConnectionType = DEFAULT_CONNECTION,
+  contractYears = 1,
+  state?: string | null,
+  withFidelity = true,
+) {
+  const monthly = estimateMonthlySavings(averageBill, connection, contractYears, state, withFidelity);
   return {
-    discountPercent: discountPercentFor(averageBill),
+    discountPercent: effectiveDiscountPercent(contractYears, state, withFidelity),
     compensatedEnergy: compensatedEnergyValue(averageBill, connection),
     minimumCharge: availabilityCost(connection),
     monthly,

@@ -4,19 +4,42 @@ export interface SavingsEstimate {
   annual: number;
 }
 
-/** Faixas de desconto por valor médio da conta (baixa tensão). */
-export const DISCOUNT_TIERS = [
-  { maxBill: 3000, discountPercent: 20 },
-  { maxBill: 5000, discountPercent: 30 },
-  { maxBill: 10000, discountPercent: 35 },
-  { maxBill: Number.POSITIVE_INFINITY, discountPercent: 40 },
+/** Faixas de desconto por tempo de contrato, em anos (regra do Marconi,
+ * 30/11/2026): quanto mais longo o contrato, maior o desconto. */
+export const CONTRACT_DISCOUNT_TIERS = [
+  { minYears: 4, discountPercent: 40 },
+  { minYears: 3, discountPercent: 35 },
+  { minYears: 2, discountPercent: 30 },
+  { minYears: 1, discountPercent: 25 },
 ] as const;
 
 export const MAX_DISCOUNT_PERCENT = 40;
+export const MIN_DISCOUNT_PERCENT = 25;
 
-export function discountPercentFor(averageBill: number): number {
-  const tier = DISCOUNT_TIERS.find((item) => averageBill <= item.maxBill);
-  return tier ? tier.discountPercent : MAX_DISCOUNT_PERCENT;
+export function discountPercentForYears(contractYears: number): number {
+  const tier = CONTRACT_DISCOUNT_TIERS.find((item) => contractYears >= item.minYears);
+  return tier ? tier.discountPercent : MIN_DISCOUNT_PERCENT;
+}
+
+/** ICMS "por dentro" sobre energia por estado (2026). Usinas acima de 1 MW não
+ * têm isenção na compensação: o imposto embutido segue devido e sai do desconto. */
+export const ICMS_BY_STATE: Record<string, number> = {
+  AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 18, RN: 20, SE: 20,
+};
+
+/** Regra do Marconi (30/11/2026): em Pernambuco as usinas parceiras têm até
+ * 1 MW, então o desconto é cheio — 20% sem fidelidade e 25% com fidelidade,
+ * independente do prazo. Nos demais estados as usinas são maiores que 1 MW e o
+ * ICMS do estado sai do desconto nominal do tempo de contrato. */
+export function effectiveDiscountPercent(
+  contractYears: number,
+  state: string | null | undefined,
+  withFidelity = true,
+): number {
+  if (state === "PE") return withFidelity && contractYears >= 1 ? 25 : 20;
+  const nominal = discountPercentForYears(contractYears);
+  const icms = (state ? ICMS_BY_STATE[state] : undefined) ?? 20.5;
+  return Math.max(0, Math.round((nominal - icms) * 10) / 10);
 }
 
 /**
@@ -36,9 +59,15 @@ export function compensatedEnergyValue(averageBill: number): number {
   return Math.max(0, averageBill - DEFAULT_MINIMUM_KWH * ESTIMATED_TARIFF_PER_KWH - naoEnergia);
 }
 
-/** Single source of truth for the discount offered to a lead. */
-export function estimateSavings(averageBill: number): SavingsEstimate {
-  const discountPercent = discountPercentFor(averageBill);
+/** Single source of truth for the discount offered to a lead. Without a
+ * contract length the estimate stays conservative: one year, 25%. */
+export function estimateSavings(
+  averageBill: number,
+  contractYears = 1,
+  state?: string | null,
+  withFidelity = true,
+): SavingsEstimate {
+  const discountPercent = effectiveDiscountPercent(contractYears, state, withFidelity);
   const compensated = compensatedEnergyValue(averageBill);
   const monthly = Math.round(compensated * (discountPercent / 100) * 100) / 100;
   return { discountPercent, monthly, annual: Math.round(monthly * 12 * 100) / 100 };
@@ -52,12 +81,32 @@ export function formatBRL(value: number): string {
   }).format(value);
 }
 
-/** Parses "R$ 1.200,50", "1200", "1,2 mil" style answers into a number. */
+/**
+ * Picks the number that reads like money. Counting numbers ("3 lojas") are
+ * never bills, so a number explicitly marked as currency — "R$" right before
+ * or "mil"/"reais" right after — wins over a bare earlier number.
+ */
 export function parseBillAmount(text: string): number | null {
-  const match = text.replace(/\s/g, "").match(/(\d{1,3}(?:\.\d{3})+|\d+)(,\d{1,2})?/);
-  if (!match) return null;
-  const value = Number(`${match[1].replace(/\./g, "")}.${(match[2] ?? ",0").slice(1)}`);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  const thousands = /mil/i.test(text) && value < 100 ? value * 1000 : value;
-  return thousands;
+  // Some people type thousands with spaces ("R$ 50 000"); glue the groups
+  // back before scanning, but only when they really look like thousands.
+  const glued = text.replace(/(?<!\d)(\d{1,3})\s(\d{3})(?!\d)/g, "$1$2");
+  const tokenRe = /(\d{1,3}(?:\.\d{3})+|\d+)(,\d{1,2})?/g;
+  let firstValue: number | null = null;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRe.exec(glued)) !== null) {
+    const integerPart = match[1].replace(/\./g, "");
+    const decimals = (match[2] ?? ",0").slice(1);
+    let value = Number(`${integerPart}.${decimals}`);
+    if (!Number.isFinite(value) || value <= 0) continue;
+    const end = match.index + match[0].length;
+    const after = glued.slice(end, end + 8);
+    const before = glued.slice(Math.max(0, match.index - 5), match.index);
+    const milAfter = /^\s*mil\b/i.test(after);
+    if (milAfter && value < 100) value *= 1000;
+    if (firstValue === null) firstValue = value;
+    if (/R\$\s*$/.test(before) || milAfter || /^\s*reais\b/i.test(after)) {
+      return value;
+    }
+  }
+  return firstValue;
 }

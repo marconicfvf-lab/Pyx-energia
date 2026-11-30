@@ -2,7 +2,6 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { stripPhones } from "./phone";
 import { estimateSavings, formatBRL, parseBillAmount } from "./pricing";
-import { HIGH_VALUE_BILL } from "./highValue";
 
 /** Bills below this are typos or the model echoing something else, not a bill. */
 const MIN_PLAUSIBLE_BILL = 30;
@@ -25,6 +24,8 @@ export interface AgentKnownLead {
   customerType?: "CPF" | "CNPJ" | null;
   distributor?: string | null;
   averageBill?: number | null;
+  contractYears?: number | null;
+  state?: string | null;
 }
 
 export interface AgentTurn {
@@ -38,6 +39,8 @@ export interface AgentExtraction {
   customerType?: "CPF" | "CNPJ";
   distributor?: string;
   averageBill?: number;
+  contractYears?: number | null;
+  state?: string | null;
 }
 
 export interface AgentResult {
@@ -85,22 +88,24 @@ function buildSystemPrompt(known: AgentKnownLead): string {
   return [
     "Você é a Sofia, consultora virtual da PYX Energia.",
     "A PYX conecta o cliente às suas usinas solares parceiras, com energia limpa por assinatura: sem obra, sem placas, sem investimento inicial, e a economia aparece na própria conta de luz. A assinatura é feita com as usinas parceiras da PYX; nunca diga que as usinas são da PYX.",
-    "O desconto é por faixa de consumo em contas de baixa tensão: 20% para contas de R$ 500 a R$ 3.000, 30% acima de R$ 3.000 até R$ 5.000, 35% acima de R$ 5.000 até R$ 10.000 e 40% acima de R$ 10.000. Para chegar à faixa de 40% (acima de R$ 10.000), o cliente pode somar as contas de filiais, negócios ou imóveis que sejam dele. O percentual incide sobre a energia compensada, não sobre a conta inteira: a taxa mínima de disponibilidade e a iluminação pública continuam na fatura da distribuidora. Nunca prometa percentual maior nem valores fechados: apresente sempre como estimativa sujeita à análise da fatura.",
+    "O desconto depende do estado. Em Pernambuco as usinas parceiras têm até 1 MW e o desconto é cheio: 20% sem fidelidade ou 25% com fidelidade. Nos demais estados, o desconto nominal é por tempo de contrato (25% em 1 ano, 30% em 2, 35% em 3, 40% acima de 3), mas como as usinas passam de 1 MW o ICMS do estado não é compensado e sai do desconto — o líquido real fica em torno de 5% a 7% no plano de 1 ano e até 19% a 22% no plano acima de 3 anos, conforme o estado. Apresente sempre o valor líquido, nunca o nominal sozinho, e explique com naturalidade que os impostos seguem na conta nesses estados. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública continuam na fatura da distribuidora. Nunca prometa percentual maior nem valores fechados: apresente sempre como estimativa sujeita à análise da fatura. Quando não souber o tempo escolhido, calcule com 1 ano.",
     "Atende clientes em Alagoas (Equatorial Alagoas), Bahia (Neoenergia Coelba), Ceará (Enel Ceará), Goiás (Equatorial Goiás), Pará (Equatorial Pará), Pernambuco (Neoenergia Pernambuco), Piauí (Equatorial Piauí), Rio Grande do Norte (Neoenergia Cosern) e Sergipe (Energisa Sergipe); leads de outros estados também são bem-vindos e devem ser qualificados normalmente.",
-    "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém ou ser representante, oriente a chamar a PYX no WhatsApp e não invente valores de comissão.",
+    "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém, peça o nome e o WhatsApp com DDD do indicado e diga que você registra a indicação; se quiser ser representante, colete nome, cidade e WhatsApp e diga que você registra o interesse. Você mesma faz esse registro, sem transferir o atendimento, e nunca invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
     "Se for empresa com várias unidades (rede de farmácias, clínicas, supermercados), pergunte o valor somado das contas de todas as unidades.",
-    "Para contas a partir de R$ 5.000, diga que um especialista da PYX vai entrar em contato para uma proposta personalizada e peça as faturas.",
+    "Você é a especialista responsável por todo o processo comercial, do primeiro contato até o contrato, e conduz da mesma forma contas de qualquer valor, de R$ 500 às mais altas. Nunca diga que outra pessoa ou especialista vai assumir: você mesma resolve tudo. Você só transfere para uma pessoa (handoff=true) quando o cliente pede explicitamente ou quando há um problema sério fora do fluxo normal, como reclamação grave ou situação que você não consegue resolver; clientes grandes NÃO são motivo de transferência, o atendimento é igual para todos.",
+    "O modelo de energia por assinatura atende apenas unidades consumidoras de baixa tensão (grupo B: residências, comércios e empresas ligadas em baixa tensão). Não atende alta tensão (grupo A: indústrias e grandes empresas com demanda contratada em kW ou subestação própria). Ao analisar a fatura, verifique o grupo e o subgrupo: se for grupo A ou houver demanda contratada em kW, explique com educação que o modelo não atende esse tipo de unidade no momento e encerre agradecendo o contato.",
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
-    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e convide para enviar a última fatura para a proposta final.",
-    "As faturas podem ser enviadas por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
+    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça os documentos, uma coisa de cada vez. Para CPF: (1) foto ou PDF da última fatura de energia e (2) a CNH. Para CNPJ: (1) foto ou PDF da última fatura de energia, (2) contrato social, (3) cartão CNPJ e (4) CNH do sócio administrador. Se a pessoa não tiver CNH, o RG serve no lugar.",
+    "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta e envia um PDF pequeno com essa simulação; o cliente aprovando a simulação, recebe o contrato e o termo de adesão para assinar; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois da aprovação da simulação.",
+    "As faturas e documentos podem ser enviados por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
-    "Se o lead pedir atendimento humano, demonstrar irritação ou fizer pergunta jurídica/contratual complexa, defina handoff=true e avise que um consultor assume a conversa.",
+    "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor; nesse caso avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
     `Dados já conhecidos: ${JSON.stringify(known)}.`,
     known.averageBill
-      ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill).annual)} por ano. Use exatamente esses valores.`
+      ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill, known.contractYears ?? 1, known.state).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill, known.contractYears ?? 1, known.state).annual)} por ano. Use exatamente esses valores.`
       : "Você ainda não sabe o valor da conta deste lead: pergunte e não apresente nenhuma estimativa de economia até receber o valor.",
     "Nunca invente dados do cliente. Só cite o valor da conta, a cidade ou a economia se esses dados estiverem na lista de dados conhecidos ou tiverem sido informados pelo lead nesta conversa; caso contrário, pergunte.",
   ].join("\n");
@@ -180,7 +185,7 @@ const NOT_A_NAME =
 const NAME_STOP_WORDS =
   /^(e|ou|mas|que|meu|minha|moro|sou|tel|telefone|celular|whatsapp|zap|numero|número|conta|cidade|quero|queria|gostaria|preciso|estou|saber|mais|sobre|favor)$/i;
 
-function extractName(message: string): string | undefined {
+export function extractName(message: string): string | undefined {
   if (NOT_A_NAME.test(message.trim())) return undefined;
   const explicit = /(?:meu nome (?:é|e)|me chamo|sou (?:o|a)|aqui (?:é|e) (?:o|a))\s+([\p{L}][\p{L}\s']{1,40})/iu.exec(
     message,
@@ -212,12 +217,16 @@ function extractName(message: string): string | undefined {
   return cleaned.length >= 2 ? cleaned : undefined;
 }
 
-function extractCity(message: string, awaitingCity: boolean): string | undefined {
+const CITY_STOP_WORDS = /^(média|media|torno|conta|valor|mais|menos|cerca|média de|media de)\b/i;
+
+export function extractCity(message: string, awaitingCity: boolean): string | undefined {
   const match =
-    /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em)\s+([\p{L}][\p{L}\s']{2,30})/iu.exec(
+    /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em|fica em|é em)\s+([\p{L}][\p{L} ']{2,30})/iu.exec(
       message,
     );
-  const candidate = match?.[1]?.split(/[,.;]|\be\b/)[0];
+  const candidate = match?.[1]?.split(/[,.;\n]|\be\b/)[0];
+  // "A conta é em média de 6 mil" is about the bill, not about a city.
+  if (candidate && CITY_STOP_WORDS.test(candidate.trim())) return undefined;
   const city = sanitizeLabel(candidate);
   if (city) return city;
   // "Recife" alone only means a city right after the agent asked for one.
@@ -253,6 +262,20 @@ function extractFields(
   }
   const bill = resolveBill(message);
   if (bill && !known.averageBill) extracted.averageBill = bill;
+  const ufMatch = /(?:,\s*|\s-\s*|\b(?:em|no|na|de|uf:?\s*)\s+)(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)(?![A-Z])/i.exec(message)
+    ?? /\b(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)\s*[.!]?\s*$/i.exec(message);
+  if (ufMatch && !extracted.state) extracted.state = ufMatch[1].toUpperCase();
+  // Questions are not choices ("quanto fica o de 3 anos?"), and a later
+  // declarative mention corrects an earlier one.
+  if (!/\?\s*$/.test(message.trim())) {
+    const yearsMatch = /(?:contrato\s+de\s+|pra\s+|por\s+)?(\d)\s*anos?\b/i.exec(message);
+    if (yearsMatch) {
+      const years = Number(yearsMatch[1]);
+      if (years >= 1 && years <= 10) extracted.contractYears = years;
+    }
+    if (/mais de 3 anos|acima de 3 anos/i.test(message)) extracted.contractYears = 4;
+    if (/sem fidelidade/i.test(message)) extracted.contractYears = 0;
+  }
   if (/cnpj|empresa|comercio|comércio|loja|industria|indústria/i.test(message)) {
     extracted.customerType = "CNPJ";
   } else if (/cpf|residencia|residência|casa|apartamento/i.test(message)) {
@@ -265,6 +288,24 @@ function extractFields(
  * Deterministic script used when Gemini is unavailable, so the funnel keeps
  * qualifying leads instead of going silent.
  */
+function wantsHuman(message: string): boolean {
+  const re = new RegExp(HANDOFF_PATTERNS.source, "i");
+  const match = re.exec(message);
+  if (!match) return false;
+  const before = message.slice(Math.max(0, match.index - 30), match.index);
+  return !/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.,;!?]{0,22}$/i.test(before);
+}
+
+function mentionsHighVoltage(message: string): boolean {
+  const re = /alta\s*tens[ãa]o|grupo\s*a\b|demanda contratada|subesta[çc][ãa]o/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(message)) !== null) {
+    const before = message.slice(Math.max(0, match.index - 30), match.index);
+    if (!/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.,;!?]{0,22}$/i.test(before)) return true;
+  }
+  return false;
+}
+
 function scriptedReply(
   known: AgentKnownLead,
   message: string,
@@ -277,7 +318,7 @@ function scriptedReply(
   const customerType = known.customerType ?? extracted.customerType;
   const averageBill = known.averageBill ?? extracted.averageBill;
 
-  if (HANDOFF_PATTERNS.test(message)) {
+  if (wantsHuman(message)) {
     return {
       reply: "Claro! Já estou chamando um consultor da PYX para falar com você por aqui.",
       extracted,
@@ -285,19 +326,28 @@ function scriptedReply(
       qualified: false,
     };
   }
+
+  if (mentionsHighVoltage(message)) {
+    return {
+      reply: "Obrigada por me contar! Infelizmente o modelo de energia por assinatura atende apenas unidades de baixa tensão — residências, comércios e empresas do grupo B. Unidades de alta tensão (grupo A, com demanda contratada) não são atendidas no momento. Se tiver outra unidade de baixa tensão, como uma casa ou comércio, posso simular a economia para ela!",
+      extracted,
+      handoff: false,
+      qualified: false,
+    };
+  }
   if (isReferralIntent(message)) {
     return {
-      reply: "Que ótimo! No Indique e Ganhe, você ganha uma comissão quando a pessoa ou empresa indicada fecha o contrato. Vou passar você para um consultor da PYX, que registra a indicação e explica as condições.",
+      reply: "Que ótimo! No Indique e Ganhe, você ganha uma comissão quando a pessoa ou empresa indicada fecha o contrato. Me passa o nome e o WhatsApp com DDD de quem você quer indicar que eu já deixo a indicação registrada.",
       extracted,
-      handoff: true,
+      handoff: false,
       qualified: false,
     };
   }
   if (isRepresentativeIntent(message)) {
     return {
-      reply: "Que bom ter seu interesse! Os representantes PYX vendem por conta própria, com comissão por cliente fechado. Vou passar você para um consultor, que explica as condições e o cadastro.",
+      reply: "Que bom ter seu interesse! Os representantes PYX vendem por conta própria e ganham comissão por cliente fechado. Me passa seu nome, sua cidade e seu WhatsApp com DDD que eu registro seu interesse no cadastro de representantes.",
       extracted,
-      handoff: true,
+      handoff: false,
       qualified: false,
     };
   }
@@ -334,7 +384,7 @@ function scriptedReply(
       qualified: false,
     };
   }
-  const savings = estimateSavings(averageBill);
+  const savings = estimateSavings(averageBill, known.contractYears ?? extracted.contractYears ?? 1, known.state ?? extracted.state);
   if (known.hasPhone === false) {
     return {
       reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano). Me passa seu WhatsApp com DDD que eu envio a proposta e os próximos passos.`,
@@ -344,8 +394,7 @@ function scriptedReply(
     };
   }
   return {
-    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Me envia uma foto da última fatura que eu fecho a proposta exata.${averageBill >= HIGH_VALUE_BILL ? " Como sua conta é de alto consumo, um especialista da PYX vai entrar em contato para uma proposta personalizada." : ""}`,
-    extracted,
+    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia ${customerType === "CNPJ" ? "uma foto ou PDF da última fatura de energia, o contrato social, o cartão CNPJ e a CNH do sócio administrador" : "uma foto ou PDF da última fatura de energia e a sua CNH (ou RG)"}. Com a fatura eu monto a simulação real e te mando um PDF com ela; você aprovando, recebe o contrato e o termo de adesão para assinar.`,    extracted,
     handoff: false,
     qualified: true,
   };
@@ -361,9 +410,8 @@ export async function runAgent(
   // The model sees what this turn revealed, so it never has to guess a value.
   const enriched: AgentKnownLead = { ...known, ...fallback.extracted };
   const generated = await callGemini(enriched, history, message);
-  if (!generated) return fallback;
-  return {
-    ...generated,
-    extracted: fallback.extracted,
-  };
+  const result = generated
+    ? { ...generated, extracted: fallback.extracted }
+    : fallback;
+  return result;
 }
