@@ -95,13 +95,20 @@ router.post("/leads", async (req, res): Promise<void> => {
       estimatedMonthlySavings: fields.estimatedMonthlySavings,
       estimatedAnnualSavings: fields.estimatedAnnualSavings,
     };
+    // When the stored type conflicts with what the person explicitly declares
+    // in the form, the form wins — a bot guess never beats the client's own word,
+    // and the document number is then coherent with the type.
     const typeMismatch =
       existing.customerType &&
       parsed.data.customerType &&
       existing.customerType.toLowerCase() !== parsed.data.customerType.toLowerCase();
+    if (typeMismatch) {
+      updates.customerType = parsed.data.customerType;
+      updates.cpfCnpj = fields.cpfCnpj;
+    }
     for (const key of ["name","customerType","cpfCnpj","company","jobTitle","segment","unitCount","state","city","distributor","averageBill"] as const) {
+      if (key === "customerType" && (existing.customerType || typeMismatch)) continue;
       if (key === "cpfCnpj" && typeMismatch) continue;
-      if (key === "customerType" && existing.customerType) continue;
       const v = fillIfBlank(key as keyof typeof fields);
       if (v !== undefined) updates[key] = v;
     }
