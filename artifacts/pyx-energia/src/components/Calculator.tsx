@@ -16,6 +16,19 @@ import {
 } from "@/lib/pricing";
 
 const SLIDER_MIN = 500;
+
+const STATE_INFO: Record<string, { label: string; distributors: string[] }> = {
+  PE: { label: "Pernambuco", distributors: ["Neoenergia Pernambuco (CELPE)"] },
+  AL: { label: "Alagoas", distributors: ["Equatorial Alagoas"] },
+  BA: { label: "Bahia", distributors: ["Neoenergia Coelba"] },
+  CE: { label: "Ceará", distributors: ["Enel Ceará"] },
+  RN: { label: "Rio Grande do Norte", distributors: ["Neoenergia Cosern"] },
+  SE: { label: "Sergipe", distributors: ["Energisa Sergipe"] },
+  PI: { label: "Piauí", distributors: ["Equatorial Piauí"] },
+  GO: { label: "Goiás", distributors: ["Equatorial Goiás"] },
+  PA: { label: "Pará", distributors: ["Equatorial Pará"] },
+};
+
 const SLIDER_MAX = 20000;
 
 const CONNECTION_OPTIONS: { value: ConnectionType; label: string }[] = [
@@ -47,7 +60,8 @@ export function Calculator() {
   const [cpfCnpj, setCpfCnpj] = useState("");
   const [state, setState] = useState<BrazilState>("PE");
   const [city, setCity] = useState("");
-  const [distributor, setDistributor] = useState("Neoenergia");
+  const [distributor, setDistributor] = useState(STATE_INFO.PE.distributors[0]);
+  const [customDistributor, setCustomDistributor] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [formError, setFormError] = useState("");
   const createLead = useCreateLead();
@@ -56,6 +70,12 @@ export function Calculator() {
   // A deferred counter on only the monthly figure restarts on every keystroke
   // and can show a few hundred reais while the year total is already final.
   const isPE = state === "PE";
+  const stateInfo = STATE_INFO[state] ?? STATE_INFO.PE;
+  const selectState = (uf: BrazilState) => {
+    setState(uf);
+    const dists = STATE_INFO[uf]?.distributors ?? [];
+    if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
+  };
   const quote = quoteSavings(bill, connection, contractYears, state, contractYears >= 1);
   const discountPercent = quote.discountPercent;
   const compensatedEnergy = quote.compensatedEnergy;
@@ -95,7 +115,7 @@ export function Calculator() {
           cpfCnpj: cpfCnpj.trim(),
           state,
           city: city.trim(),
-          distributor,
+          distributor: distributor === "__outra__" ? customDistributor.trim() || "Outra" : distributor,
           averageBill: bill,
           estimatedMonthlySavings: estimatedSavings,
           estimatedAnnualSavings: yearlySavings,
@@ -121,6 +141,41 @@ export function Calculator() {
       <div className="absolute top-0 right-0 w-64 h-64 bg-primary/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
 
       <div className="relative z-10">
+
+          <div className="mb-6">
+            <p className="text-sm font-medium text-foreground mb-2">Seu estado</p>
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Estado">
+              {COVERED_STATES.map((uf) => (
+                <button
+                  key={uf}
+                  type="button"
+                  role="tab"
+                  aria-selected={state === uf}
+                  title={STATE_INFO[uf]?.label}
+                  onClick={() => selectState(uf as BrazilState)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                    event.preventDefault();
+                    const idx = COVERED_STATES.indexOf(uf);
+                    const next = event.key === "ArrowRight" ? idx + 1 : idx - 1;
+                    const target = COVERED_STATES[(next + COVERED_STATES.length) % COVERED_STATES.length];
+                    selectState(target as BrazilState);
+                    document.getElementById("state-tab-" + target)?.focus();
+                  }}
+                  id={"state-tab-" + uf}
+                  className={
+                    state === uf
+                      ? "h-9 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground"
+                      : "h-9 rounded-full border border-white/10 bg-background/60 px-3.5 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  }
+                >
+                  {uf}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">{stateInfo.label}</p>
+          </div>
+
         <h3 className="text-2xl md:text-3xl font-display font-normal text-foreground mb-2">
           Simule sua economia
         </h3>
@@ -207,6 +262,14 @@ export function Calculator() {
                 Taxa mínima ({MINIMUM_KWH_BY_CONNECTION[connection]} kWh, fora da base)
               </dt>
               <dd className="text-foreground">{formatCurrency(minimumCharge)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Iluminação pública (não compensável)</dt>
+              <dd className="text-foreground">{formatCurrency(bill * 0.08)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">ICMS e demais impostos</dt>
+              <dd className="text-xs text-muted-foreground self-center">não entram no desconto</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Energia compensada estimada</dt>
@@ -301,18 +364,6 @@ export function Calculator() {
               />
             </div>
             <div className="flex gap-2">
-              <select
-                value={state}
-                onChange={(event) => setState(event.target.value as BrazilState)}
-                aria-label="Estado"
-                className="h-11 rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-2 text-sm text-foreground"
-              >
-                {COVERED_STATES.map((uf) => (
-                  <option key={uf} value={uf}>
-                    {uf}
-                  </option>
-                ))}
-              </select>
               <input
                 value={city}
                 onChange={(event) => setCity(event.target.value)}
@@ -325,13 +376,34 @@ export function Calculator() {
               {`Cobertura atual: ${COVERAGE_SUMMARY}.`}
             </p>
           </div>
-          <input
-            value={distributor}
-            onChange={(event) => setDistributor(event.target.value)}
-            placeholder="Distribuidora"
-            aria-label="Distribuidora"
-            className="h-11 w-full rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
-          />
+          <div>
+            <label htmlFor="calculator-distributor" className="mb-1 block text-xs text-muted-foreground">
+              Distribuidora do seu estado{stateInfo.distributors.length === 1 ? " (única atendida)" : ""}
+            </label>
+            <select
+              id="calculator-distributor"
+              value={distributor}
+              onChange={(event) => setDistributor(event.target.value)}
+              aria-label="Distribuidora"
+              className="h-11 w-full rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
+            >
+              {stateInfo.distributors.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+              <option value="__outra__">Outra distribuidora</option>
+            </select>
+            {distributor === "__outra__" ? (
+              <input
+                value={customDistributor}
+                onChange={(event) => setCustomDistributor(event.target.value)}
+                placeholder="Qual distribuidora?"
+                aria-label="Outra distribuidora"
+                className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
+              />
+            ) : null}
+          </div>
           <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <input
               type="checkbox"
@@ -352,7 +424,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Da base ficam de fora apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
+          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Ficam de fora do desconto a taxa mínima de disponibilidade, a iluminação pública e os impostos (ICMS/PIS/COFINS), que por lei não são compensáveis — em Pernambuco o ICMS da energia compensada é legalmente isento por as usinas parceiras terem até 1 MW. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
         </p>
       </div>
     </div>
