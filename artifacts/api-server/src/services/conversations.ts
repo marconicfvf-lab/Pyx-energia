@@ -578,9 +578,16 @@ async function sendContractAndTermo(params: {
         let plano: number | null = null;
         if (hasSem && !hasCom && !temNao) plano = 0;
         else if (hasCom && !hasSem && (!temNao || aceiteIdiomatico)) plano = 1;
-        if (mencionaFidelidade && plano == null) {
-          const askPlan =
-            "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
+        // Na Altis o plano é por tempo de contrato, não com/sem fidelidade.
+        if (plano == null && generator === "Altis Energia") {
+          const anosMatch = /(\d)\s*anos?\b/i.exec(input.text);
+          if (anosMatch && Number(anosMatch[1]) >= 1 && Number(anosMatch[1]) <= 10 && !temNao) plano = Number(anosMatch[1]);
+          else if (/mais de 3 anos|acima de 3 anos/i.test(input.text) && !temNao) plano = 4;
+        }
+        if ((mencionaFidelidade && plano == null) || (generator === "Altis Energia" && plano == null && /\d\s*anos?\b|fidelidade/i.test(input.text) && temNao)) {
+          const askPlan = generator === "Altis Energia"
+            ? "[CONFIRMA-PLANO] Anotado: Altis Energia! Só pra eu gerar o contrato certinho: você prefere contrato de 1 ano (25%), 2 anos (30%), 3 anos (35%) ou mais de 3 anos (40%)?"
+            : "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
           const sentAsk = await sendWhatsApp(phone, askPlan.replace("[CONFIRMA-PLANO] ", ""));
           if (!sentAsk.ok) logger.error({ phone, error: sentAsk.error }, "Falha ao confirmar plano no WhatsApp");
           await recordMessage(conversation.id, "saida", askPlan, {
@@ -595,6 +602,7 @@ async function sendContractAndTermo(params: {
         const planoUpdate: Record<string, unknown> = {};
         if (plano === 0) planoUpdate.contractYears = 0;
         else if (plano === 1 && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
+        else if (plano != null && plano > 1) planoUpdate.contractYears = plano;
         if (choice || Object.keys(planoUpdate).length > 0) {
           await db.update(leadsTable).set({ ...(choice ? { generatorName: choice } : {}), ...planoUpdate }).where(eq(leadsTable.id, lead.id));
         }
