@@ -262,7 +262,8 @@ function extractFields(
   }
   const bill = resolveBill(message);
   if (bill && !known.averageBill) extracted.averageBill = bill;
-  const ufMatch = /\b(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)\b/.exec(message.toUpperCase());
+  const ufMatch = /(?:,\s*|\s-\s*|\b(?:em|no|na|de|uf:?\s*)\s+)(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)(?![A-Z])/i.exec(message)
+    ?? /\b(AL|BA|CE|GO|MA|PA|PB|PE|PI|RN|SE)\s*[.!]?\s*$/i.exec(message);
   if (ufMatch && !extracted.state) extracted.state = ufMatch[1];
   // Questions are not choices ("quanto fica o de 3 anos?"), and a later
   // declarative mention corrects an earlier one.

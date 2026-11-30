@@ -277,6 +277,9 @@ export default function Empresas() {
                 <h2 className="font-display text-3xl font-light tracking-tight md:text-5xl">
                   Quanto sua empresa pode economizar
                 </h2>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Exemplos com o desconto de Pernambuco (usinas de até 1 MW). Nos demais estados o valor líquido é menor por causa do ICMS — simule com seu estado para ver o número real.
+                </p>
               </div>
               <div className="space-y-3 md:hidden">
                 {SAMPLE_BILLS.map((sampleBill) => {
