@@ -570,7 +570,13 @@ async function sendContractAndTermo(params: {
         const comIdx = input.text.search(/com fidelidade/i);
         const hasCom = comIdx >= 0;
         const antesCom = input.text.slice(Math.max(0, comIdx - 30), comIdx);
-        const comNegado = hasCom && /\bn[aã]o\s+(quero|aceito|prefiro|fecho|vou)/i.test(antesCom.split(/[.!?;\n]/).pop() ?? antesCom);
+        // Negar fidelidade é o erro mais caro (contrato com multa recusada), então
+        // qualquer "não" na mesma oração conta como recusa — exceto os idiomatismos
+        // de aceite ("não tenho problema", "não vejo problema").
+        const oracaoCom = antesCom.split(/[.!?;\n]/).pop() ?? antesCom;
+        const temNao = /\bn[aã]o\b/i.test(oracaoCom);
+        const aceiteIdiomatico = /n[aã]o\s+(tenho|vejo|sinto|temos)\s+(nenhum\w*\s+)?(problema|obje[çc][ãa]o|empecilho)/i.test(input.text) || /sem problema/i.test(input.text);
+        const comNegado = hasCom && temNao && !aceiteIdiomatico;
         const planoUpdate: Record<string, unknown> = {};
         if (hasSem && !hasCom) planoUpdate.contractYears = 0;
         else if (hasCom && !hasSem && !comNegado && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
