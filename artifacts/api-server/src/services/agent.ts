@@ -282,6 +282,15 @@ function scriptedReply(
   const customerType = known.customerType ?? extracted.customerType;
   const averageBill = known.averageBill ?? extracted.averageBill;
 
+  if (/alta\s*tens[ãa]o|grupo\s*a\b|demanda contratada|subesta[çc][ãa]o/i.test(message)) {
+    return {
+      reply: "Obrigada por me contar! Infelizmente o modelo de energia por assinatura atende apenas unidades de baixa tensão — residências, comércios e empresas do grupo B. Unidades de alta tensão (grupo A, com demanda contratada) não são atendidas no momento. Se tiver outra unidade de baixa tensão, como uma casa ou comércio, posso simular a economia para ela!",
+      extracted,
+      handoff: false,
+      qualified: false,
+    };
+  }
+
   if (HANDOFF_PATTERNS.test(message)) {
     return {
       reply: "Claro! Já estou chamando um consultor da PYX para falar com você por aqui.",
