@@ -442,6 +442,7 @@ export async function handleInbound(input: {
               averageBill: lead.averageBill,
               customerType: lead.customerType,
               contractYears: lead.contractYears,
+              state: lead.state,
             });
             const reference = simulationReference(lead.id);
             const docSent = await sendWhatsAppDocument(phone, {
@@ -512,6 +513,7 @@ export async function handleInbound(input: {
     input.channel === "whatsapp" &&
     lead.averageBill &&
     /^\s*(ok+[!.]?|aprovo[u]?[!.]?|aprovad[oa][!.]?|aceito[!.]?|concordo[!.]?|pode mandar|fechado[!.]?|autorizo|quero sim)/i.test(input.text.trim()) &&
+    !/n[ãa]o|discord|recus|cancel/i.test(input.text) &&
     history.some((m) => m.role === "agente" && m.text.includes("[PDF] Simulação")) &&
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
   ) {

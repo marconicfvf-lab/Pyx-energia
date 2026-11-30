@@ -44,10 +44,10 @@ function head(d: PDFKit.PDFDocument, title: string, ref: string) {
 }
 
 function partyLines(data: ContractData): string {
-  const tipo = data.customerType === "cnpj" ? "pessoa jurídica" : "pessoa física";
+  const tipo = data.customerType?.toLowerCase() === "cnpj" ? "pessoa jurídica" : "pessoa física";
   const docNum = data.cpfCnpj ?? "(a informar)";
   const cidade = [data.city, data.state].filter(Boolean).join("/") || "(a informar)";
-  return "ADERENTE: " + (data.name ?? "(a informar)") + ", " + tipo + ", " + (data.customerType === "cnpj" ? "CNPJ" : "CPF") + " nº " + docNum + ", domiciliado em " + cidade + ", titular da unidade consumidora de baixa tensão informada na fatura anexada.";
+  return "ADERENTE: " + (data.name ?? "(a informar)") + ", " + tipo + ", " + (data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF") + " nº " + docNum + ", domiciliado em " + cidade + ", titular da unidade consumidora de baixa tensão informada na fatura anexada.";
 }
 
 export async function buildContractPdf(data: ContractData): Promise<Buffer> {
@@ -88,7 +88,7 @@ export async function buildTermoPdf(data: ContractData): Promise<Buffer> {
   const pct = effectiveDiscountPercent(data.contractYears ?? 1, data.state);
   const rows: [string, string][] = [
     ["Aderente", data.name ?? "(a informar)"],
-    [data.customerType === "cnpj" ? "CNPJ" : "CPF", data.cpfCnpj ?? "(a informar)"],
+    [data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF", data.cpfCnpj ?? "(a informar)"],
     ["Cidade/UF", [data.city, data.state].filter(Boolean).join("/") || "(a informar)"],
     ["Conta média informada", brl(data.averageBill)],
     ["Plano", planLabel(data.contractYears, data.state)],

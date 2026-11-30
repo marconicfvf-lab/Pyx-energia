@@ -80,11 +80,36 @@ router.post("/leads", async (req, res): Promise<void> => {
   };
   // A contact who already wrote on WhatsApp, or who simulates twice, keeps one
   // lead: the form data fills it in instead of failing on the unique phone.
-  const [lead] = await db
-    .insert(leadsTable)
-    .values({ ...fields, phone, source: parsed.data.source })
-    .onConflictDoUpdate({ target: leadsTable.phone, set: fields })
-    .returning();
+  // Identity fields only fill blanks — a public form can never overwrite data
+  // the lead (or the bot) already provided, since these flow into contracts.
+  const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+  const fillIfBlank = <K extends keyof typeof fields>(key: K) =>
+    existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== ""
+      ? undefined
+      : fields[key];
+  let lead: typeof leadsTable.$inferSelect | undefined;
+  if (existing) {
+    const updates: Record<string, unknown> = {
+      consentAt: fields.consentAt,
+      consentText: fields.consentText,
+      estimatedMonthlySavings: fields.estimatedMonthlySavings,
+      estimatedAnnualSavings: fields.estimatedAnnualSavings,
+    };
+    for (const key of ["name","customerType","cpfCnpj","company","jobTitle","segment","unitCount","state","city","distributor","averageBill"] as const) {
+      const v = fillIfBlank(key as keyof typeof fields);
+      if (v !== undefined) updates[key] = v;
+    }
+    [lead] = await db.update(leadsTable).set(updates).where(eq(leadsTable.id, existing.id)).returning();
+  } else {
+    [lead] = await db
+      .insert(leadsTable)
+      .values({ ...fields, phone, source: parsed.data.source })
+      .onConflictDoNothing()
+      .returning();
+    if (!lead) {
+      [lead] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+    }
+  }
   if (lead) await flagHighValueLead(lead);
   res.status(201).json(CreateLeadResponse.parse(lead));
 });
