@@ -277,9 +277,21 @@ function extractFields(
     // "com fidelidade" = contrato de 1 ano; quando a mensagem menciona os dois
     // planos (ex.: correção com negação), não extrai — ambíguo demais pra contrato.
     const hasSem = /sem fidelidade/i.test(message);
-    const hasCom = /com fidelidade/i.test(message);
-    if (hasSem && !hasCom) extracted.contractYears = 0;
-    else if (hasCom && !hasSem && extracted.contractYears == null) extracted.contractYears = 1;
+    const comIdx = message.search(/com fidelidade/i);
+    const hasCom = comIdx >= 0;
+    const comNegated = hasCom && /\bn[aã]o\b/i.test(message.slice(Math.max(0, comIdx - 30), comIdx));
+    if (hasSem && hasCom) {
+      // Os dois planos citados (correção com negação): ambíguo demais — não
+      // extrai prazo nenhum, nem os anos possivelmente ligados ao plano rejeitado.
+      delete extracted.contractYears;
+    } else if (hasSem) {
+      extracted.contractYears = 0;
+    } else if (hasCom && !comNegated && extracted.contractYears == null
+      && (known.contractYears == null || known.contractYears === 0)) {
+      // Confirmação de fidelidade sem prazo explícito vira 1 ano, mas nunca
+      // rebaixa um prazo maior já escolhido.
+      extracted.contractYears = 1;
+    }
   }
   if (/cnpj|empresa|comercio|comércio|loja|industria|indústria/i.test(message)) {
     extracted.customerType = "CNPJ";
@@ -389,7 +401,7 @@ function scriptedReply(
       qualified: false,
     };
   }
-  const savings = estimateSavings(averageBill, known.contractYears ?? extracted.contractYears ?? 1, known.state ?? extracted.state);
+  const savings = estimateSavings(averageBill, extracted.contractYears ?? known.contractYears ?? 1, extracted.state ?? known.state);
   if (known.hasPhone === false) {
     return {
       reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano). Me passa seu WhatsApp com DDD que eu envio a proposta e os próximos passos.`,
