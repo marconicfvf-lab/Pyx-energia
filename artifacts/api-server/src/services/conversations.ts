@@ -28,6 +28,53 @@ import { logger } from "../lib/logger";
 // customer talking about what they send, not about stopping contact.
 const OPT_OUT_PATTERN =
   /^\s*(?:(?:sair|parar|pare|stop|descadastrar)\b|n[ãa]o quero(?:(?:\s+mais)?\s*[!.]*$|\b[\s\S]{0,80}(?:receb(?:er|endo)|me (?:cham|mand|lig|envi|incomod|contat|procur|importun|perturb)\w*|(?:mais|nenhuma|nem)\s+mensag|mensag\w*\s+de\s+(?:voc|vcs)|contato|propaganda)))/i;
+
+// Regex only settles the clear-cut cases. Messages starting with a negation
+// that the pattern does not settle are classified by Gemini, because opt-out
+// intent is a language problem, not a pattern problem; when Gemini is
+// unavailable the safe default is to keep the conversation open.
+const OPT_OUT_MAYBE = /^\s*(n[ãa]o\b|me (tira|exclu|remov|apag)|chega\b)/i;
+
+async function isOptOutMessage(text: string): Promise<boolean> {
+  if (OPT_OUT_PATTERN.test(text)) return true;
+  if (!OPT_OUT_MAYBE.test(text) || !env.geminiApiKey) return false;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.geminiModel}:generateContent`;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.geminiApiKey },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text:
+                  "Um cliente de energia solar mandou a mensagem abaixo no WhatsApp da empresa. " +
+                  "Responda apenas SIM se ele está pedindo para a empresa parar de mandar mensagens " +
+                  "ou de entrar em contato com ele (descadastro), e NÃO para qualquer outro caso: " +
+                  "recusa de enviar documentos, de pagar taxa, comentário sobre algo que recebeu, etc. " +
+                  "Mensagem: " + JSON.stringify(text),
+              },
+            ],
+          },
+        ],
+        generationConfig: { temperature: 0, maxOutputTokens: 8 },
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return false;
+    const payload = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const answer = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    return /^\s*sim\b/i.test(answer);
+  } catch (error) {
+    logger.warn({ err: error }, "Classificação de descadastro indisponível");
+    return false;
+  }
+}
+
 const HISTORY_LIMIT = 20;
 const FOLLOW_UP_HOURS = 24;
 const ECHO_SETTLE_MS = 3000;
@@ -240,7 +287,7 @@ export async function handleInbound(input: {
       .where(and(eq(contactsTable.phone, phone), eq(contactsTable.status, "enviado")));
   }
 
-  if (phone && OPT_OUT_PATTERN.test(input.text)) {
+  if (phone && (await isOptOutMessage(input.text))) {
     await registerOptOut(phone);
     const reply = "Tudo bem, não vamos mais te enviar mensagens. Obrigado!";
     await db
