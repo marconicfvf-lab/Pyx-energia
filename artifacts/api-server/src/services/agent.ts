@@ -181,7 +181,7 @@ const NOT_A_NAME =
 const NAME_STOP_WORDS =
   /^(e|ou|mas|que|meu|minha|moro|sou|tel|telefone|celular|whatsapp|zap|numero|número|conta|cidade|quero|queria|gostaria|preciso|estou|saber|mais|sobre|favor)$/i;
 
-function extractName(message: string): string | undefined {
+export function extractName(message: string): string | undefined {
   if (NOT_A_NAME.test(message.trim())) return undefined;
   const explicit = /(?:meu nome (?:é|e)|me chamo|sou (?:o|a)|aqui (?:é|e) (?:o|a))\s+([\p{L}][\p{L}\s']{1,40})/iu.exec(
     message,
@@ -213,12 +213,16 @@ function extractName(message: string): string | undefined {
   return cleaned.length >= 2 ? cleaned : undefined;
 }
 
+const CITY_STOP_WORDS = /^(média|media|torno|conta|valor|mais|menos|cerca|média de|media de)\b/i;
+
 function extractCity(message: string, awaitingCity: boolean): string | undefined {
   const match =
     /(?:moro em|sou de|aqui (?:é|e) (?:de|em)|minha cidade (?:é|e)|cidade:|estou em|fica em|é em)\s+([\p{L}][\p{L}\s']{2,30})/iu.exec(
       message,
     );
   const candidate = match?.[1]?.split(/[,.;]|\be\b/)[0];
+  // "A conta é em média de 6 mil" is about the bill, not about a city.
+  if (candidate && CITY_STOP_WORDS.test(candidate.trim())) return undefined;
   const city = sanitizeLabel(candidate);
   if (city) return city;
   // "Recife" alone only means a city right after the agent asked for one.

@@ -13,9 +13,9 @@ import {
   type Lead,
   type Message,
 } from "@workspace/db";
-import { runAgent, type AgentTurn } from "./agent";
+import { extractName, runAgent, type AgentTurn } from "./agent";
 import { flagHighValueLead } from "./highValue";
-import { extractPhone } from "./phone";
+import { extractPhone, stripPhones } from "./phone";
 import { estimateSavings } from "./pricing";
 import { sendWhatsApp } from "./whatsapp";
 import { env } from "../lib/env";
@@ -306,8 +306,69 @@ export async function handleInbound(input: {
     input.channel === "whatsapp" ? "whatsapp" : "chat-site",
   );
 
+  // Referral and representative intake: when the last thing the bot did was
+  // ask for those contact details, a phone in the answer belongs to the
+  // referred person (or confirms the candidate), never to the sender's lead.
+  const historyForContext = await loadHistory(conversation.id);
+  const lastAgentText =
+    [...historyForContext].reverse().find((turn) => turn.role === "agente")?.text ?? "";
+  const referralIntake = /indicação registrada/.test(lastAgentText);
+  const representativeIntake = /cadastro de representantes/.test(lastAgentText);
+  const phoneInMessage = extractPhone(input.text);
+
+  if (phoneInMessage && (referralIntake || representativeIntake) && lead) {
+    let reply: string;
+    if (referralIntake) {
+      const referredName = extractName(stripPhones(input.text)) ?? `Indicação de ${lead.name}`;
+      const inserted = await db
+        .insert(leadsTable)
+        .values({ name: referredName, phone: phoneInMessage, source: "indicacao" })
+        .onConflictDoNothing()
+        .returning();
+      const referredId =
+        inserted[0]?.id ??
+        (await db.select().from(leadsTable).where(eq(leadsTable.phone, phoneInMessage)).limit(1))[0]?.id;
+      if (referredId) {
+        await db.insert(followUpTasksTable).values({
+          leadId: referredId,
+          title: `Contatar indicação de ${lead.name}`,
+          dueAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+        });
+      }
+      await db.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: `Indicação registrada: ${referredName} (${phoneInMessage}).`,
+      });
+      reply = `Indicação registrada! A PYX entra em contato com ${referredName.split(" ")[0]} para apresentar as condições. Quando fechar o contrato, sua comissão é garantida.`;
+    } else {
+      await db.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: "Cadastro de representante registrado pelo robô.",
+      });
+      await db.insert(followUpTasksTable).values({
+        leadId: lead.id,
+        title: "Concluir cadastro de representante",
+        dueAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+      });
+      reply = "Cadastro registrado! Você entra na seleção de representantes e eu te chamo aqui mesmo com as condições e o material de vendas. Enquanto isso, se quiser economizar na sua própria conta de luz, é só me dizer o valor médio dela.";
+    }
+    let intakeProviderMessageId: string | undefined;
+    if (input.channel === "whatsapp" && phone) {
+      const sent = await sendWhatsApp(phone, reply);
+      if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
+      intakeProviderMessageId = sent.providerMessageId;
+    }
+    await recordMessage(conversation.id, "saida", reply, {
+      fromAgent: true,
+      ...(intakeProviderMessageId ? { providerMessageId: intakeProviderMessageId } : {}),
+    });
+    return { conversation, reply, handoff: false, leadId: lead.id };
+  }
+
   let phoneAttached = false;
-  if (lead && phone && isPendingPhone(lead.phone)) {
+  if (lead && phone && isPendingPhone(lead.phone) && !referralIntake && !representativeIntake) {
     const [conflict] = await db
       .select({ id: leadsTable.id })
       .from(leadsTable)
