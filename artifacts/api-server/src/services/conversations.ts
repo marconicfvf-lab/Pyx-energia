@@ -5,6 +5,7 @@ import {
   conversationsTable,
   db,
   followUpTasksTable,
+  leadDocumentsTable,
   leadsTable,
   messagesTable,
   optOutsTable,
@@ -17,6 +18,7 @@ import { flagHighValueLead } from "./highValue";
 import { extractPhone } from "./phone";
 import { estimateSavings } from "./pricing";
 import { sendWhatsApp } from "./whatsapp";
+import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
 const OPT_OUT_PATTERN = /^\s*(sair|parar|pare|stop|descadastrar|nao quero|não quero)\b/i;
@@ -186,6 +188,23 @@ async function advanceStage(lead: Lead, stage: Lead["stage"]): Promise<void> {
   });
 }
 
+export interface InboundMediaInput {
+  mimeType: string;
+  fileName?: string;
+  caption?: string;
+  /** Null when the provider download failed; the lead is asked to resend. */
+  content: Buffer | null;
+}
+
+function guessDocumentKind(media: InboundMediaInput): "fatura" | "documento" | "outro" {
+  const hint = `${media.fileName ?? ""} ${media.caption ?? ""}`.toLowerCase();
+  if (/(\brg\b|\bcnh\b|documento|cpf|cnpj|contrato social)/i.test(hint)) return "documento";
+  if (/(fatura|conta)/i.test(hint)) return "fatura";
+  // In this funnel an uncaptioned photo or PDF is almost always the bill.
+  if (/^(image\/|application\/pdf)/.test(media.mimeType)) return "fatura";
+  return "outro";
+}
+
 export async function handleInbound(input: {
   channel: "whatsapp" | "site";
   contactKey: string;
@@ -193,6 +212,7 @@ export async function handleInbound(input: {
   displayName?: string;
   phone?: string;
   providerMessageId?: string;
+  media?: InboundMediaInput;
 }): Promise<InboundResult> {
   const conversation = await getOrCreateConversation(
     input.channel,
@@ -245,6 +265,61 @@ export async function handleInbound(input: {
       lead.phone = phone;
       phoneAttached = true;
     }
+  }
+
+  if (input.media && lead) {
+    const media = input.media;
+    const kind = guessDocumentKind(media);
+    let stored = false;
+    if (media.content) {
+      await db.insert(leadDocumentsTable).values({
+        leadId: lead.id,
+        kind,
+        mimeType: media.mimeType,
+        ...(media.fileName ? { fileName: media.fileName } : {}),
+        ...(media.caption ? { caption: media.caption } : {}),
+        content: media.content,
+        ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
+      });
+      stored = true;
+      const sizeKb = Math.max(1, Math.round(media.content.length / 1024));
+      await db.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: `${kind === "fatura" ? "Fatura recebida" : kind === "documento" ? "Documento recebido" : "Arquivo recebido"} pelo WhatsApp (${media.mimeType}, ${sizeKb} KB).`,
+      });
+      if (kind === "fatura") {
+        await advanceStage(lead, "fatura");
+      }
+      // The team needs to know a file arrived: the fatura analysis and the
+      // contract are human work in the current operation.
+      if (env.alertWhatsapp) {
+        await sendWhatsApp(
+          env.alertWhatsapp,
+          `${kind === "fatura" ? "Fatura" : "Documento"} novo de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+        );
+      }
+    }
+    if (!conversation.botEnabled || conversation.status === "humano") {
+      return { conversation, reply: null, handoff: true, leadId: lead.id };
+    }
+    const reply = !stored
+      ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
+      : kind === "fatura"
+        ? "Fatura recebida! Vou analisar e te mando a simulação real de como vai ficar sua conta. Se ainda não enviou, me manda também um documento com foto (RG ou CNH) — depois disso você recebe o contrato e o termo de adesão."
+        : "Documento recebido, obrigado! Se ainda não mandou, me envia também a foto da última fatura de energia para eu montar a simulação real da sua conta.";
+    let mediaProviderMessageId: string | undefined;
+    if (input.channel === "whatsapp" && phone) {
+      const sent = await sendWhatsApp(phone, reply);
+      if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
+      mediaProviderMessageId = sent.providerMessageId;
+    }
+    await recordMessage(conversation.id, "saida", reply, {
+      fromAgent: true,
+      ...(mediaProviderMessageId ? { providerMessageId: mediaProviderMessageId } : {}),
+    });
+    await scheduleFollowUp(lead.id, "Analisar documentos recebidos", 4);
+    return { conversation, reply, handoff: false, leadId: lead.id };
   }
 
   if (!conversation.botEnabled || conversation.status === "humano") {

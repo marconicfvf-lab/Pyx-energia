@@ -14,7 +14,7 @@ import {
   type LeadStage,
 } from "@workspace/api-client-react";
 import { useClerk, useUser } from "@clerk/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   CalendarClock,
@@ -24,7 +24,9 @@ import {
   ClipboardList,
   Filter,
   LogOut,
+  FileText,
   MessageCircle,
+  Paperclip,
   Plus,
   Search,
   TrendingUp,
@@ -110,6 +112,62 @@ function EmptyState({ text }: { text: string }) {
       <ClipboardList className="mb-3 h-10 w-10 text-primary/40" />
       <p className="text-sm text-muted-foreground">{text}</p>
     </div>
+  );
+}
+
+interface LeadDocumentItem {
+  id: number;
+  kind: string;
+  mimeType: string;
+  fileName: string | null;
+  caption: string | null;
+  createdAt: string;
+}
+
+/** Bills and documents the customer sent on WhatsApp, newest first. */
+function LeadDocuments({ leadId }: { leadId: number }) {
+  const { data: documents = [] } = useQuery({
+    queryKey: ["lead-documents", leadId],
+    queryFn: async (): Promise<LeadDocumentItem[]> => {
+      const response = await fetch(`/api/crm/leads/${leadId}/documents`);
+      if (!response.ok) return [];
+      return (await response.json()) as LeadDocumentItem[];
+    },
+  });
+  if (documents.length === 0) return null;
+  const kindLabel: Record<string, string> = {
+    fatura: "Fatura",
+    documento: "Documento",
+    outro: "Arquivo",
+  };
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="font-display font-semibold">Faturas e documentos</h3>
+        <Paperclip className="h-4 w-4 text-primary" />
+      </div>
+      <div className="space-y-2">
+        {documents.map((document) => (
+          <a
+            key={document.id}
+            href={`/api/crm/documents/${document.id}/download`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-lg border border-border/70 px-3 py-2 text-sm transition-colors hover:border-primary"
+          >
+            <div>
+              <p className="font-medium">
+                {kindLabel[document.kind] ?? document.kind}
+                {document.fileName ? ` · ${document.fileName}` : ""}
+              </p>
+              {document.caption && <p className="text-xs text-muted-foreground">{document.caption}</p>}
+              <p className="text-xs text-muted-foreground">{dateTime(document.createdAt)}</p>
+            </div>
+            <FileText className="h-4 w-4 shrink-0 text-primary" />
+          </a>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -236,6 +294,8 @@ function LeadDetailPanel({
             ))}
           </div>
         </section>
+
+        <LeadDocuments leadId={lead.id} />
 
         <section>
           <h3 className="mb-3 font-display font-semibold">Adicionar nota</h3>

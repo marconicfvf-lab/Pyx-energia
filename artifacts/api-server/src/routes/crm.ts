@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request } from "express";
 import { and, asc, count, desc, eq, gte, ilike, lte, or, sum } from "drizzle-orm";
-import { db, activitiesTable, followUpTasksTable, leadsTable } from "@workspace/db";
+import { db, activitiesTable, followUpTasksTable, leadDocumentsTable, leadsTable } from "@workspace/db";
 import {
   CreateLeadActivityBody,
   CreateLeadActivityParams,
@@ -281,6 +281,52 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
     return;
   }
   res.json(UpdateFollowUpTaskResponse.parse(task));
+});
+
+// Bills and documents the customer sends on WhatsApp: metadata in the list,
+// bytes only on download, so the lead payload never carries megabytes.
+router.get("/leads/:id/documents", async (req, res): Promise<void> => {
+  const id = parseId(req, GetLeadParams);
+  if (!id || !(await leadExists(id))) {
+    res.status(404).json({ error: "Lead não encontrado" });
+    return;
+  }
+  const documents = await db
+    .select({
+      id: leadDocumentsTable.id,
+      kind: leadDocumentsTable.kind,
+      mimeType: leadDocumentsTable.mimeType,
+      fileName: leadDocumentsTable.fileName,
+      caption: leadDocumentsTable.caption,
+      createdAt: leadDocumentsTable.createdAt,
+    })
+    .from(leadDocumentsTable)
+    .where(eq(leadDocumentsTable.leadId, id))
+    .orderBy(desc(leadDocumentsTable.createdAt));
+  res.json(documents);
+});
+
+router.get("/documents/:id/download", async (req, res): Promise<void> => {
+  const parsed = GetLeadParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Documento inválido" });
+    return;
+  }
+  const [document] = await db
+    .select()
+    .from(leadDocumentsTable)
+    .where(eq(leadDocumentsTable.id, parsed.data.id))
+    .limit(1);
+  if (!document) {
+    res.status(404).json({ error: "Documento não encontrado" });
+    return;
+  }
+  res.setHeader("content-type", document.mimeType);
+  res.setHeader(
+    "content-disposition",
+    `inline; filename="${(document.fileName ?? "documento-" + document.id).replace(/"/g, "")}"`,
+  );
+  res.send(document.content);
 });
 
 router.get("/dashboard/kpis", async (_req, res): Promise<void> => {
