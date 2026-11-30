@@ -274,7 +274,12 @@ function extractFields(
       if (years >= 1 && years <= 10) extracted.contractYears = years;
     }
     if (/mais de 3 anos|acima de 3 anos/i.test(message)) extracted.contractYears = 4;
-    if (/sem fidelidade/i.test(message)) extracted.contractYears = 0;
+    // "com fidelidade" = contrato de 1 ano; quando a mensagem menciona os dois
+    // planos (ex.: correção com negação), não extrai — ambíguo demais pra contrato.
+    const hasSem = /sem fidelidade/i.test(message);
+    const hasCom = /com fidelidade/i.test(message);
+    if (hasSem && !hasCom) extracted.contractYears = 0;
+    else if (hasCom && !hasSem && extracted.contractYears == null) extracted.contractYears = 1;
   }
   if (/cnpj|empresa|comercio|comércio|loja|industria|indústria/i.test(message)) {
     extracted.customerType = "CNPJ";

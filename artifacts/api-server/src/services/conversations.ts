@@ -605,7 +605,7 @@ export async function handleInbound(input: {
       updates.averageBill = result.extracted.averageBill;
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
-    } else if (updates.contractYears && lead.averageBill) {
+    } else if (updates.contractYears != null && lead.averageBill) {
       const savings = estimateSavings(lead.averageBill, result.extracted.contractYears ?? 1, result.extracted.state ?? lead.state);
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
