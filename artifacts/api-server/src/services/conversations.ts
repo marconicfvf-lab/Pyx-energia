@@ -595,7 +595,8 @@ async function sendContractAndTermo(params: {
         if (confirmPendente && plano == null) {
           // A confirmação já foi pedida e a resposta não é um plano inequívoco
           // ("vou pensar", assunto paralelo): não emite contrato — a Sofia segue a conversa.
-        } else if ((mencionaFidelidade && plano == null) || (generator === "Altis Energia" && plano == null && /\d\s*anos?\b|fidelidade/i.test(input.text) && temNao)) {
+        } else if ((mencionaFidelidade && plano == null)
+          || (generator === "Altis Energia" && plano == null && /(\d\s*anos?\b|fidelidade|mais de 3|acima de 3)/i.test(input.text))) {
           const askPlan = generator === "Altis Energia"
             ? "[CONFIRMA-PLANO] Anotado: Altis Energia! Só pra eu gerar o contrato certinho: você prefere contrato de 1 ano (25%), 2 anos (30%), 3 anos (35%) ou mais de 3 anos (40%)?"
             : "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
