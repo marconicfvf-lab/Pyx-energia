@@ -666,7 +666,8 @@ async function sendContractAndTermo(params: {
       updates.customerType = result.extracted.customerType;
     }
     if (result.extracted.state && !lead.state) {
-      updates.state = result.extracted.state;
+      // A extração só produz UFs válidas (regex limitada às siglas), então o cast é seguro.
+      updates.state = result.extracted.state as NonNullable<typeof leadsTable.$inferInsert.state>;
     }
     if (result.extracted.distributor && !lead.distributor) {
       updates.distributor = result.extracted.distributor;
