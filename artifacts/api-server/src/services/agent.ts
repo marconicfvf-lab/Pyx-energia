@@ -270,6 +270,16 @@ function extractFields(
  * Deterministic script used when Gemini is unavailable, so the funnel keeps
  * qualifying leads instead of going silent.
  */
+function mentionsHighVoltage(message: string): boolean {
+  const re = /alta\s*tens[ãa]o|grupo\s*a\b|demanda contratada|subesta[çc][ãa]o/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(message)) !== null) {
+    const before = message.slice(Math.max(0, match.index - 30), match.index);
+    if (!/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.!?]{0,22}$/i.test(before)) return true;
+  }
+  return false;
+}
+
 function scriptedReply(
   known: AgentKnownLead,
   message: string,
@@ -282,20 +292,20 @@ function scriptedReply(
   const customerType = known.customerType ?? extracted.customerType;
   const averageBill = known.averageBill ?? extracted.averageBill;
 
-  if (/alta\s*tens[ãa]o|grupo\s*a\b|demanda contratada|subesta[çc][ãa]o/i.test(message)) {
-    return {
-      reply: "Obrigada por me contar! Infelizmente o modelo de energia por assinatura atende apenas unidades de baixa tensão — residências, comércios e empresas do grupo B. Unidades de alta tensão (grupo A, com demanda contratada) não são atendidas no momento. Se tiver outra unidade de baixa tensão, como uma casa ou comércio, posso simular a economia para ela!",
-      extracted,
-      handoff: false,
-      qualified: false,
-    };
-  }
-
   if (HANDOFF_PATTERNS.test(message)) {
     return {
       reply: "Claro! Já estou chamando um consultor da PYX para falar com você por aqui.",
       extracted,
       handoff: true,
+      qualified: false,
+    };
+  }
+
+  if (mentionsHighVoltage(message)) {
+    return {
+      reply: "Obrigada por me contar! Infelizmente o modelo de energia por assinatura atende apenas unidades de baixa tensão — residências, comércios e empresas do grupo B. Unidades de alta tensão (grupo A, com demanda contratada) não são atendidas no momento. Se tiver outra unidade de baixa tensão, como uma casa ou comércio, posso simular a economia para ela!",
+      extracted,
+      handoff: false,
       qualified: false,
     };
   }
