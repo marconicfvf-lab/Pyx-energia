@@ -65,6 +65,23 @@ export function compensatedEnergyValue(averageBill: number): number {
  * Conecta (só PE): 20% sem fidelidade / 25% com — única sem ICMS na conta do associado.
  * Joa: 20/25% nominal, menos o ICMS do estado.
  * Altis: tabela por prazo (25-40%) nominal, menos o ICMS do estado. */
+/** Desconto NOMINAL contratado, aplicado sobre a tarifa compensável — é o número
+ * que vai no contrato. Nas usinas acima de 1 MW (Joa/Altis) o ICMS não é compensável
+ * e vem como linha separada na fatura da distribuidora; a Conecta é a única isenta. */
+export function partnerNominalDiscount(
+  partnerName: string | null | undefined,
+  contractYears: number,
+  state: string | null | undefined,
+  withFidelity = true,
+): number {
+  if (partnerName === "Conecta Energia" || partnerName === "Joa Energia") {
+    return withFidelity && contractYears >= 1 ? 25 : 20;
+  }
+  if (partnerName === "Altis Energia") return discountPercentForYears(contractYears);
+  if (state === "PE") return withFidelity && contractYears >= 1 ? 25 : 20;
+  return discountPercentForYears(contractYears);
+}
+
 export function partnerDiscountPercent(
   partnerName: string | null | undefined,
   contractYears: number,
