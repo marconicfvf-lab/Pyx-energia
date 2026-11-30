@@ -84,7 +84,7 @@ router.post("/leads", async (req, res): Promise<void> => {
   // the lead (or the bot) already provided, since these flow into contracts.
   const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
   const fillIfBlank = <K extends keyof typeof fields>(key: K) =>
-    existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome"
+    existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome" && (existing as Record<string, unknown>)[key] !== "Outra"
       ? undefined
       : fields[key];
   let lead: typeof leadsTable.$inferSelect | undefined;
