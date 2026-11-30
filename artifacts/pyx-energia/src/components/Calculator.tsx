@@ -61,6 +61,7 @@ export function Calculator() {
   const [state, setState] = useState<BrazilState>("PE");
   const [city, setCity] = useState("");
   const [distributor, setDistributor] = useState(STATE_INFO.PE.distributors[0]);
+  const [customDistributor, setCustomDistributor] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [formError, setFormError] = useState("");
   const createLead = useCreateLead();
@@ -114,7 +115,7 @@ export function Calculator() {
           cpfCnpj: cpfCnpj.trim(),
           state,
           city: city.trim(),
-          distributor,
+          distributor: distributor === "__outra__" ? customDistributor.trim() || "Outra" : distributor,
           averageBill: bill,
           estimatedMonthlySavings: estimatedSavings,
           estimatedAnnualSavings: yearlySavings,
@@ -152,6 +153,16 @@ export function Calculator() {
                   aria-selected={state === uf}
                   title={STATE_INFO[uf]?.label}
                   onClick={() => selectState(uf as BrazilState)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                    event.preventDefault();
+                    const idx = COVERED_STATES.indexOf(uf);
+                    const next = event.key === "ArrowRight" ? idx + 1 : idx - 1;
+                    const target = COVERED_STATES[(next + COVERED_STATES.length) % COVERED_STATES.length];
+                    selectState(target as BrazilState);
+                    document.getElementById("state-tab-" + target)?.focus();
+                  }}
+                  id={"state-tab-" + uf}
                   className={
                     state === uf
                       ? "h-9 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground"
@@ -251,6 +262,14 @@ export function Calculator() {
                 Taxa mínima ({MINIMUM_KWH_BY_CONNECTION[connection]} kWh, fora da base)
               </dt>
               <dd className="text-foreground">{formatCurrency(minimumCharge)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Iluminação pública (não compensável)</dt>
+              <dd className="text-foreground">{formatCurrency(bill * 0.08)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">ICMS e demais impostos</dt>
+              <dd className="text-xs text-muted-foreground self-center">não entram no desconto</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Energia compensada estimada</dt>
@@ -373,10 +392,17 @@ export function Calculator() {
                   {d}
                 </option>
               ))}
-              {!stateInfo.distributors.includes(distributor) && distributor ? (
-                <option value={distributor}>{distributor}</option>
-              ) : null}
+              <option value="__outra__">Outra distribuidora</option>
             </select>
+            {distributor === "__outra__" ? (
+              <input
+                value={customDistributor}
+                onChange={(event) => setCustomDistributor(event.target.value)}
+                placeholder="Qual distribuidora?"
+                aria-label="Outra distribuidora"
+                className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
+              />
+            ) : null}
           </div>
           <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <input
@@ -398,7 +424,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Da base ficam de fora apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
+          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a energia compensada. Ficam de fora do desconto a taxa mínima de disponibilidade, a iluminação pública e os impostos (ICMS/PIS/COFINS), que por lei não são compensáveis — em Pernambuco o ICMS da energia compensada é legalmente isento por as usinas parceiras terem até 1 MW. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.
         </p>
       </div>
     </div>
