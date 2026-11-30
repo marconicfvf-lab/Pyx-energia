@@ -79,6 +79,11 @@ export function Calculator() {
     setState(uf);
     const dists = STATE_INFO[uf]?.distributors ?? [];
     if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
+    // Os planos mudam conforme o estado: nos estados de fidelidade (PE e só-Joa)
+    // só existem os valores 0/1, e nos de tabela não existe o zero.
+    const novoEhFidelidade = uf === "PE" || JOA_ONLY_STATES.has(uf);
+    if (novoEhFidelidade && contractYears > 1) setContractYears(1);
+    if (!novoEhFidelidade && contractYears === 0) setContractYears(1);
   };
   const quote = quoteSavings(bill, connection, contractYears, state, contractYears >= 1);
   const fidelityOptions = isPE

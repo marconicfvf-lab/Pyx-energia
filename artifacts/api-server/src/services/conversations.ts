@@ -570,7 +570,7 @@ async function sendContractAndTermo(params: {
         const comIdx = input.text.search(/com fidelidade/i);
         const hasCom = comIdx >= 0;
         const antesCom = input.text.slice(Math.max(0, comIdx - 30), comIdx);
-        const comNegado = hasCom && /\bn[aã]o\b/i.test(antesCom.split(/[.!?;\n]/).pop() ?? antesCom);
+        const comNegado = hasCom && /\bn[aã]o\s+(quero|aceito|prefiro|fecho|vou)/i.test(antesCom.split(/[.!?;\n]/).pop() ?? antesCom);
         const planoUpdate: Record<string, unknown> = {};
         if (hasSem && !hasCom) planoUpdate.contractYears = 0;
         else if (hasCom && !hasSem && !comNegado && (lead.contractYears == null || lead.contractYears === 0)) planoUpdate.contractYears = 1;
