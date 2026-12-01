@@ -17,6 +17,7 @@ import {
   criarPlano,
   DadosInvalidos,
   EmpresaNaoEncontrada,
+  EmpresaPadraoIndefinida,
   listarEmpresas,
   listarPlanos,
   NomeDePlanoEmUso,
@@ -59,6 +60,7 @@ export function criarRotasDaPlataforma(deps: Dependencias): IRouter {
       res.status(201).json(await criarEmpresa(quem(req), dados, deps));
     } catch (erro) {
       if (erro instanceof SlugEmUso) responderErro(res, 409, "slug_em_uso");
+      else if (erro instanceof EmpresaPadraoIndefinida) responderErro(res, 409, "empresa_padrao_indefinida");
       else if (erro instanceof DadosInvalidos || erro instanceof PlanoInexistente) corpoInvalido(res);
       else throw erro;
     }

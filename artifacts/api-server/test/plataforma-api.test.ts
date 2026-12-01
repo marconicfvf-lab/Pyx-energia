@@ -19,7 +19,7 @@ async function consultar(sql: string, valores: unknown[] = []): Promise<Linha[]>
 }
 
 beforeAll(async () => {
-  app = await iniciarApp({ variaveis: { SUPER_ADMIN_EMAILS: "superteste@exemplo.test" } });
+  app = await iniciarApp({ variaveis: { SUPER_ADMIN_EMAILS: "superteste@exemplo.test", EMPRESA_PADRAO_SLUG: "pyx" } });
   empresaA = await criarEmpresa(app.banco, "empresa-a");
   empresaB = await criarEmpresa(app.banco, "empresa-b");
   await vincularUsuario(app.banco, "admin_a", empresaA, "administrador");
@@ -93,7 +93,9 @@ describe("acesso às rotas de plataforma", () => {
     const comCabecalho = await superAgente.get("/api/leads").set("X-Empresa-Id", String(empresaA));
     const membros = await superAgente.get("/api/membros").set("X-Empresa-Id", String(empresaA));
 
-    for (const res of [semCabecalho, comCabecalho, membros]) {
+    expect(semCabecalho.status).toBe(200);
+    expect(JSON.stringify(semCabecalho.body)).not.toContain("Sigiloso");
+    for (const res of [comCabecalho, membros]) {
       expect(res.status).toBe(403);
       expect(res.body.erro).toBe("sem_acesso");
       expect(JSON.stringify(res.body)).not.toContain("Sigiloso");

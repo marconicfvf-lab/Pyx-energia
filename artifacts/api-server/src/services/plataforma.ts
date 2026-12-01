@@ -40,6 +40,12 @@ export class PlanoInexistente extends Error {
     this.name = "PlanoInexistente";
   }
 }
+export class EmpresaPadraoIndefinida extends Error {
+  constructor() {
+    super("EMPRESA_PADRAO_SLUG não aponta para uma empresa existente");
+    this.name = "EmpresaPadraoIndefinida";
+  }
+}
 export class EmpresaNaoEncontrada extends Error {
   constructor() {
     super("Empresa não encontrada");
@@ -94,6 +100,16 @@ async function garantirPlano(tx: Tx, planoId: number): Promise<void> {
   if (!plano) throw new PlanoInexistente();
 }
 
+// Com duas empresas e nenhuma padrão, site, chat e webhook deixam de saber a quem atender.
+async function garantirEmpresaPadrao(tx: Tx): Promise<void> {
+  if (!env.empresaPadraoSlug) throw new EmpresaPadraoIndefinida();
+  const [padrao] = await tx
+    .select({ id: empresasTable.id })
+    .from(empresasTable)
+    .where(eq(empresasTable.slug, env.empresaPadraoSlug));
+  if (!padrao) throw new EmpresaPadraoIndefinida();
+}
+
 export function listarEmpresas(): Promise<EmpresaDaPlataforma[]> {
   return plataforma((tx) => lerEmpresas(tx));
 }
@@ -110,6 +126,7 @@ export async function criarEmpresa(
   const token = randomBytes(32).toString("base64url");
 
   const criada = await plataforma(async (tx) => {
+    await garantirEmpresaPadrao(tx);
     await garantirPlano(tx, dados.planoId);
     const [empresa] = await tx
       .insert(empresasTable)
