@@ -348,6 +348,91 @@ describe("tarefas do lead", () => {
   });
 });
 
+describe("POST /api/leads com telefone de lead existente", () => {
+  it("não devolve ao anônimo nenhum dado interno do lead que já existia", async () => {
+    const { rows } = await app.banco.sql.query(
+      `insert into leads (name, phone, customer_type, company, job_title, segment, unit_count, state, city,
+         distributor, average_bill, source, stage, notes, next_follow_up_at, contract_years, generator_name,
+         estimated_monthly_savings, estimated_annual_savings, created_at, updated_at)
+       values ('Nome Antigo', '5581999990071', 'CNPJ', 'Empresa Antiga', 'Diretor Antigo', 'clinica', 3, 'PE',
+         'Olinda', 'Neoenergia Pernambuco', 5000, 'whatsapp', 'proposta', 'Nota interna sigilosa',
+         now() + interval '2 days', 5, 'Usina Antiga', 999, 11988,
+         now() - interval '30 days', now() - interval '10 days')
+       returning id`,
+    );
+    const id = rows[0].id as number;
+    const antes = Date.now();
+
+    const res = await app.anonimo
+      .post("/api/leads")
+      .send(corpoDeLead({ name: "Visitante", phone: "(81) 99999-0071", customerType: "CPF", city: "Recife" }));
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      id,
+      name: "Visitante",
+      phone: "5581999990071",
+      customerType: "CPF",
+      cpfCnpj: null,
+      company: null,
+      jobTitle: null,
+      segment: null,
+      unitCount: null,
+      state: "PE",
+      city: "Recife",
+      distributor: null,
+      averageBill: 800,
+      estimatedMonthlySavings: 160,
+      estimatedAnnualSavings: 1920,
+      source: "calculator",
+      stage: "novo",
+      consentAt: expect.any(String),
+      consentText: CONSENTIMENTO,
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+      nextFollowUpAt: null,
+      notes: null,
+    });
+    for (const campo of ["consentAt", "createdAt", "updatedAt"] as const) {
+      expect(new Date(res.body[campo]).getTime(), campo).toBeGreaterThanOrEqual(antes - 1000);
+    }
+    const texto = JSON.stringify(res.body);
+    for (const antigo of ["Nome Antigo", "Empresa Antiga", "Diretor Antigo", "Nota interna", "proposta", "whatsapp", "Neoenergia", "Usina Antiga"]) {
+      expect(texto).not.toContain(antigo);
+    }
+  });
+
+  it("devolve os campos opcionais que esta submissão informou", async () => {
+    await app.banco.sql.query(
+      "insert into leads (name, phone, stage, notes) values ('Outro Antigo', '5581999990072', 'fatura', 'nota')",
+    );
+    const res = await app.anonimo.post("/api/leads").send(
+      corpoDeLead({
+        phone: "81 99999-0072",
+        customerType: "CNPJ",
+        cpfCnpj: "12345678000190",
+        company: "Farmácia Nova",
+        jobTitle: "Sócia",
+        segment: "farmacia",
+        unitCount: 2,
+        distributor: "Neoenergia Pernambuco",
+      }),
+    );
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      customerType: "CNPJ",
+      cpfCnpj: "12345678000190",
+      company: "Farmácia Nova",
+      jobTitle: "Sócia",
+      segment: "farmacia",
+      unitCount: 2,
+      distributor: "Neoenergia Pernambuco",
+      stage: "novo",
+      notes: null,
+    });
+  });
+});
+
 describe("documentos do lead", () => {
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
   const HTML = Buffer.from("<script>alert(1)</script>");
@@ -418,6 +503,31 @@ describe("documentos do lead", () => {
       `attachment; filename="documento-${docId}"; filename*=UTF-8''documento-${docId}`,
     );
     expect(Buffer.compare(download.body as Buffer, HTML)).toBe(0);
+  });
+
+  it("SVG baixa como anexo, com CSP sandbox", async () => {
+    const id = await criarLead({ name: "Svg Teste", phone: "81 99999-0064" });
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    const docId = await inserir(id, { kind: "fatura", mime: "image/svg+xml", nome: "f.svg", legenda: null, bytes: svg });
+
+    const download = await app.agente.get(`/api/documents/${docId}/download`).buffer(true).parse(baixarBytes);
+
+    expect(download.status).toBe(200);
+    expect(download.headers["content-disposition"]).toBe("attachment; filename=\"f.svg\"; filename*=UTF-8''f.svg");
+    expect(download.headers["content-security-policy"]).toBe("sandbox");
+  });
+
+  it("PNG, JPEG, WEBP, GIF e PDF abrem inline, com CSP sandbox", async () => {
+    const id = await criarLead({ name: "Inline Teste", phone: "81 99999-0065" });
+    for (const mime of ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]) {
+      const docId = await inserir(id, { kind: "fatura", mime, nome: "a", legenda: null, bytes: JPEG });
+      const download = await app.agente.get(`/api/documents/${docId}/download`).buffer(true).parse(baixarBytes);
+      expect(download.headers["content-disposition"], mime).toBe("inline; filename=\"a\"; filename*=UTF-8''a");
+      expect(download.headers["content-security-policy"], mime).toBe("sandbox");
+    }
+    const docId = await inserir(id, { kind: "fatura", mime: "image/bmp", nome: "a", legenda: null, bytes: JPEG });
+    const bmp = await app.agente.get(`/api/documents/${docId}/download`).buffer(true).parse(baixarBytes);
+    expect(bmp.headers["content-disposition"]).toBe("attachment; filename=\"a\"; filename*=UTF-8''a");
   });
 
   it("responde 404 para lead ou documento inexistentes e 401 sem login", async () => {

@@ -138,17 +138,35 @@ leadsDoSiteRouter.post("/leads", async (req, res): Promise<void> => {
     }
     return lead;
   });
-  if (lead) await flagHighValueLead(acesso, lead);
-  // Never echo pre-existing identity data back to an anonymous visitor: the
-  // response carries only what this submission itself provided.
+  if (!lead) throw new Error("Lead do site não foi gravado");
+  await flagHighValueLead(acesso, lead);
+  // A resposta vai a um visitante anônimo: leva só o que esta submissão informou,
+  // nunca dados do registro que já existia com o mesmo telefone.
+  const agora = new Date();
   const safeLead = {
-    ...lead,
+    id: lead.id,
     name: fields.name,
-    cpfCnpj: fields.cpfCnpj ?? null,
+    phone,
     customerType: fields.customerType,
+    cpfCnpj: fields.cpfCnpj ?? null,
+    company: parsed.data.company ?? null,
+    jobTitle: parsed.data.jobTitle ?? null,
+    segment: parsed.data.segment ?? null,
+    unitCount: parsed.data.unitCount ?? null,
     state: fields.state,
     city: fields.city,
+    distributor: parsed.data.distributor ?? null,
     averageBill: fields.averageBill,
+    estimatedMonthlySavings: fields.estimatedMonthlySavings,
+    estimatedAnnualSavings: fields.estimatedAnnualSavings,
+    source: parsed.data.source,
+    stage: "novo" as const,
+    consentAt: fields.consentAt,
+    consentText: fields.consentText,
+    createdAt: agora,
+    updatedAt: agora,
+    nextFollowUpAt: null,
+    notes: null,
   };
   res.status(201).json(CreateLeadResponse.parse(safeLead));
 });
@@ -399,6 +417,8 @@ router.get("/leads/:id/documents", async (req, res): Promise<void> => {
   res.json(documents);
 });
 
+const MIME_INLINE = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]);
+
 router.get("/documents/:id/download", async (req, res): Promise<void> => {
   const parsed = GetLeadParams.safeParse(req.params);
   if (!parsed.success) {
@@ -416,16 +436,18 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Documento não encontrado" });
     return;
   }
-  // Customer-controlled bytes: only images and PDFs may open inline, anything
-  // else downloads as an attachment so an HTML "invoice" never runs scripts on
-  // the CRM origin. The filename gets an ASCII fallback plus the RFC 5987
-  // encoded form because headers are Latin-1 only.
-  const inline = /^(image\/|application\/pdf)/.test(document.mimeType);
+  // Customer-controlled bytes: only raster images and PDFs may open inline (SVG
+  // and HTML can carry scripts), anything else downloads as an attachment, and
+  // the sandbox CSP keeps scripts off the CRM origin either way. The filename
+  // gets an ASCII fallback plus the RFC 5987 encoded form because headers are
+  // Latin-1 only.
+  const inline = MIME_INLINE.has(document.mimeType.toLowerCase());
   const rawName = document.fileName ?? "documento-" + document.id;
   const asciiName = rawName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "'");
   const encodedName = encodeURIComponent(rawName).replace(/'/g, "%27");
   res.setHeader("content-type", document.mimeType);
   res.setHeader("x-content-type-options", "nosniff");
+  res.setHeader("content-security-policy", "sandbox");
   res.setHeader(
     "content-disposition",
     `${inline ? "inline" : "attachment"}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
