@@ -15,6 +15,33 @@
 
 Cada um é escrito quando o anterior terminar, porque depende das interfaces que este plano produz.
 
+## Situação: executado
+
+As oito tarefas foram implementadas e revisadas, seguidas de uma revisão do conjunto e de uma onda de correções. Durante a execução, as decisões abaixo **superaram o texto das tarefas**. Onde houver diferença, vale esta lista e o desenho atualizado.
+
+| Tarefa | O plano dizia | O que foi feito, e por quê |
+|---|---|---|
+| 3 | Administrador grava em `membros` | A aplicação só altera `perfil` e `ativo`. Vínculo nasce só pela plataforma, no aceite de convite. Incluir direto permitia ler usuários de outra empresa. |
+| 3 | Segurança por linha em 13 tabelas | Também em `usuarios` e `planos`. |
+| 3 | Telefone pode repetir entre empresas | Só depois da contração (1C); até lá os índices únicos antigos impedem. |
+| 3, 5 | Auditoria só inclui, da própria empresa | Também confere autoria: usuário, membro e perfil do contexto (nova chave `app.usuario_id`). |
+| 5 | Lista de bloqueio `CAMPOS_PESSOAIS` | Lista de permissão `CAMPOS_COM_VALOR`: só campos listados têm valor gravado. |
+| 6 | Super administrador vinculado à empresa de slug `pyx` | À empresa de `EMPRESA_PADRAO_SLUG`; sem a variável, à única empresa existente. |
+| 6 | Convite substituído ou aceito cria ou atualiza vínculo | Convite só cria vínculo novo; não convida quem já é membro (`JaEMembro`); nunca reativa nem muda perfil. |
+| 6 | Super administrador definido no primeiro acesso | A lista vale continuamente; quem sai dela é rebaixado. E-mail guardado só muda com e-mail verificado. |
+| 7 | 401 com `erro: "nao_autenticado"` | 401 continua `{"error":"Autenticação necessária"}`; os demais erros levam `erro` e `error`. |
+| 7 | Guarda usa `migracoesAplicadas()` | Usa `esquemaAplicado()`, que também exige poder assumir os papéis; banco fora responde 503. |
+| 7 | O disparo percorre as empresas ativas | Só a empresa do canal envia WhatsApp e dispara campanhas até a fase 4. |
+| 7 | Conferir no navegador | Trocado por fumaça na API; sem chaves do Clerk no ambiente. Telas conferidas só por tipos e build. |
+| 7 | (não previsto) | Webhook com token válido responde sempre 200, como antes. |
+| 8 | Empresa nova com configurações vazias | Com `CONFIGURACOES_PADRAO` e `marcaPadrao(nome)`; criação recusada sem `EMPRESA_PADRAO_SLUG`. |
+| 8 | (não previsto) | Reativar membro respeita o limite do plano; desativar revoga os convites que ele criou; `GET /eu` só dá `configuracoes` ao administrador. |
+| 1 | Testes como superusuário | Banco de teste pertence a um dono sem superusuário; banco de teste remoto é recusado; migrador exige o dono das tabelas. |
+
+Arquivos criados além dos previstos: `artifacts/api-server/src/services/equipe.ts`, `services/empresa.ts`, `services/plataforma.ts`, `src/lib/corpo.ts`, `src/dev.ts`, `lib/db/src/esquema.ts`.
+
+O que ficou para a 1B e a 1C está na seção 10 do desenho.
+
 ## Global Constraints
 
 - Nunca colocar chaves, senhas ou tokens no código ou no repositório. Variáveis de ambiente e um `.env.example` sem valores.

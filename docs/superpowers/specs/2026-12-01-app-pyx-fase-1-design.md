@@ -112,9 +112,12 @@ O dono do projeto deixou a escolha de tecnologia com o Claude ("a que for melhor
 - **Membro:** vínculo de um usuário com uma empresa, com um perfil (administrador, vendedor, gerador, cliente). Um usuário pode ser membro de várias empresas, com perfil diferente em cada uma.
 - **Super administrador:** só da PYX. Cria, suspende e reativa empresas, define planos e vê números de uso (quantidade de usuários, clientes e leads). Não lê dados de negócio de empresas das quais não é membro. O mecanismo de "autorização registrada" para olhar dados de outra empresa fica para quando houver uma segunda empresa real.
 - **Entrada:**
-  - O primeiro acesso de um e-mail listado na variável de ambiente `SUPER_ADMIN_EMAILS` cria o super administrador e o torna administrador da empresa PYX. É a única forma de alguém entrar sem convite.
-  - Os demais entram por convite: o administrador informa e-mail e perfil; o sistema cria o convite (uso único, validade configurável, 7 dias por padrão) e pede ao Clerk para enviar o e-mail. O administrador também pode copiar o link e mandar pelo WhatsApp.
-  - No primeiro acesso, o e-mail verificado da pessoa é comparado com os convites pendentes e o vínculo é criado.
+  - O acesso de um e-mail verificado que consta na variável de ambiente `SUPER_ADMIN_EMAILS` cria o super administrador e o torna administrador da empresa padrão (a de identificador igual a `EMPRESA_PADRAO_SLUG`; sem a variável, a única empresa existente). É a única forma de alguém entrar sem convite. A lista é a fonte da verdade: quem sai dela perde o poder de super administrador no acesso seguinte, mantendo o vínculo com a empresa.
+  - Os demais entram por convite: o administrador informa e-mail e perfil; o sistema cria o convite (uso único, validade configurável, 7 dias por padrão) e pede ao Clerk para enviar o e-mail. O link do convite é o que o Clerk devolve, e o administrador pode copiá-lo e mandar pelo WhatsApp.
+  - No acesso, o e-mail verificado da pessoa é comparado com os convites pendentes e o vínculo é criado. Só e-mail verificado no Clerk aceita convite ou vira super administrador.
+  - Convite só cria vínculo novo. Não é possível convidar quem já é membro da empresa, e um convite nunca reativa nem muda o perfil de um vínculo existente. Trazer de volta um membro desativado é ato explícito do administrador, e respeita o limite de usuários do plano.
+  - Desativar um membro revoga os convites pendentes que ele criou.
+  - Uma empresa não fica sem administrador: o sistema recusa desativar ou rebaixar o último administrador ativo.
   - Quem está logado mas não tem vínculo ativo recebe "sem acesso" em todas as rotas de dados. Isso fecha a brecha atual independentemente da configuração do Clerk.
   - Não existe mais link público de "criar conta".
 - **Empresa suspensa** pelo super administrador: ninguém da empresa acessa. **Assinatura vencida:** bloqueio suave, a empresa continua lendo os dados, mas não grava, e vê um aviso. A PYX usa um plano interno sem vencimento.
@@ -154,7 +157,8 @@ Mesmo telefone ou CPF/CNPJ já cadastrado na empresa:
 A regra de acesso vale no banco, não só na API ou na tela.
 
 - Toda tabela de negócio tem `empresa_id`, inclusive as filhas (histórico, tarefas, mensagens, documentos, contatos). Uma linha filha não pode apontar para um pai de outra empresa; isso é garantido pelo próprio banco (chave composta ou equivalente).
-- Todas têm segurança por linha ligada e forçada. As políticas comparam `empresa_id` e o perfil com valores que a API define no começo de cada requisição, dentro de uma transação: empresa ativa, membro, perfil.
+- Todas têm segurança por linha ligada. Ela passa a ser também forçada na contração (seção 6.11), quando o código antigo já não roda. As políticas comparam `empresa_id` e o perfil com valores que a API define no começo de cada requisição, dentro de uma transação: empresa ativa, usuário, membro, perfil.
+- Vínculos de usuário com empresa só nascem pela porta de plataforma, no aceite de convite. Pela porta de usuário o administrador apenas altera perfil e situação de quem já é membro. Isso impede que um administrador se ligue a um usuário de outra empresa para ler os dados dele.
 - A API executa as consultas de negócio com um papel de banco sem privilégio de ignorar as políticas. O papel é assumido dentro da transação. Assim o isolamento vale mesmo que o usuário de conexão do provedor tenha privilégios altos.
 - Sem contexto definido, nenhuma linha de negócio aparece.
 - O pacote de banco deixa de exportar um acesso "solto". Só existem três portas: (1) contexto de usuário (empresa + membro + perfil); (2) contexto de sistema de uma empresa, para robô, webhooks, formulário do site e campanhas; (3) plataforma, restrita a identidade (usuários, vínculos, convites), empresas, planos e contagens de uso. Código que tente consultar fora dessas portas não compila.
@@ -163,8 +167,9 @@ A regra de acesso vale no banco, não só na API ou na tela.
 
 De qual empresa é uma requisição sem usuário logado:
 
-- Formulário e chat do site, webhook do WhatsApp: hoje existe um site e um número, ambos da PYX. A empresa é resolvida por uma função única ("empresa deste canal"), que hoje devolve a empresa padrão configurada por variável de ambiente. Quando houver integrações por empresa, só essa função muda.
-- Campanhas agendadas: o disparo percorre as empresas ativas, uma de cada vez, cada uma no seu contexto.
+- Formulário e chat do site, webhook do WhatsApp: hoje existe um site e um número, ambos da PYX. A empresa é resolvida por uma função única ("empresa deste canal"), que devolve a empresa padrão (`EMPRESA_PADRAO_SLUG`; sem a variável, a única empresa existente). Quando houver integrações por empresa, só essa função muda. O chamador não consegue escolher a empresa por cabeçalho nem pelo corpo da requisição.
+- WhatsApp enquanto houver um número só: apenas a empresa do canal envia mensagens, dispara campanhas e é processada pelo agendador. As demais recebem "canal não configurado". Sem isso, as respostas dos clientes de outra empresa, inclusive o pedido de descadastro, cairiam na empresa do canal. Cada empresa passa a enviar pelo próprio número na fase 4.
+- Criar uma segunda empresa só é permitido depois de `EMPRESA_PADRAO_SLUG` estar definida, para o site, o chat e o robô continuarem sabendo de quem são.
 
 ### 6.5 CRM e funil
 
@@ -214,7 +219,8 @@ Nomes das tabelas: as novas usam os nomes da seção 6 da especificação (`empr
 - Tabela só de inclusão: nem a API consegue alterar ou apagar um registro.
 - Cada registro: empresa, quem (membro ou "sistema"), perfil, ação, o que foi afetado, valores antes e depois, quando.
 - É gravada na mesma transação da alteração: se a alteração falha, o registro não existe; se o registro falha, a alteração não acontece.
-- Dados pessoais (nome, documento, telefone, e-mail, endereço) não são copiados para a auditoria: para esses campos o registro guarda só "alterado", sem os valores. Assim a trilha pode ser permanente sem impedir a exclusão de dados pedida pela LGPD.
+- Dados pessoais não são copiados para a auditoria. A regra é uma lista de permissão: só os campos de uma lista explícita de campos não pessoais (perfil, situação, etapa, plano, limites, marca e configurações da empresa, e semelhantes) têm o valor gravado. Qualquer outro campo aparece apenas como "alterado" ou "informado", sem o valor. Esquecer de listar um campo deixa a trilha menos detalhada, mas nunca grava dado pessoal. Assim a trilha pode ser permanente sem impedir a exclusão de dados pedida pela LGPD. Cada fase acrescenta à lista os campos novos que precisam aparecer com valor (na 1B: margem, piso de spread, responsável).
+- O banco confere a autoria: pela porta de usuário, um registro só entra com a empresa, o usuário, o membro e o perfil do próprio contexto. Ninguém registra ação em nome de outro.
 - Excluir um lead ou um cliente apaga de verdade o registro e o que depende dele (histórico, tarefas, documentos, mensagens). A auditoria fica com "lead nº X excluído por fulano em tal data", sem dados pessoais. Só o administrador exclui, com confirmação. Cliente com histórico financeiro (a partir da fase 5) será anonimizado em vez de apagado; isso é decidido naquela fase.
 - Na fase 1 registra: criação de vínculos e convites; mudança de perfil; criação e alteração de geradores e usinas (margem e piso em destaque); mudança de etapa e de responsável de lead; criação, alteração e exclusão de clientes e leads; alterações de configuração e marca; ações do super administrador.
 
@@ -262,7 +268,9 @@ Voltar atrás entre os tempos 1 e 2 é só publicar de novo a versão anterior.
 
 Proteções:
 
-- A API confere, ao iniciar, se o banco está na versão de esquema que o código espera. Se não estiver, responde "indisponível" em tudo e não lê nem grava. Isso impede que uma prévia do branch rode código novo sobre o banco de produção ainda não migrado.
+- A API confere, na primeira requisição de cada instância, se o banco está na versão de esquema que o código espera e se a conexão consegue assumir os papéis de acesso. Se não, responde "indisponível" em tudo (menos na verificação de saúde) e não lê nem grava. Isso impede que uma prévia do branch rode código novo sobre o banco de produção ainda não migrado.
+- O webhook do WhatsApp é a exceção na forma de responder: com o token correto ele sempre responde "recebido", mesmo quando não consegue processar, e registra a falha no log. O provedor reenviaria por dias uma mensagem recusada e, enquanto não houver controle de mensagens repetidas (fase 4), o robô responderia mensagens antigas em dobro.
+- O executor de migrações recusa rodar se o usuário de banco não for o dono das tabelas. Migrar com outro usuário aparenta funcionar e quebra as gravações depois.
 - O gancho do Replit que empurra o esquema a cada merge (`scripts/post-merge.sh`, `pnpm --filter db push`) é removido nesta fase, e o `DEPLOY.md` passa a descrever as migrações versionadas. Com o esquema novo, um empurrão automático alteraria o banco de produção sem controle.
 - As migrações de produção são executadas à mão, pelo Claude ou pelo dono, uma etapa de cada vez, só depois do aval do dono para aquela etapa. Não há migração automática no deploy.
 
@@ -305,6 +313,19 @@ Antes de tocar em produção: cópia de segurança, e a migração rodada com su
 11. Lead com identificador de clique de anúncio conta como origem "anúncio".
 12. Sem tela de "Painel" geral nesta fase; só um resumo no alto de Leads.
 
+Escolhas feitas durante a construção da fase 1A (a fundação), pelos mesmos motivos:
+
+13. Convite só cria vínculo novo; não convida quem já é membro e nunca reativa nem muda perfil (um administrador desativado conseguiria voltar com um convite criado antes para o próprio e-mail).
+14. Vínculo só nasce no aceite de convite, nunca por inclusão direta do administrador.
+15. A lista `SUPER_ADMIN_EMAILS` vale continuamente: quem sai dela perde o poder no acesso seguinte.
+16. O super administrador é administrador da empresa padrão (`EMPRESA_PADRAO_SLUG`), não de uma empresa de nome fixo no código.
+17. Auditoria por lista de permissão, e com autoria conferida pelo banco.
+18. Só a empresa do canal envia WhatsApp até a fase 4; criar segunda empresa exige `EMPRESA_PADRAO_SLUG`.
+19. O webhook do WhatsApp continua respondendo "recebido" em caso de falha, como hoje.
+20. O formulário público do site deixa de devolver dados do lead que já existia com aquele telefone. Era um defeito do sistema atual: quem soubesse o telefone recebia anotações, etapa, empresa e cargo.
+21. Arquivos enviados por clientes só abrem dentro do painel se forem imagem comum ou PDF; os demais, inclusive SVG, baixam.
+22. As telas da fase 1A não foram conferidas em navegador, porque o painel exige chaves do Clerk que não existem no ambiente de construção. A conferência visual fica para a 1C, com o banco de homologação.
+
 ## 8. O que o dono do projeto precisa fazer ou informar
 
 Nada disto impede começar a construir; tudo é necessário antes de publicar.
@@ -313,8 +334,10 @@ Nada disto impede começar a construir; tudo é necessário antes de publicar.
    Para montar a migração-base, o Claude precisa de uma cópia só da estrutura do banco de produção (sem dados) e da lista de valores distintos de origem e de etapa dos leads.
 2. Autorizar a criação do projeto Supabase de homologação quando houver o que conferir (o Claude cria pelo conector, sem tocar nos outros projetos da conta). A prévia da Vercel usa hoje as mesmas chaves de WhatsApp e de login da produção; a fase 1 precisa ser conferida sem risco para os dados reais.
 3. Dizer se o projeto no Replit ainda existe e ainda está ligado ao banco de produção. Se estiver, ele empurra o esquema a cada merge e precisa ser desligado antes de a fase 1 entrar no `main`.
-4. No painel do Clerk, restringir a criação de contas a convidados.
-5. Na Vercel, criar a variável `SUPER_ADMIN_EMAILS` com o próprio e-mail.
+4. No painel do Clerk, restringir a criação de contas a convidados e exigir e-mail verificado.
+5. Na Vercel, criar as variáveis `SUPER_ADMIN_EMAILS` (com o próprio e-mail) e `EMPRESA_PADRAO_SLUG` (com `pyx`). Sem a primeira, ninguém entra no painel.
+
+O passo a passo técnico da publicação está em `DEPLOY.md`, seção "Antes de publicar a fase 1".
 
 ## 9. Fica a cargo de quem constrói
 
@@ -327,7 +350,67 @@ Nada disto impede começar a construir; tudo é necessário antes de publicar.
 
 ## 10. Pendências anotadas para outras fases
 
+### Para a 1B (cadastros e CRM)
+
+- Tabelas novas usam como padrão de `empresa_id` só a empresa do contexto, sem a queda provisória para a empresa padrão (a função de coluna já existe).
+- Acrescentar à lista de permissão da auditoria os campos novos que precisam aparecer com valor (margem, piso de spread, responsável, situação do cliente).
+- O funil de 6 etapas mexe nas etapas que o robô usa. Os fluxos do robô estão presos em testes desde a 1A; qualquer asserção que mudar precisa ser decisão consciente.
+- `GET /eu` só entrega as configurações da empresa ao administrador. A tela do vendedor vai precisar de um recorte (origens de lead, dias de lead parado).
+- Abrir a carteira do vendedor nas políticas do banco (hoje vendedor não lê nenhuma tabela de negócio).
+
+### Para a 1C (telas e publicação)
+
+Contração do banco, depois de o código novo estar no ar:
+
+- Remover os índices únicos antigos (telefone do lead, conversa por canal e contato, descadastro por telefone). Enquanto existem, o mesmo telefone não pode estar em duas empresas: na segunda empresa a conversa falha e o lead e o descadastro deixam de ser gravados sem aviso. **Fazer antes de existir uma segunda empresa de verdade.**
+- Forçar a segurança por linha. A função que conta o uso por empresa precisa ser refeita antes, senão passa a contar zero.
+- Trocar o padrão de `empresa_id` das nove tabelas antigas para só a empresa do contexto (não remover o padrão: o código não informa a empresa ao gravar).
+- Impedir que a aplicação escolha o `id` das linhas (hoje uma colisão de `id` revela que a linha existe em outra empresa).
+- Remover a coluna antiga de etapa.
+
+Conexão e ambiente:
+
+- A API deve conectar com um usuário de banco próprio, sem privilégios e sem herança, que só consegue assumir os dois papéis de acesso. As migrações usam o dono das tabelas, em outra URL. Hoje, se a conexão é a do dono, uma consulta maliciosa injetada poderia sair do papel restrito.
+- Dar a esse usuário leitura da tabela de migrações aplicadas e limites de tempo (consulta, bloqueio, transação parada).
+- Migrar por conexão direta, não por pooler de transação.
+- Conferir que o esquema de produção é igual à migração-base antes de marcá-la como aplicada; a base foi gerada do código e nunca foi comparada com a produção.
+- Se o banco for Supabase: API de dados desligada para estas tabelas.
+
+Telas e comportamento:
+
+- Seletor de empresa (quem tem vínculo com duas empresas recebe erro até existir).
+- Telas para "empresa suspensa" e "empresa inválida", além de "sem acesso".
+- Corrigir os endereços de documentos do lead no painel (hoje apontam para um caminho que não existe, e por isso os documentos nunca apareceram).
+- Chat do site em empresa suspensa: hoje promete um consultor e ainda cria lead.
+- Empresa com assinatura vencida não consegue desativar membro nem revogar convite; decidir se ações de segurança ficam liberadas no modo somente leitura.
+- Conferir as telas em navegador, na largura de celular.
+
+Outros:
+
+- Tratar ids fora do limite em todas as rotas (parte ainda responde erro interno).
+- Caminho de anonimização de usuário para atender exclusão pela LGPD (a auditoria impede apagar a linha do usuário).
+- `convites.token` é gerado e não é usado; decidir se sai ou se vira link próprio.
+- E-mail guardado do usuário fica desatualizado se ele trocar o e-mail principal no Clerk.
+- Linhas de log antigas ainda carregam telefone e texto de mensagem.
+
+### Defeitos do sistema atual encontrados durante a 1A (decisão do dono)
+
+Presos em teste como estão hoje; nenhum foi corrigido, salvo indicação:
+
+1. Mensagem do WhatsApp entregue duas vezes pelo provedor é gravada e respondida duas vezes.
+2. O limite diário das campanhas conta o dia pelo fuso do servidor; a janela de horário usa o de Recife.
+3. Campanha com janela até as 24h pode não disparar à meia-noite.
+4. O painel busca os documentos do lead num endereço que não existe (corrigir na 1C).
+5. O formulário público devolvia dados internos de lead existente (**corrigido** nesta fase; ver escolha 20).
+6. Arquivo SVG de cliente abria dentro do painel (**corrigido** nesta fase; ver escolha 21).
+7. O robô não lê o nome de um representante quando vem junto com a cidade na mesma frase.
+8. O aviso de conta alta engole qualquer erro em silêncio, então pode parar de funcionar sem ninguém perceber.
+9. Sem limite de envios no formulário e no chat públicos: alguém pode encher a base de leads.
+
+### Outras fases
+
 - Fase 2: hoje o robô oferece até 40% na Altis; pela especificação, margem de 40 menos piso de 5 dá no máximo 35%. Precisa de decisão antes do cálculo da proposta.
 - Fase 2: vendedores precisarão ver a energia disponível por usina sem ver a margem.
 - Fase 3: links de arquivo com expiração quando os documentos saírem do banco para o armazenamento.
 - Fase 4: cofre de credenciais por empresa e limite de mensagens do plano.
+- Fase 4: número de WhatsApp por empresa (até lá só a empresa do canal envia); controle de mensagens repetidas do provedor e reprocessamento do que falhou, para o webhook poder recusar mensagens sem risco de resposta em dobro.
