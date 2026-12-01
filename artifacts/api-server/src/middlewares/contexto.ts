@@ -22,7 +22,14 @@ export type CodigoDeErro =
   | "assinatura_vencida"
   | "perfil_sem_permissao"
   | "banco_desatualizado"
-  | "empresa_indefinida";
+  | "empresa_indefinida"
+  | "corpo_invalido"
+  | "nao_encontrado"
+  | "ja_e_membro"
+  | "limite_do_plano"
+  | "ultimo_administrador"
+  | "slug_em_uso"
+  | "nome_em_uso";
 
 const MENSAGENS: Record<CodigoDeErro, string> = {
   nao_autenticado: "Autenticação necessária",
@@ -33,6 +40,13 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
   perfil_sem_permissao: "Seu perfil não tem permissão para esta ação",
   banco_desatualizado: "Serviço indisponível: o banco de dados não está na versão esperada",
   empresa_indefinida: "Serviço indisponível: a empresa deste canal não está definida",
+  corpo_invalido: "Os dados enviados são inválidos",
+  nao_encontrado: "Não encontrado",
+  ja_e_membro: "Esta pessoa já é membro da empresa; reative o vínculo em vez de convidar",
+  limite_do_plano: "O plano da empresa atingiu o limite de usuários",
+  ultimo_administrador: "A empresa precisa de ao menos um administrador ativo",
+  slug_em_uso: "Este identificador já está em uso por outra empresa",
+  nome_em_uso: "Já existe um plano com este nome",
 };
 
 export function responderErro(res: Response, status: number, erro: CodigoDeErro): void {

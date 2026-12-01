@@ -63,12 +63,12 @@ export class ConviteNaoEncontrado extends Error {
 }
 
 const DIA_MS = 86_400_000;
-const TRAVA_CONVITES = 6_101;
-const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const TRAVA_CONVITES = 6_101;
+export const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const normalizarEmail = (email: string) => email.trim().toLowerCase();
+export const normalizarEmail = (email: string) => email.trim().toLowerCase();
 
-const convitePendente = () =>
+export const convitePendente = () =>
   and(isNull(convitesTable.aceitoEm), isNull(convitesTable.revogadoEm), gt(convitesTable.expiraEm, sql`now()`));
 
 export async function empresaPadraoId(tx: Tx): Promise<number | null> {
