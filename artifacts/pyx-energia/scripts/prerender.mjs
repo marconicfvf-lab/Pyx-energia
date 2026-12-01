@@ -87,10 +87,11 @@ function writePage(page) {
       throw new Error("home sem resposta do FAQ no HTML, fora do JSON-LD");
     }
     if (!html.includes("FAQPage")) throw new Error("home sem schema FAQPage");
-    if (!html.includes("contato@pyxenergia.com") || !html.includes("Alagoas") || !html.includes("Sergipe")) {
+    if (!html.includes("contato@pyxenergia.com") || !html.includes("Alagoas") || !html.includes("Rio Grande do Norte")) {
       throw new Error("home sem e-mail ou estados no schema");
     }
   }
+  if (html.includes("Sergipe")) throw new Error(`${page.file} anuncia Sergipe, que a PYX não atende`);
   if (page.path !== "/404" && page.path !== "/") {
     if (!/<link rel="canonical" href="https:\/\/pyxenergia\.com[^"]*"/.test(html)) {
       throw new Error(`${page.file} sem canonical`);
