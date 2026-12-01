@@ -13,10 +13,16 @@ export function obterPool(): pg.Pool {
       );
     }
     const maximo = Number(process.env.PGPOOL_MAX);
-    pool = new pg.Pool({
+    const novo = new pg.Pool({
       connectionString: process.env.DATABASE_URL,
       ...(Number.isInteger(maximo) && maximo > 0 ? { max: maximo } : {}),
     });
+    // Sem ouvinte, a queda de uma conexão ociosa (banco reiniciado, ou encerrada
+    // enquanto o pool fecha) vira exceção não tratada e derruba o processo.
+    novo.on("error", (erro) => {
+      if (!novo.ending) console.error(`Conexão ociosa com o banco caiu: ${erro.message}`);
+    });
+    pool = novo;
   }
   return pool;
 }
