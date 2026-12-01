@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { WhatsappWebhookResponse } from "@workspace/api-zod";
 import { env } from "../lib/env";
-import { logger } from "../lib/logger";
-import { acessoDoCanal } from "../middlewares/contexto";
+import { acessoSistema, type Acesso } from "@workspace/db";
+import { logger, resumoDoErro } from "../lib/logger";
+import { empresaDoCanal } from "../services/empresaDoCanal";
 import { handleInbound, recordOutboundEcho } from "../services/conversations";
 import { normalizePhone } from "../services/phone";
 import { downloadInboundMedia, parseInbound } from "../services/whatsapp";
@@ -40,8 +41,10 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
     return;
   }
   // On Vercel the function is frozen as soon as the response goes out, so the
-  // message is processed first. Errors still answer 200, otherwise the
-  // provider retries the same message and it is recorded twice.
+  // message is processed first. With a valid token every failure (database
+  // down, channel company undefined, processing error) still answers 200 and
+  // is only logged: on 5xx the provider retries for days and, without
+  // deduplication by provider id, the bot would answer old messages again.
   const acknowledge = () => {
     if (!res.headersSent) res.json(WhatsappWebhookResponse.parse({ received: true }));
   };
@@ -53,12 +56,18 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
   }
   const phone = normalizePhone(inbound.phone);
   if (!phone) {
-    logger.warn({ phone: inbound.phone }, "Webhook com telefone inválido");
+    logger.warn("Webhook com telefone inválido");
     acknowledge();
     return;
   }
-  const acesso = await acessoDoCanal("whatsapp", req, res);
-  if (!acesso) return;
+  let acesso: Acesso;
+  try {
+    acesso = acessoSistema(await empresaDoCanal("whatsapp"));
+  } catch (error) {
+    logger.error(resumoDoErro(error), "Webhook sem empresa do canal: mensagem não processada");
+    acknowledge();
+    return;
+  }
   try {
     if (inbound.fromMe) {
       await recordOutboundEcho(acesso, {
@@ -89,7 +98,7 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
         : {}),
     });
   } catch (error) {
-    logger.error({ err: error }, "Falha ao processar mensagem do WhatsApp");
+    logger.error(resumoDoErro(error), "Falha ao processar mensagem do WhatsApp");
   }
   acknowledge();
 });

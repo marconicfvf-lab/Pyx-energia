@@ -1,5 +1,5 @@
 import path from "node:path";
-import express, { type Express } from "express";
+import express, { type ErrorRequestHandler, type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
@@ -13,7 +13,7 @@ import { guardaDeEsquema } from "./middlewares/contexto";
 import { criarRotasDeDados } from "./routes";
 import publicRouter from "./routes/public";
 import { env } from "./lib/env";
-import { logger } from "./lib/logger";
+import { logger, resumoDoErro } from "./lib/logger";
 import { dependenciasReais, type Dependencias } from "./dependencias";
 
 export function criarApp(deps?: Partial<Dependencias>): Express {
@@ -120,7 +120,20 @@ export function criarApp(deps?: Partial<Dependencias>): Express {
     });
   }
 
+  app.use(tratadorDeErros);
+
   return app;
 }
+
+// A mensagem do Drizzle carrega os parâmetros da consulta (e-mails, telefones): o log leva só
+// nome, código e rota.
+const tratadorDeErros: ErrorRequestHandler = (erro, req, res, next) => {
+  logger.error({ ...resumoDoErro(erro), rota: req.originalUrl.split("?")[0] }, "Erro não tratado na requisição");
+  if (res.headersSent) {
+    next(erro);
+    return;
+  }
+  res.status(500).json({ erro: "erro_interno", error: "Erro interno." });
+};
 
 export default criarApp();

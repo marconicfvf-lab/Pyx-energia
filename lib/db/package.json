@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
-    "./teste": "./test/banco.ts"
+    "./teste": "./test/banco.ts",
+    "./migrar": "./src/migrar.ts"
   },
   "scripts": {
     "migrar": "tsx ./src/migrar.ts",

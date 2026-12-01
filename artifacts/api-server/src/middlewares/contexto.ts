@@ -1,5 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { acessoSistema, acessoUsuario, esquemaAplicado, type Acesso, type Perfil } from "@workspace/db";
+import { WhatsappWebhookResponse } from "@workspace/api-zod";
+import { resumoDoErro } from "../lib/logger";
 import type { Dependencias } from "../dependencias";
 import { EmpresaIndefinida, empresaDoCanal, type Canal } from "../services/empresaDoCanal";
 import { montarContexto, resolverUsuario, type UsuarioResolvido } from "../services/identidade";
@@ -22,6 +24,7 @@ export type CodigoDeErro =
   | "assinatura_vencida"
   | "perfil_sem_permissao"
   | "banco_desatualizado"
+  | "banco_indisponivel"
   | "empresa_indefinida"
   | "corpo_invalido"
   | "nao_encontrado"
@@ -41,6 +44,7 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
   assinatura_vencida: "A assinatura da empresa venceu; o acesso está só para leitura",
   perfil_sem_permissao: "Seu perfil não tem permissão para esta ação",
   banco_desatualizado: "Serviço indisponível: o banco de dados não está na versão esperada",
+  banco_indisponivel: "Serviço indisponível: não foi possível acessar o banco de dados",
   empresa_indefinida: "Serviço indisponível: a empresa deste canal não está definida",
   corpo_invalido: "Os dados enviados são inválidos",
   nao_encontrado: "Não encontrado",
@@ -136,6 +140,13 @@ export function exigirSuperAdmin(deps: Dependencias): RequestHandler {
   };
 }
 
+const CAMINHO_DO_WEBHOOK = "/webhooks/whatsapp";
+
+/**
+ * Responde 503 enquanto o banco não estiver na versão esperada ou não responder. O webhook do
+ * WhatsApp é a exceção: com 5xx o provedor reenvia por dias, então o POST recebe 200 e não é
+ * processado; o GET de verificação não toca no banco e segue adiante.
+ */
 export function guardaDeEsquema(): RequestHandler {
   let confirmado = false;
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -143,11 +154,28 @@ export function guardaDeEsquema(): RequestHandler {
       next();
       return;
     }
-    if (!(await esquemaAplicado())) {
-      responderErro(res, 503, "banco_desatualizado");
+    const webhook = req.path === CAMINHO_DO_WEBHOOK;
+    if (webhook && req.method !== "POST") {
+      next();
       return;
     }
-    confirmado = true;
-    next();
+    let falha: "banco_desatualizado" | "banco_indisponivel" | null = null;
+    try {
+      if (!(await esquemaAplicado())) falha = "banco_desatualizado";
+    } catch (erro) {
+      req.log.error({ rota: req.path, ...resumoDoErro(erro) }, "Banco indisponível");
+      falha = "banco_indisponivel";
+    }
+    if (falha === null) {
+      confirmado = true;
+      next();
+      return;
+    }
+    if (webhook) {
+      req.log.error({ falha }, "Webhook do WhatsApp recebido e não processado");
+      res.json(WhatsappWebhookResponse.parse({ received: true }));
+      return;
+    }
+    responderErro(res, 503, falha);
   };
 }

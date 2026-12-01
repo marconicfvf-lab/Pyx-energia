@@ -211,14 +211,19 @@ describe("versão do esquema", () => {
 
       const leads = await desatualizado.get("/api/leads");
       const formulario = await desatualizado.post("/api/leads").send({});
-      const webhook = await desatualizado.post("/api/webhooks/whatsapp?token=teste").send({});
+      const webhook = await desatualizado.post("/api/webhooks/whatsapp?token=teste").send(mensagemDoWhatsApp("5581999991501", "oi"));
+      const tokenErrado = await desatualizado.post("/api/webhooks/whatsapp?token=errado").send({});
       const saude = await desatualizado.get("/api/healthz");
 
       expect(leads.status).toBe(503);
       expect(leads.body.erro).toBe("banco_desatualizado");
       expect(formulario.status).toBe(503);
-      expect(webhook.status).toBe(503);
+      expect(webhook.status).toBe(200);
+      expect(webhook.body).toEqual({ received: true });
+      expect(tokenErrado.status).toBe(401);
       expect(saude.status).toBe(200);
+      const gravadas = await antigo.sql.query("select (select count(*)::int from messages) + (select count(*)::int from conversations) as n");
+      expect(gravadas.rows[0].n).toBe(0);
     } finally {
       await bd.encerrarConexoes();
       process.env.DATABASE_URL = urlOriginal;
@@ -227,7 +232,34 @@ describe("versão do esquema", () => {
   });
 });
 
+function mensagemDoWhatsApp(telefone: string, texto: string) {
+  return {
+    event: "messages.upsert",
+    data: {
+      key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false },
+      pushName: "Ana Teste",
+      message: { conversation: texto },
+    },
+  };
+}
+
 describe("canais sem usuário logado", () => {
+  it("webhook com empresa do canal indefinida responde 200 e não grava nada", async () => {
+    const telefone = "5581999991502";
+    await consultar("update empresas set slug = 'empresa-a-renomeada' where id = $1", [empresaA]);
+    let res;
+    try {
+      res = await app.anonimo.post("/api/webhooks/whatsapp?token=teste").send(mensagemDoWhatsApp(telefone, "oi"));
+    } finally {
+      await consultar("update empresas set slug = 'empresa-a' where id = $1", [empresaA]);
+    }
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ received: true });
+    expect(await consultar("select 1 from conversations where contact_key = $1", [telefone])).toEqual([]);
+    expect(await consultar("select 1 from leads where phone = $1", [telefone])).toEqual([]);
+  });
+
+
   it("lead do site entra na empresa do canal", async () => {
     const res = await app.anonimo.post("/api/leads").send({
       name: "Visitante Teste",
