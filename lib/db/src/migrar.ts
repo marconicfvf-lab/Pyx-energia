@@ -1,0 +1,142 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+
+const PASTA_PADRAO = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../migrations",
+);
+const TAG_BASE = "0000_base";
+const SEPARADOR_DRIZZLE = /-->\s*statement-breakpoint/g;
+const CHAVE_BLOQUEIO = 7_203_001;
+
+const CRIAR_TABELA = `create table if not exists public.migracoes_aplicadas (
+  tag text primary key,
+  aplicada_em timestamptz not null default now()
+)`;
+
+export type OpcoesMigracao = { ate?: string; pasta?: string };
+
+async function comCliente<T>(
+  url: string,
+  fn: (c: pg.Client) => Promise<T>,
+): Promise<T> {
+  const c = new pg.Client({ connectionString: url });
+  await c.connect();
+  try {
+    return await fn(c);
+  } finally {
+    await c.end();
+  }
+}
+
+async function listarArquivos(pasta: string): Promise<string[]> {
+  const nomes = await readdir(pasta);
+  return nomes.filter((n) => /^\d{4}_.+\.sql$/.test(n)).sort();
+}
+
+export async function aplicarMigracoes(
+  url: string,
+  opcoes: OpcoesMigracao = {},
+): Promise<string[]> {
+  const pasta = opcoes.pasta ?? PASTA_PADRAO;
+  const arquivos = await listarArquivos(pasta);
+  const tags = arquivos.map((a) => a.replace(/\.sql$/, ""));
+  if (opcoes.ate && !tags.includes(opcoes.ate)) {
+    throw new Error(`Migração "${opcoes.ate}" não existe em ${pasta}`);
+  }
+  const alvo = opcoes.ate ? arquivos.slice(0, tags.indexOf(opcoes.ate) + 1) : arquivos;
+
+  return comCliente(url, async (c) => {
+    await c.query("select pg_advisory_lock($1)", [CHAVE_BLOQUEIO]);
+    try {
+      await c.query(CRIAR_TABELA);
+      const feitas = new Set(
+        (await c.query("select tag from public.migracoes_aplicadas")).rows.map(
+          (r) => r.tag as string,
+        ),
+      );
+      const aplicadas: string[] = [];
+      for (const arquivo of alvo) {
+        const tag = arquivo.replace(/\.sql$/, "");
+        if (feitas.has(tag)) continue;
+        const sql = (await readFile(path.join(pasta, arquivo), "utf8")).replace(
+          SEPARADOR_DRIZZLE,
+          "",
+        );
+        await c.query("begin");
+        try {
+          await c.query(sql);
+          await c.query("insert into public.migracoes_aplicadas (tag) values ($1)", [tag]);
+          await c.query("commit");
+        } catch (erro) {
+          await c.query("rollback");
+          throw new Error(
+            `Falha ao aplicar ${tag}: ${erro instanceof Error ? erro.message : String(erro)}`,
+          );
+        }
+        aplicadas.push(tag);
+      }
+      return aplicadas;
+    } finally {
+      await c.query("select pg_advisory_unlock($1)", [CHAVE_BLOQUEIO]);
+    }
+  });
+}
+
+export async function marcarBase(url: string): Promise<void> {
+  await comCliente(url, async (c) => {
+    await c.query("select pg_advisory_lock($1)", [CHAVE_BLOQUEIO]);
+    try {
+      const leads = await c.query("select to_regclass('public.leads') as t");
+      if (!leads.rows[0].t) {
+        throw new Error("Tabela leads não existe: não há esquema atual para marcar como base");
+      }
+      await c.query(CRIAR_TABELA);
+      const n = await c.query("select count(*)::int as n from public.migracoes_aplicadas");
+      if (n.rows[0].n > 0) {
+        throw new Error("Já existem migrações registradas: marcar a base não se aplica");
+      }
+      await c.query("insert into public.migracoes_aplicadas (tag) values ($1)", [TAG_BASE]);
+    } finally {
+      await c.query("select pg_advisory_unlock($1)", [CHAVE_BLOQUEIO]);
+    }
+  });
+}
+
+export async function migracoesAplicadas(
+  url: string | undefined = process.env.DATABASE_URL,
+): Promise<string[]> {
+  if (!url) throw new Error("DATABASE_URL must be set.");
+  return comCliente(url, async (c) => {
+    const existe = await c.query("select to_regclass('public.migracoes_aplicadas') as t");
+    if (!existe.rows[0].t) return [];
+    const r = await c.query("select tag from public.migracoes_aplicadas order by tag");
+    return r.rows.map((x) => x.tag as string);
+  });
+}
+
+async function cli(argv: string[]): Promise<void> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL must be set.");
+  if (argv.includes("--marcar-base")) {
+    await marcarBase(url);
+    console.log(`${TAG_BASE} marcada como aplicada (nada foi executado).`);
+    return;
+  }
+  const i = argv.indexOf("--ate");
+  const ate = i >= 0 ? argv[i + 1] : undefined;
+  if (i >= 0 && !ate) throw new Error("--ate exige uma tag");
+  const aplicadas = await aplicarMigracoes(url, { ate });
+  console.log(
+    aplicadas.length ? `Aplicadas: ${aplicadas.join(", ")}` : "Nada a aplicar.",
+  );
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  cli(process.argv.slice(2)).catch((erro) => {
+    console.error(erro instanceof Error ? erro.message : erro);
+    process.exit(1);
+  });
+}

@@ -95,6 +95,36 @@ Depois do deploy, no Google Search Console da propriedade `https://pyxenergia.co
 
 ## Migrações
 
+O esquema do banco é versionado em `lib/db/migrations/*.sql` (gerado com
+`drizzle-kit generate`; nunca editar um arquivo já aplicado). O executor próprio
+registra o que foi aplicado em `public.migracoes_aplicadas`.
+
 ```bash
-DATABASE_URL=... pnpm --filter @workspace/db run push
+# aplica tudo o que falta
+DATABASE_URL=... pnpm --filter @workspace/db run migrar
+
+# aplica até uma tag (inclusive), por exemplo 0001_exemplo
+DATABASE_URL=... pnpm --filter @workspace/db run migrar -- --ate 0001_exemplo
+
+# banco que já tem o esquema atual (criado com o antigo `push`): registra
+# 0000_base como aplicada sem executá-la
+DATABASE_URL=... pnpm --filter @workspace/db run migrar -- --marcar-base
 ```
+
+Cada arquivo roda em uma transação: se uma instrução falha, nada daquele arquivo
+fica no banco. `--marcar-base` falha se a tabela `leads` não existir ou se já
+houver migração registrada.
+
+Migrações em produção são manuais e só com autorização do dono do projeto. O
+deploy e o `post-merge` não rodam migração.
+
+## Testes com Postgres local
+
+```bash
+pnpm --filter @workspace/db run pg-teste -- iniciar   # sobe o Postgres de teste em 127.0.0.1:54329
+pnpm test
+pnpm --filter @workspace/db run pg-teste -- parar
+```
+
+`DATABASE_URL_TESTE` (padrão `postgres://postgres@127.0.0.1:54329/postgres`)
+aponta para o servidor onde cada teste cria um banco descartável.
