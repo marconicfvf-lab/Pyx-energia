@@ -136,6 +136,17 @@ O dono do projeto deixou a escolha de tecnologia com o Claude ("a que for melhor
 
 - Lead que chega pelo site, pelo robô ou por campanha nasce sem responsável e só o administrador vê, até atribuir a alguém.
 - Lead criado por um vendedor nasce com ele como responsável.
+
+O que o vendedor pode **alterar** (a especificação diz que ele "cadastra lead, envia conta de luz, acompanha etapa"):
+
+- Pode: cadastrar lead; corrigir os dados de contato dos seus leads; anexar conta de luz e documentos; registrar notas e tarefas nos seus leads.
+- Não pode: mudar etapa, marcar como perdido, trocar o responsável, converter em cliente, excluir, alterar clientes ou unidades (a carteira de clientes é só leitura para ele), nem enviar mensagens pelo número da empresa.
+- Tudo isso continua com o administrador. Abrir mais permissões ao vendedor depois é uma mudança de regra pequena; o contrário (fechar depois de aberto) é mais arriscado, porque as fases 5 e 6 cobram e pagam comissão sobre esses dados.
+
+Mesmo telefone ou CPF/CNPJ já cadastrado na empresa:
+
+- Telefone do lead e CPF/CNPJ do cliente continuam únicos por empresa (o robô localiza o lead pelo telefone).
+- Se um vendedor tentar cadastrar um contato que já existe e não é dele, o sistema não cria duplicata nem entrega o lead a ele. Responde apenas "este contato já está em atendimento na empresa" e abre um aviso para o administrador decidir a quem atribuir.
 - Gerador e cliente não veem nada de negócio na fase 1 ("na dúvida, restrinja"). As regras deles entram com as telas deles, nas fases 7 e 8.
 
 ### 6.4 Isolamento no banco
@@ -174,7 +185,7 @@ O robô continua avançando as etapas sozinho, com a mesma conversão (onde ele 
 
 Cada lead tem:
 
-- **Origem:** lista configurável por empresa. Padrão da PYX: anúncio, site, vendedor, indicação, WhatsApp, campanha. Os valores atuais são convertidos (simulador e chat do site → site; indicação → indicação) e o valor original é preservado como detalhe.
+- **Origem:** lista configurável por empresa. Padrão da PYX: anúncio, site, vendedor, indicação, WhatsApp, campanha. Os valores atuais são convertidos e o valor original é preservado como detalhe. Regra de conversão, que vale também para os leads novos: lead que traz identificador de clique de anúncio (por exemplo `gclid`, `fbclid`) ou campanha paga nos parâmetros de origem → anúncio; demais leads do simulador e do chat do site → site; indicação → indicação; conversa iniciada direto no WhatsApp → WhatsApp; contato vindo de campanha de disparo → campanha; lead cadastrado por vendedor → vendedor.
 - **Responsável:** um membro da empresa, ou ninguém.
 - **Próxima ação com data:** a tarefa em aberto mais próxima do lead (o modelo de tarefas atual é mantido).
 - **Histórico:** notas, ligações, mensagens, mudanças de etapa e de responsável.
@@ -203,6 +214,8 @@ Nomes das tabelas: as novas usam os nomes da seção 6 da especificação (`empr
 - Tabela só de inclusão: nem a API consegue alterar ou apagar um registro.
 - Cada registro: empresa, quem (membro ou "sistema"), perfil, ação, o que foi afetado, valores antes e depois, quando.
 - É gravada na mesma transação da alteração: se a alteração falha, o registro não existe; se o registro falha, a alteração não acontece.
+- Dados pessoais (nome, documento, telefone, e-mail, endereço) não são copiados para a auditoria: para esses campos o registro guarda só "alterado", sem os valores. Assim a trilha pode ser permanente sem impedir a exclusão de dados pedida pela LGPD.
+- Excluir um lead ou um cliente apaga de verdade o registro e o que depende dele (histórico, tarefas, documentos, mensagens). A auditoria fica com "lead nº X excluído por fulano em tal data", sem dados pessoais. Só o administrador exclui, com confirmação. Cliente com histórico financeiro (a partir da fase 5) será anonimizado em vez de apagado; isso é decidido naquela fase.
 - Na fase 1 registra: criação de vínculos e convites; mudança de perfil; criação e alteração de geradores e usinas (margem e piso em destaque); mudança de etapa e de responsável de lead; criação, alteração e exclusão de clientes e leads; alterações de configuração e marca; ações do super administrador.
 
 ### 6.8 API
@@ -217,7 +230,7 @@ Nomes das tabelas: as novas usam os nomes da seção 6 da especificação (`empr
 Navegação: no celular, barra inferior com Leads, Clientes, Conversas e Mais. No computador, menu lateral como na maquete.
 
 1. **Entrar** e **Sem acesso**.
-2. **Leads:** no celular, as etapas viram abas roláveis com contagem e a lista mostra cartões; no computador, quadro com as 6 colunas. Busca, filtro por responsável e origem, parados no topo.
+2. **Leads:** no celular, as etapas viram abas roláveis com contagem e a lista mostra cartões; no computador, quadro com as 6 colunas. Busca, filtro por responsável e origem, parados no topo. No alto, um resumo curto com os números que o painel atual já mostra, limitados ao que o perfil enxerga (o vendedor vê os números da própria carteira). O "Painel" da maquete, com spread, geração e atraso, depende das fases 5 e 7 e não entra agora.
 3. **Lead:** dados, etapa, responsável, próxima ação, histórico, conversa espelhada, documentos, converter em cliente, marcar como perdido.
 4. **Clientes:** lista e ficha, com unidades consumidoras.
 5. **Geradores e usinas** (administrador).
@@ -246,6 +259,12 @@ A mudança é feita em três tempos, para o sistema atual nunca quebrar:
 3. **Contrair:** ligar e forçar a segurança por linha, remover os valores padrão provisórios, trocar os índices únicos para "por empresa" e remover a coluna antiga de etapa.
 
 Voltar atrás entre os tempos 1 e 2 é só publicar de novo a versão anterior.
+
+Proteções:
+
+- A API confere, ao iniciar, se o banco está na versão de esquema que o código espera. Se não estiver, responde "indisponível" em tudo e não lê nem grava. Isso impede que uma prévia do branch rode código novo sobre o banco de produção ainda não migrado.
+- O gancho do Replit que empurra o esquema a cada merge (`scripts/post-merge.sh`, `pnpm --filter db push`) é removido nesta fase, e o `DEPLOY.md` passa a descrever as migrações versionadas. Com o esquema novo, um empurrão automático alteraria o banco de produção sem controle.
+- As migrações de produção são executadas à mão, pelo Claude ou pelo dono, uma etapa de cada vez, só depois do aval do dono para aquela etapa. Não há migração automática no deploy.
 
 Antes de tocar em produção: cópia de segurança, e a migração rodada com sucesso em uma cópia dos dados reais ou, no mínimo, em um banco com o esquema atual e dados representativos (isso é um teste automatizado da fase).
 
@@ -280,6 +299,11 @@ Antes de tocar em produção: cópia de segurança, e a migração rodada com su
 5. Gerador e cliente sem nenhum acesso a dados até as fases deles.
 6. Assinatura vencida = só leitura; empresa suspensa = sem acesso.
 7. Lead sem responsável visível apenas ao administrador.
+8. Vendedor cadastra e acompanha, mas não muda etapa, não converte em cliente e não exclui (seção 6.3).
+9. Contato repetido: sem duplicata e sem entregar o lead ao vendedor; o administrador decide.
+10. Auditoria sem valores de dados pessoais; exclusão de lead e de cliente apaga de verdade.
+11. Lead com identificador de clique de anúncio conta como origem "anúncio".
+12. Sem tela de "Painel" geral nesta fase; só um resumo no alto de Leads.
 
 ## 8. O que o dono do projeto precisa fazer ou informar
 
@@ -287,8 +311,10 @@ Nada disto impede começar a construir; tudo é necessário antes de publicar.
 
 1. Dizer onde está hospedado o banco de produção hoje. Se não for o Supabase, a mudança dos dados para lá é um passo próprio, feito com cópia de segurança e com o aval do dono, na hora de publicar a fase 1.
 2. Autorizar a criação do projeto Supabase de homologação quando houver o que conferir (o Claude cria pelo conector, sem tocar nos outros projetos da conta). A prévia da Vercel usa hoje as mesmas chaves de WhatsApp e de login da produção; a fase 1 precisa ser conferida sem risco para os dados reais.
-3. No painel do Clerk, restringir a criação de contas a convidados.
-4. Na Vercel, criar a variável `SUPER_ADMIN_EMAILS` com o próprio e-mail.
+   Para montar a migração-base, o Claude precisa de uma cópia só da estrutura do banco de produção (sem dados) e da lista de valores distintos de origem e de etapa dos leads.
+3. Dizer se o projeto no Replit ainda existe e ainda está ligado ao banco de produção. Se estiver, ele empurra o esquema a cada merge e precisa ser desligado antes de a fase 1 entrar no `main`.
+4. No painel do Clerk, restringir a criação de contas a convidados.
+5. Na Vercel, criar a variável `SUPER_ADMIN_EMAILS` com o próprio e-mail.
 
 ## 9. Fica a cargo de quem constrói
 
