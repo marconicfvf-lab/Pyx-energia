@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
@@ -88,7 +88,12 @@ function ClerkQueryClientCacheInvalidator() {
 function SignInPage() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-muted/30 px-4 py-8">
-      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+      <SignIn
+        routing="path"
+        path={`${basePath}/sign-in`}
+        signUpUrl={`${basePath}/sign-up`}
+        appearance={{ elements: { footerAction: "!hidden" } }}
+      />
     </div>
   );
 }
@@ -101,10 +106,56 @@ function SignUpPage() {
   );
 }
 
+function semAcesso(erro: unknown): boolean {
+  if (!erro || typeof erro !== "object") return false;
+  const { status, data } = erro as { status?: unknown; data?: unknown };
+  return status === 403 && (data as { erro?: unknown } | null)?.erro === "sem_acesso";
+}
+
+function useSemAcesso(): boolean {
+  const client = useQueryClient();
+  const [bloqueado, setBloqueado] = useState(false);
+  useEffect(() => {
+    const cache = client.getQueryCache();
+    const verificar = () => {
+      if (cache.getAll().some((q) => semAcesso(q.state.error ?? q.state.fetchFailureReason))) {
+        setBloqueado(true);
+      }
+    };
+    verificar();
+    return cache.subscribe(verificar);
+  }, [client]);
+  return bloqueado;
+}
+
+function SemAcesso() {
+  const { signOut } = useClerk();
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-muted/30 px-4 py-8">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-sm">
+        <p className="text-gray-800">
+          Você ainda não tem acesso. Peça um convite ao administrador da sua empresa.
+        </p>
+        <button
+          type="button"
+          onClick={() => signOut({ redirectUrl: "/" })}
+          className="mt-6 rounded-lg bg-primary px-4 py-2 font-semibold text-white hover:bg-primary/90"
+        >
+          Sair
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PainelComAcesso() {
+  return useSemAcesso() ? <SemAcesso /> : <Dashboard />;
+}
+
 function ProtectedDashboard() {
   const { isLoaded, isSignedIn } = useUser();
   if (!isLoaded) return <div className="min-h-screen bg-background" />;
-  return isSignedIn ? <Dashboard /> : <Redirect to="/sign-in" />;
+  return isSignedIn ? <PainelComAcesso /> : <Redirect to="/sign-in" />;
 }
 
 function useAuthTitle() {
