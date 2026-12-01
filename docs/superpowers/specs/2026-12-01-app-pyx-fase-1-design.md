@@ -310,8 +310,8 @@ Antes de tocar em produção: cópia de segurança, e a migração rodada com su
 Nada disto impede começar a construir; tudo é necessário antes de publicar.
 
 1. Dizer onde está hospedado o banco de produção hoje. Se não for o Supabase, a mudança dos dados para lá é um passo próprio, feito com cópia de segurança e com o aval do dono, na hora de publicar a fase 1.
-2. Autorizar a criação do projeto Supabase de homologação quando houver o que conferir (o Claude cria pelo conector, sem tocar nos outros projetos da conta). A prévia da Vercel usa hoje as mesmas chaves de WhatsApp e de login da produção; a fase 1 precisa ser conferida sem risco para os dados reais.
    Para montar a migração-base, o Claude precisa de uma cópia só da estrutura do banco de produção (sem dados) e da lista de valores distintos de origem e de etapa dos leads.
+2. Autorizar a criação do projeto Supabase de homologação quando houver o que conferir (o Claude cria pelo conector, sem tocar nos outros projetos da conta). A prévia da Vercel usa hoje as mesmas chaves de WhatsApp e de login da produção; a fase 1 precisa ser conferida sem risco para os dados reais.
 3. Dizer se o projeto no Replit ainda existe e ainda está ligado ao banco de produção. Se estiver, ele empurra o esquema a cada merge e precisa ser desligado antes de a fase 1 entrar no `main`.
 4. No painel do Clerk, restringir a criação de contas a convidados.
 5. Na Vercel, criar a variável `SUPER_ADMIN_EMAILS` com o próprio e-mail.
