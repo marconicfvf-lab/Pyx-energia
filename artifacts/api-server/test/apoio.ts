@@ -1,16 +1,54 @@
 import { vi } from "vitest";
 import request from "supertest";
 import { criarBancoDeTeste, type BancoDeTeste } from "@workspace/db/teste";
+import type { Dependencias } from "../src/dependencias";
 
 export type { BancoDeTeste };
 
+type Agente = ReturnType<typeof request.agent>;
+
 export interface AppDeTeste {
   /** Agente autenticado como `clerkUserId` (ou anônimo quando for null). */
-  agente: ReturnType<typeof request.agent>;
+  agente: Agente;
   /** Agente sempre anônimo, para checar o que exige login. */
-  anonimo: ReturnType<typeof request.agent>;
+  anonimo: Agente;
   banco: BancoDeTeste;
+  /** Agente autenticado como outro usuário do Clerk. */
+  comoUsuario(clerkUserId: string): Agente;
   encerrar(): Promise<void>;
+}
+
+export type PerfilDeTeste = "administrador" | "vendedor" | "gerador" | "cliente";
+
+const MARCA_DE_TESTE = {
+  nomeExibicao: "Empresa de Teste",
+  corPrimaria: "#111111",
+  corFundo: "#FFFFFF",
+  corDestaque: "#2563EB",
+  feitoComPyx: true,
+};
+
+const CONFIGURACOES_DE_TESTE = {
+  estadosAtendidos: [],
+  diasLeadParado: 3,
+  origensLead: ["site"],
+  motivosPerda: ["Outro"],
+  validadeConviteDias: 7,
+};
+
+const emailDeTeste = (clerkUserId: string) =>
+  `${clerkUserId.toLowerCase().replace(/[^a-z0-9]/g, "")}@exemplo.test`;
+
+/** Clerk falso: todo usuário existe, com e-mail verificado em exemplo.test. */
+export function clerkFalso(): Dependencias["clerk"] {
+  return {
+    async buscarUsuario(clerkUserId) {
+      return { email: emailDeTeste(clerkUserId), emailVerificado: true, nome: null };
+    },
+    async convidar() {
+      return { url: null };
+    },
+  };
 }
 
 /** Banco descartável com todas as migrações e o ambiente de teste, sem subir o app. */
@@ -30,23 +68,71 @@ export async function iniciarBanco(variaveis: Record<string, string> = {}): Prom
   return banco;
 }
 
+/** Cria uma empresa direto no banco (como dono) e devolve o id. */
+export async function criarEmpresa(
+  banco: BancoDeTeste,
+  slug: string,
+  opcoes: { situacao?: "ativa" | "suspensa"; assinaturaVenceEm?: Date | null } = {},
+): Promise<number> {
+  const { rows } = await banco.sql.query(
+    `insert into empresas (nome, slug, situacao, plano_id, assinatura_vence_em, marca, configuracoes)
+     select $1, $2, $3, id, $4, $5, $6 from planos where nome = 'Interno' returning id`,
+    [
+      `Empresa ${slug}`,
+      slug,
+      opcoes.situacao ?? "ativa",
+      opcoes.assinaturaVenceEm ?? null,
+      JSON.stringify(MARCA_DE_TESTE),
+      JSON.stringify(CONFIGURACOES_DE_TESTE),
+    ],
+  );
+  return rows[0].id as number;
+}
+
+/** Garante o usuário do Clerk no banco e o vincula à empresa com o perfil dado. */
+export async function vincularUsuario(
+  banco: BancoDeTeste,
+  clerkUserId: string,
+  empresaId: number,
+  perfil: PerfilDeTeste,
+): Promise<{ usuarioId: number; membroId: number }> {
+  const { rows: usuarios } = await banco.sql.query(
+    `insert into usuarios (clerk_user_id, email) values ($1, $2)
+     on conflict (clerk_user_id) do update set email = excluded.email returning id`,
+    [clerkUserId, emailDeTeste(clerkUserId)],
+  );
+  const usuarioId = usuarios[0].id as number;
+  const { rows: membros } = await banco.sql.query(
+    "insert into membros (empresa_id, usuario_id, perfil) values ($1, $2, $3) returning id",
+    [empresaId, usuarioId, perfil],
+  );
+  return { usuarioId, membroId: membros[0].id as number };
+}
+
 export async function iniciarApp(
-  opcoes: { clerkUserId?: string | null } = {},
+  opcoes: { clerkUserId?: string | null; variaveis?: Record<string, string> } = {},
 ): Promise<AppDeTeste> {
-  const banco = await iniciarBanco();
+  const banco = await iniciarBanco(opcoes.variaveis);
+
+  const clerkUserId = opcoes.clerkUserId === undefined ? "user_teste" : opcoes.clerkUserId;
+  if (clerkUserId) {
+    const { rows } = await banco.sql.query("select id from empresas where slug = 'pyx'");
+    await vincularUsuario(banco, clerkUserId, rows[0].id as number, "administrador");
+  }
 
   const bd = await import("@workspace/db");
   const { criarApp } = await import("../src/app");
-  const clerkUserId = opcoes.clerkUserId === undefined ? "user_teste" : opcoes.clerkUserId;
-  const agente = request.agent(criarApp({ autenticar: () => clerkUserId }));
-  const anonimo = request.agent(criarApp({ autenticar: () => null }));
+  const clerk = clerkFalso();
+  const comoUsuario = (id: string | null) =>
+    request.agent(criarApp({ autenticar: () => id, clerk }));
 
   return {
-    agente,
-    anonimo,
+    agente: comoUsuario(clerkUserId),
+    anonimo: comoUsuario(null),
     banco,
+    comoUsuario,
     async encerrar() {
-      await bd.pool.end();
+      await bd.encerrarConexoes();
       await banco.destruir();
       vi.unstubAllGlobals();
     },

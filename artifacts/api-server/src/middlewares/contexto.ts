@@ -1,0 +1,133 @@
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { acessoSistema, acessoUsuario, esquemaAplicado, type Acesso, type Perfil } from "@workspace/db";
+import type { Dependencias } from "../dependencias";
+import { EmpresaIndefinida, empresaDoCanal, type Canal } from "../services/empresaDoCanal";
+import { montarContexto, resolverUsuario, type UsuarioResolvido } from "../services/identidade";
+
+declare global {
+  namespace Express {
+    interface Request {
+      acesso?: Acesso;
+      usuario?: UsuarioResolvido;
+      clerkUserId?: string;
+    }
+  }
+}
+
+export type CodigoDeErro =
+  | "nao_autenticado"
+  | "empresa_invalida"
+  | "sem_acesso"
+  | "empresa_suspensa"
+  | "assinatura_vencida"
+  | "perfil_sem_permissao"
+  | "banco_desatualizado"
+  | "empresa_indefinida";
+
+const MENSAGENS: Record<CodigoDeErro, string> = {
+  nao_autenticado: "Autenticação necessária",
+  empresa_invalida: "Empresa inválida ou não informada",
+  sem_acesso: "Você ainda não tem acesso. Peça um convite ao administrador da sua empresa.",
+  empresa_suspensa: "O acesso desta empresa está suspenso",
+  assinatura_vencida: "A assinatura da empresa venceu; o acesso está só para leitura",
+  perfil_sem_permissao: "Seu perfil não tem permissão para esta ação",
+  banco_desatualizado: "Serviço indisponível: o banco de dados não está na versão esperada",
+  empresa_indefinida: "Serviço indisponível: a empresa deste canal não está definida",
+};
+
+export function responderErro(res: Response, status: number, erro: CodigoDeErro): void {
+  if (erro === "nao_autenticado") {
+    res.status(status).json({ error: MENSAGENS[erro] });
+    return;
+  }
+  res.status(status).json({ erro, error: MENSAGENS[erro] });
+}
+
+/** O acesso definido por `exigirAcesso`; uma rota sem ele é erro de montagem. */
+export function acessoDe(req: Request): Acesso {
+  if (!req.acesso) throw new Error("Rota sem exigirAcesso: acesso indefinido");
+  return req.acesso;
+}
+
+/** Acesso de sistema da empresa do canal; sem empresa definida responde 503 e devolve null. */
+export async function acessoDoCanal(canal: Canal, req: Request, res: Response): Promise<Acesso | null> {
+  try {
+    return acessoSistema(await empresaDoCanal(canal));
+  } catch (erro) {
+    if (!(erro instanceof EmpresaIndefinida)) throw erro;
+    req.log.error({ err: erro, canal }, "Empresa do canal indefinida");
+    responderErro(res, 503, "empresa_indefinida");
+    return null;
+  }
+}
+
+const SO_LEITURA = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export function exigirAcesso(deps: Dependencias): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const clerkUserId = deps.autenticar(req);
+    if (!clerkUserId) {
+      responderErro(res, 401, "nao_autenticado");
+      return;
+    }
+    const usuario = await resolverUsuario(clerkUserId, deps);
+    const resultado = montarContexto(usuario, req.get("x-empresa-id"));
+    if (!resultado.ok) {
+      responderErro(res, resultado.erro === "empresa_invalida" ? 400 : 403, resultado.erro);
+      return;
+    }
+    if (resultado.contexto.somenteLeitura && !SO_LEITURA.has(req.method)) {
+      responderErro(res, 403, "assinatura_vencida");
+      return;
+    }
+    req.clerkUserId = clerkUserId;
+    req.usuario = usuario;
+    req.acesso = acessoUsuario(resultado.contexto);
+    next();
+  };
+}
+
+export function exigirPerfil(...perfis: Perfil[]): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const perfil = req.acesso?.perfil;
+    if (!perfil || !(perfis as string[]).includes(perfil)) {
+      responderErro(res, 403, "perfil_sem_permissao");
+      return;
+    }
+    next();
+  };
+}
+
+export function exigirSuperAdmin(deps: Dependencias): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const clerkUserId = deps.autenticar(req);
+    if (!clerkUserId) {
+      responderErro(res, 401, "nao_autenticado");
+      return;
+    }
+    const usuario = await resolverUsuario(clerkUserId, deps);
+    if (!usuario.superAdmin) {
+      responderErro(res, 403, "sem_acesso");
+      return;
+    }
+    req.clerkUserId = clerkUserId;
+    req.usuario = usuario;
+    next();
+  };
+}
+
+export function guardaDeEsquema(): RequestHandler {
+  let confirmado = false;
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (confirmado || req.path === "/healthz") {
+      next();
+      return;
+    }
+    if (!(await esquemaAplicado())) {
+      responderErro(res, 503, "banco_desatualizado");
+      return;
+    }
+    confirmado = true;
+    next();
+  };
+}

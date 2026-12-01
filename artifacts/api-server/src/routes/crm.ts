@@ -1,6 +1,12 @@
 import { Router, type IRouter, type Request } from "express";
-import { and, asc, count, desc, eq, gte, ilike, lte, or, sum } from "drizzle-orm";
-import { db, activitiesTable, followUpTasksTable, leadDocumentsTable, leadsTable } from "@workspace/db";
+import { and, asc, count, desc, eq, gte, ilike, lte, or, sum, type SQL } from "drizzle-orm";
+import {
+  activitiesTable,
+  followUpTasksTable,
+  leadDocumentsTable,
+  leadsTable,
+  type Tx,
+} from "@workspace/db";
 import {
   CreateLeadActivityBody,
   CreateLeadActivityParams,
@@ -26,21 +32,20 @@ import {
   UpdateLeadParams,
   UpdateLeadResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+import { acessoDe, acessoDoCanal } from "../middlewares/contexto";
 import { flagHighValueLead } from "../services/highValue";
 import { normalizePhone } from "../services/phone";
 
+export const leadsDoSiteRouter: IRouter = Router();
 const router: IRouter = Router();
-const LGPD_CONSENT =
-  "Autorizo a PYX Energia a tratar meus dados para contato comercial e simulação de economia, conforme a LGPD.";
 
 function parseId(req: Request, schema: typeof GetLeadParams): number | null {
   const parsed = schema.safeParse(req.params);
   return parsed.success ? parsed.data.id : null;
 }
 
-async function leadExists(id: number): Promise<boolean> {
-  const [lead] = await db
+async function leadExists(tx: Tx, id: number): Promise<boolean> {
+  const [lead] = await tx
     .select({ id: leadsTable.id })
     .from(leadsTable)
     .where(eq(leadsTable.id, id))
@@ -48,7 +53,7 @@ async function leadExists(id: number): Promise<boolean> {
   return Boolean(lead);
 }
 
-router.post("/leads", async (req, res): Promise<void> => {
+leadsDoSiteRouter.post("/leads", async (req, res): Promise<void> => {
   const parsed = CreateLeadBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -78,57 +83,62 @@ router.post("/leads", async (req, res): Promise<void> => {
     consentAt: new Date(),
     consentText: parsed.data.consentText,
   };
+  const acesso = await acessoDoCanal("site", req, res);
+  if (!acesso) return;
   // A contact who already wrote on WhatsApp, or who simulates twice, keeps one
   // lead: the form data fills it in instead of failing on the unique phone.
   // Identity fields only fill blanks — a public form can never overwrite data
   // the lead (or the bot) already provided, since these flow into contracts.
-  const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
-  const stateConflict = Boolean(existing?.state && parsed.data.state && existing.state !== parsed.data.state);
-  const fillIfBlank = <K extends keyof typeof fields>(key: K) =>
-    key === "distributor" && stateConflict
-      ? undefined
-      : existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome" && (key !== "distributor" || (existing as Record<string, unknown>)[key] !== "Outra")
-      ? undefined
-      : fields[key];
-  let lead: typeof leadsTable.$inferSelect | undefined;
-  if (existing) {
-    const updates: Record<string, unknown> = {
-      consentAt: fields.consentAt,
-      consentText: fields.consentText,
-      estimatedMonthlySavings: fields.estimatedMonthlySavings,
-      estimatedAnnualSavings: fields.estimatedAnnualSavings,
-    };
-    // When the stored type conflicts with what the person explicitly declares
-    // in the form, the form wins — a bot guess never beats the client's own word,
-    // and the document number is then coherent with the type.
-    const typeMismatch =
-      existing.customerType &&
-      parsed.data.customerType &&
-      existing.customerType.toLowerCase() !== parsed.data.customerType.toLowerCase();
-    if (typeMismatch) {
-      updates.customerType = parsed.data.customerType;
-      // Without a document matching the new type, drop the old number — a CPF
-      // must never be printed as CNPJ (or vice-versa) on legal documents.
-      updates.cpfCnpj = fields.cpfCnpj ?? null;
+  const lead = await acesso.run(async (tx) => {
+    let lead: typeof leadsTable.$inferSelect | undefined;
+    const [existing] = await tx.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+    const stateConflict = Boolean(existing?.state && parsed.data.state && existing.state !== parsed.data.state);
+    const fillIfBlank = <K extends keyof typeof fields>(key: K) =>
+      key === "distributor" && stateConflict
+        ? undefined
+        : existing && (existing as Record<string, unknown>)[key] != null && (existing as Record<string, unknown>)[key] !== "" && (existing as Record<string, unknown>)[key] !== "Contato sem nome" && (key !== "distributor" || (existing as Record<string, unknown>)[key] !== "Outra")
+        ? undefined
+        : fields[key];
+    if (existing) {
+      const updates: Record<string, unknown> = {
+        consentAt: fields.consentAt,
+        consentText: fields.consentText,
+        estimatedMonthlySavings: fields.estimatedMonthlySavings,
+        estimatedAnnualSavings: fields.estimatedAnnualSavings,
+      };
+      // When the stored type conflicts with what the person explicitly declares
+      // in the form, the form wins — a bot guess never beats the client's own word,
+      // and the document number is then coherent with the type.
+      const typeMismatch =
+        existing.customerType &&
+        parsed.data.customerType &&
+        existing.customerType.toLowerCase() !== parsed.data.customerType.toLowerCase();
+      if (typeMismatch) {
+        updates.customerType = parsed.data.customerType;
+        // Without a document matching the new type, drop the old number — a CPF
+        // must never be printed as CNPJ (or vice-versa) on legal documents.
+        updates.cpfCnpj = fields.cpfCnpj ?? null;
+      }
+      for (const key of ["name","customerType","cpfCnpj","company","jobTitle","segment","unitCount","state","city","distributor","averageBill"] as const) {
+        if (key === "customerType" && (existing.customerType || typeMismatch)) continue;
+        if (key === "cpfCnpj" && typeMismatch) continue;
+        const v = fillIfBlank(key as keyof typeof fields);
+        if (v !== undefined) updates[key] = v;
+      }
+      [lead] = await tx.update(leadsTable).set(updates).where(eq(leadsTable.id, existing.id)).returning();
+    } else {
+      [lead] = await tx
+        .insert(leadsTable)
+        .values({ ...fields, phone, source: parsed.data.source })
+        .onConflictDoNothing()
+        .returning();
+      if (!lead) {
+        [lead] = await tx.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+      }
     }
-    for (const key of ["name","customerType","cpfCnpj","company","jobTitle","segment","unitCount","state","city","distributor","averageBill"] as const) {
-      if (key === "customerType" && (existing.customerType || typeMismatch)) continue;
-      if (key === "cpfCnpj" && typeMismatch) continue;
-      const v = fillIfBlank(key as keyof typeof fields);
-      if (v !== undefined) updates[key] = v;
-    }
-    [lead] = await db.update(leadsTable).set(updates).where(eq(leadsTable.id, existing.id)).returning();
-  } else {
-    [lead] = await db
-      .insert(leadsTable)
-      .values({ ...fields, phone, source: parsed.data.source })
-      .onConflictDoNothing()
-      .returning();
-    if (!lead) {
-      [lead] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
-    }
-  }
-  if (lead) await flagHighValueLead(lead);
+    return lead;
+  });
+  if (lead) await flagHighValueLead(acesso, lead);
   // Never echo pre-existing identity data back to an anonymous visitor: the
   // response carries only what this submission itself provided.
   const safeLead = {
@@ -143,7 +153,6 @@ router.post("/leads", async (req, res): Promise<void> => {
   res.status(201).json(CreateLeadResponse.parse(safeLead));
 });
 
-router.use(requireAuth);
 
 router.get("/leads", async (req, res): Promise<void> => {
   const query = ListLeadsQueryParams.safeParse(req.query);
@@ -151,7 +160,7 @@ router.get("/leads", async (req, res): Promise<void> => {
     res.status(400).json({ error: query.error.message });
     return;
   }
-  const filters = [];
+  const filters: Array<SQL | undefined> = [];
   if (query.data.search) {
     const term = `%${query.data.search}%`;
     filters.push(or(ilike(leadsTable.name, term), ilike(leadsTable.phone, term)));
@@ -164,11 +173,13 @@ router.get("/leads", async (req, res): Promise<void> => {
   if (query.data.minBill !== undefined) {
     filters.push(gte(leadsTable.averageBill, query.data.minBill));
   }
-  const leads = await db
-    .select()
-    .from(leadsTable)
-    .where(filters.length ? and(...filters) : undefined)
-    .orderBy(desc(leadsTable.createdAt));
+  const leads = await acessoDe(req).run((tx) =>
+    tx
+      .select()
+      .from(leadsTable)
+      .where(filters.length ? and(...filters) : undefined)
+      .orderBy(desc(leadsTable.createdAt)),
+  );
   res.json(ListLeadsResponse.parse(leads));
 });
 
@@ -178,24 +189,26 @@ router.get("/leads/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "ID de lead inválido" });
     return;
   }
-  const [lead] = await db.select().from(leadsTable).where(eq(leadsTable.id, id));
-  if (!lead) {
-    res.status(404).json({ error: "Lead não encontrado" });
-    return;
-  }
-  const [activities, tasks] = await Promise.all([
-    db
+  const detalhe = await acessoDe(req).run(async (tx) => {
+    const [lead] = await tx.select().from(leadsTable).where(eq(leadsTable.id, id));
+    if (!lead) return null;
+    const activities = await tx
       .select()
       .from(activitiesTable)
       .where(eq(activitiesTable.leadId, id))
-      .orderBy(desc(activitiesTable.createdAt)),
-    db
+      .orderBy(desc(activitiesTable.createdAt));
+    const tasks = await tx
       .select()
       .from(followUpTasksTable)
       .where(eq(followUpTasksTable.leadId, id))
-      .orderBy(asc(followUpTasksTable.dueAt)),
-  ]);
-  res.json(GetLeadResponse.parse({ ...lead, activities, tasks }));
+      .orderBy(asc(followUpTasksTable.dueAt));
+    return { ...lead, activities, tasks };
+  });
+  if (!detalhe) {
+    res.status(404).json({ error: "Lead não encontrado" });
+    return;
+  }
+  res.json(GetLeadResponse.parse(detalhe));
 });
 
 router.patch("/leads/:id", async (req, res): Promise<void> => {
@@ -209,22 +222,26 @@ router.patch("/leads/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.id, id));
-  if (!existing) {
+  const lead = await acessoDe(req).run(async (tx) => {
+    const [existing] = await tx.select().from(leadsTable).where(eq(leadsTable.id, id));
+    if (!existing) return null;
+    const [atualizado] = await tx
+      .update(leadsTable)
+      .set(parsed.data)
+      .where(eq(leadsTable.id, id))
+      .returning();
+    if (parsed.data.stage && parsed.data.stage !== existing.stage) {
+      await tx.insert(activitiesTable).values({
+        leadId: id,
+        type: "mudanca_etapa",
+        content: `Etapa alterada de ${existing.stage} para ${parsed.data.stage}.`,
+      });
+    }
+    return atualizado;
+  });
+  if (!lead) {
     res.status(404).json({ error: "Lead não encontrado" });
     return;
-  }
-  const [lead] = await db
-    .update(leadsTable)
-    .set(parsed.data)
-    .where(eq(leadsTable.id, id))
-    .returning();
-  if (parsed.data.stage && parsed.data.stage !== existing.stage) {
-    await db.insert(activitiesTable).values({
-      leadId: id,
-      type: "mudanca_etapa",
-      content: `Etapa alterada de ${existing.stage} para ${parsed.data.stage}.`,
-    });
   }
   res.json(UpdateLeadResponse.parse(lead));
 });
@@ -235,15 +252,18 @@ router.get("/leads/:id/activities", async (req, res): Promise<void> => {
     res.status(400).json({ error: "ID de lead inválido" });
     return;
   }
-  if (!(await leadExists(id))) {
+  const activities = await acessoDe(req).run(async (tx) => {
+    if (!(await leadExists(tx, id))) return null;
+    return tx
+      .select()
+      .from(activitiesTable)
+      .where(eq(activitiesTable.leadId, id))
+      .orderBy(desc(activitiesTable.createdAt));
+  });
+  if (!activities) {
     res.status(404).json({ error: "Lead não encontrado" });
     return;
   }
-  const activities = await db
-    .select()
-    .from(activitiesTable)
-    .where(eq(activitiesTable.leadId, id))
-    .orderBy(desc(activitiesTable.createdAt));
   res.json(ListLeadActivitiesResponse.parse(activities));
 });
 
@@ -253,21 +273,25 @@ router.post("/leads/:id/activities", async (req, res): Promise<void> => {
     res.status(400).json({ error: "ID de lead inválido" });
     return;
   }
-  if (!(await leadExists(id))) {
+  const parsed = CreateLeadActivityBody.safeParse(req.body);
+  const resultado = await acessoDe(req).run(async (tx) => {
+    if (!(await leadExists(tx, id))) return { status: 404 as const };
+    if (!parsed.success) return { status: 400 as const, error: parsed.error.message };
+    const [activity] = await tx
+      .insert(activitiesTable)
+      .values({ ...parsed.data, leadId: id, authorId: req.clerkUserId })
+      .returning();
+    return { status: 201 as const, activity };
+  });
+  if (resultado.status === 404) {
     res.status(404).json({ error: "Lead não encontrado" });
     return;
   }
-  const parsed = CreateLeadActivityBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  if (resultado.status === 400) {
+    res.status(400).json({ error: resultado.error });
     return;
   }
-  const request = req as Request & { userId?: string };
-  const [activity] = await db
-    .insert(activitiesTable)
-    .values({ ...parsed.data, leadId: id, authorId: request.userId })
-    .returning();
-  res.status(201).json(CreateLeadActivityResponse.parse(activity));
+  res.status(201).json(CreateLeadActivityResponse.parse(resultado.activity));
 });
 
 router.get("/leads/:id/tasks", async (req, res): Promise<void> => {
@@ -276,15 +300,18 @@ router.get("/leads/:id/tasks", async (req, res): Promise<void> => {
     res.status(400).json({ error: "ID de lead inválido" });
     return;
   }
-  if (!(await leadExists(id))) {
+  const tasks = await acessoDe(req).run(async (tx) => {
+    if (!(await leadExists(tx, id))) return null;
+    return tx
+      .select()
+      .from(followUpTasksTable)
+      .where(eq(followUpTasksTable.leadId, id))
+      .orderBy(asc(followUpTasksTable.dueAt));
+  });
+  if (!tasks) {
     res.status(404).json({ error: "Lead não encontrado" });
     return;
   }
-  const tasks = await db
-    .select()
-    .from(followUpTasksTable)
-    .where(eq(followUpTasksTable.leadId, id))
-    .orderBy(asc(followUpTasksTable.dueAt));
   res.json(ListLeadTasksResponse.parse(tasks));
 });
 
@@ -294,21 +321,26 @@ router.post("/leads/:id/tasks", async (req, res): Promise<void> => {
     res.status(400).json({ error: "ID de lead inválido" });
     return;
   }
-  if (!(await leadExists(id))) {
+  const parsed = CreateLeadTaskBody.safeParse(req.body);
+  const resultado = await acessoDe(req).run(async (tx) => {
+    if (!(await leadExists(tx, id))) return { status: 404 as const };
+    if (!parsed.success) return { status: 400 as const, error: parsed.error.message };
+    const [task] = await tx
+      .insert(followUpTasksTable)
+      .values({ ...parsed.data, leadId: id })
+      .returning();
+    await tx.update(leadsTable).set({ nextFollowUpAt: parsed.data.dueAt }).where(eq(leadsTable.id, id));
+    return { status: 201 as const, task };
+  });
+  if (resultado.status === 404) {
     res.status(404).json({ error: "Lead não encontrado" });
     return;
   }
-  const parsed = CreateLeadTaskBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  if (resultado.status === 400) {
+    res.status(400).json({ error: resultado.error });
     return;
   }
-  const [task] = await db
-    .insert(followUpTasksTable)
-    .values({ ...parsed.data, leadId: id })
-    .returning();
-  await db.update(leadsTable).set({ nextFollowUpAt: parsed.data.dueAt }).where(eq(leadsTable.id, id));
-  res.status(201).json(CreateLeadTaskResponse.parse(task));
+  res.status(201).json(CreateLeadTaskResponse.parse(resultado.task));
 });
 
 router.patch("/tasks/:id", async (req, res): Promise<void> => {
@@ -322,14 +354,16 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [task] = await db
-    .update(followUpTasksTable)
-    .set({
-      ...parsed.data,
-      completedAt: parsed.data.completed ? new Date() : parsed.data.completed === false ? null : undefined,
-    })
-    .where(eq(followUpTasksTable.id, params.data.id))
-    .returning();
+  const [task] = await acessoDe(req).run((tx) =>
+    tx
+      .update(followUpTasksTable)
+      .set({
+        ...parsed.data,
+        completedAt: parsed.data.completed ? new Date() : parsed.data.completed === false ? null : undefined,
+      })
+      .where(eq(followUpTasksTable.id, params.data.id))
+      .returning(),
+  );
   if (!task) {
     res.status(404).json({ error: "Tarefa não encontrada" });
     return;
@@ -341,22 +375,27 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
 // bytes only on download, so the lead payload never carries megabytes.
 router.get("/leads/:id/documents", async (req, res): Promise<void> => {
   const id = parseId(req, GetLeadParams);
-  if (!id || !(await leadExists(id))) {
+  const documents =
+    id &&
+    (await acessoDe(req).run(async (tx) => {
+      if (!(await leadExists(tx, id))) return null;
+      return tx
+        .select({
+          id: leadDocumentsTable.id,
+          kind: leadDocumentsTable.kind,
+          mimeType: leadDocumentsTable.mimeType,
+          fileName: leadDocumentsTable.fileName,
+          caption: leadDocumentsTable.caption,
+          createdAt: leadDocumentsTable.createdAt,
+        })
+        .from(leadDocumentsTable)
+        .where(eq(leadDocumentsTable.leadId, id))
+        .orderBy(desc(leadDocumentsTable.createdAt));
+    }));
+  if (!documents) {
     res.status(404).json({ error: "Lead não encontrado" });
     return;
   }
-  const documents = await db
-    .select({
-      id: leadDocumentsTable.id,
-      kind: leadDocumentsTable.kind,
-      mimeType: leadDocumentsTable.mimeType,
-      fileName: leadDocumentsTable.fileName,
-      caption: leadDocumentsTable.caption,
-      createdAt: leadDocumentsTable.createdAt,
-    })
-    .from(leadDocumentsTable)
-    .where(eq(leadDocumentsTable.leadId, id))
-    .orderBy(desc(leadDocumentsTable.createdAt));
   res.json(documents);
 });
 
@@ -366,11 +405,13 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Documento inválido" });
     return;
   }
-  const [document] = await db
-    .select()
-    .from(leadDocumentsTable)
-    .where(eq(leadDocumentsTable.id, parsed.data.id))
-    .limit(1);
+  const [document] = await acessoDe(req).run((tx) =>
+    tx
+      .select()
+      .from(leadDocumentsTable)
+      .where(eq(leadDocumentsTable.id, parsed.data.id))
+      .limit(1),
+  );
   if (!document) {
     res.status(404).json({ error: "Documento não encontrado" });
     return;
@@ -392,44 +433,41 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
   res.send(document.content);
 });
 
-router.get("/dashboard/kpis", async (_req, res): Promise<void> => {
-  const [total, newest, active, won, lost, savings, due] = await Promise.all([
-    db.select({ value: count() }).from(leadsTable),
-    db.select({ value: count() }).from(leadsTable).where(eq(leadsTable.stage, "novo")),
-    db.select({ value: count() }).from(leadsTable).where(and(
-      eq(leadsTable.stage, "qualificacao"),
-    )),
-    db.select({ value: count() }).from(leadsTable).where(eq(leadsTable.stage, "ganho")),
-    db.select({ value: count() }).from(leadsTable).where(eq(leadsTable.stage, "perdido")),
-    db.select({ value: sum(leadsTable.estimatedMonthlySavings) }).from(leadsTable),
-    db.select({ value: count() }).from(followUpTasksTable).where(
-      and(eq(followUpTasksTable.completed, false), lte(followUpTasksTable.dueAt, new Date())),
-    ),
-  ]);
-  const activeLeads = await db
-    .select({ value: count() })
-    .from(leadsTable)
-    .where(and(
+async function contar(tx: Tx, tabela: typeof leadsTable, filtro?: SQL): Promise<number> {
+  const [linha] = await tx.select({ value: count() }).from(tabela).where(filtro);
+  return Number(linha?.value ?? 0);
+}
+
+router.get("/dashboard/kpis", async (req, res): Promise<void> => {
+  const result = await acessoDe(req).run(async (tx) => {
+    const [savings] = await tx.select({ value: sum(leadsTable.estimatedMonthlySavings) }).from(leadsTable);
+    const [due] = await tx
+      .select({ value: count() })
+      .from(followUpTasksTable)
+      .where(and(eq(followUpTasksTable.completed, false), lte(followUpTasksTable.dueAt, new Date())));
+    return {
+      totalLeads: await contar(tx, leadsTable),
+      newLeads: await contar(tx, leadsTable, eq(leadsTable.stage, "novo")),
       // Won and lost are terminal; all other funnel stages are active.
-      or(
-        eq(leadsTable.stage, "novo"),
-        eq(leadsTable.stage, "qualificacao"),
-        eq(leadsTable.stage, "fatura"),
-        eq(leadsTable.stage, "proposta"),
-        eq(leadsTable.stage, "documentos"),
-        eq(leadsTable.stage, "assinatura"),
-        eq(leadsTable.stage, "ativacao"),
+      activeLeads: await contar(
+        tx,
+        leadsTable,
+        or(
+          eq(leadsTable.stage, "novo"),
+          eq(leadsTable.stage, "qualificacao"),
+          eq(leadsTable.stage, "fatura"),
+          eq(leadsTable.stage, "proposta"),
+          eq(leadsTable.stage, "documentos"),
+          eq(leadsTable.stage, "assinatura"),
+          eq(leadsTable.stage, "ativacao"),
+        ),
       ),
-    ));
-  const result = {
-    totalLeads: Number(total[0]?.value ?? 0),
-    newLeads: Number(newest[0]?.value ?? 0),
-    activeLeads: Number(activeLeads[0]?.value ?? 0),
-    wonLeads: Number(won[0]?.value ?? 0),
-    lostLeads: Number(lost[0]?.value ?? 0),
-    monthlySavings: Number(savings[0]?.value ?? 0),
-    dueFollowUps: Number(due[0]?.value ?? 0),
-  };
+      wonLeads: await contar(tx, leadsTable, eq(leadsTable.stage, "ganho")),
+      lostLeads: await contar(tx, leadsTable, eq(leadsTable.stage, "perdido")),
+      monthlySavings: Number(savings?.value ?? 0),
+      dueFollowUps: Number(due?.value ?? 0),
+    };
+  });
   res.json(GetDashboardKpisResponse.parse(result));
 });
 

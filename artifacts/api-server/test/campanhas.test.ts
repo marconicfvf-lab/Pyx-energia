@@ -420,6 +420,7 @@ describe("GET/POST /api/cron/campaigns", () => {
       expect(comBearer.status).toBe(404);
     } finally {
       process.env.CRON_SECRET = original;
+      await (await import("@workspace/db")).encerrarConexoes();
     }
   });
 });

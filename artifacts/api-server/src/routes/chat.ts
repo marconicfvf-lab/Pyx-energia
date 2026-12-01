@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { conversationsTable, db, leadsTable } from "@workspace/db";
+import { conversationsTable, leadsTable } from "@workspace/db";
 import { SendChatMessageBody, SendChatMessageResponse } from "@workspace/api-zod";
+import { acessoDoCanal } from "../middlewares/contexto";
 import { handleInbound } from "../services/conversations";
 import { normalizePhone } from "../services/phone";
 
@@ -17,7 +18,9 @@ router.post("/chat/messages", async (req, res): Promise<void> => {
   const sessionId = parsed.data.sessionId ?? randomUUID();
   const phone = parsed.data.phone ? normalizePhone(parsed.data.phone) : null;
 
-  const result = await handleInbound({
+  const acesso = await acessoDoCanal("site", req, res);
+  if (!acesso) return;
+  const result = await handleInbound(acesso, {
     channel: "site",
     contactKey: sessionId,
     text: parsed.data.message,
@@ -28,21 +31,23 @@ router.post("/chat/messages", async (req, res): Promise<void> => {
   // A site visitor who typed a phone number becomes reachable on WhatsApp, so
   // the site conversation is promoted to a real lead right away.
   if (phone && !result.leadId) {
-    const [lead] = await db
-      .insert(leadsTable)
-      .values({
-        name: parsed.data.name?.trim() || "Contato do chat",
-        phone,
-        source: "chat-site",
-      })
-      .onConflictDoNothing()
-      .returning();
-    if (lead) {
-      await db
-        .update(conversationsTable)
-        .set({ leadId: lead.id })
-        .where(eq(conversationsTable.id, result.conversation.id));
-    }
+    await acesso.run(async (tx) => {
+      const [lead] = await tx
+        .insert(leadsTable)
+        .values({
+          name: parsed.data.name?.trim() || "Contato do chat",
+          phone,
+          source: "chat-site",
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (lead) {
+        await tx
+          .update(conversationsTable)
+          .set({ leadId: lead.id })
+          .where(eq(conversationsTable.id, result.conversation.id));
+      }
+    });
   }
 
   res.json(

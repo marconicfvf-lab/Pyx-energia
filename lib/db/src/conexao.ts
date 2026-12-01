@@ -34,13 +34,3 @@ export async function encerrarPool(): Promise<void> {
   db = undefined;
   await atual?.end();
 }
-
-export function preguicoso<T extends object>(obter: () => T): T {
-  return new Proxy({} as T, {
-    get(_, propriedade) {
-      const alvo = obter();
-      const valor = Reflect.get(alvo, propriedade, alvo);
-      return typeof valor === "function" ? valor.bind(alvo) : valor;
-    },
-  });
-}

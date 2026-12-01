@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq } from "drizzle-orm";
-import { conversationsTable, db, messagesTable } from "@workspace/db";
+import { and, asc, desc, eq, type SQL } from "drizzle-orm";
+import { conversationsTable, messagesTable } from "@workspace/db";
 import {
   GetConversationParams,
   GetConversationResponse,
@@ -13,13 +13,11 @@ import {
   UpdateConversationParams,
   UpdateConversationResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+import { acessoDe } from "../middlewares/contexto";
 import { recordMessage } from "../services/conversations";
 import { sendWhatsApp } from "../services/whatsapp";
 
 const router: IRouter = Router();
-
-router.use(requireAuth);
 
 router.get("/conversations", async (req, res): Promise<void> => {
   const query = ListConversationsQueryParams.safeParse(req.query);
@@ -27,14 +25,16 @@ router.get("/conversations", async (req, res): Promise<void> => {
     res.status(400).json({ error: query.error.message });
     return;
   }
-  const filters = [];
+  const filters: SQL[] = [];
   if (query.data.channel) filters.push(eq(conversationsTable.channel, query.data.channel));
   if (query.data.status) filters.push(eq(conversationsTable.status, query.data.status));
-  const conversations = await db
-    .select()
-    .from(conversationsTable)
-    .where(filters.length ? and(...filters) : undefined)
-    .orderBy(desc(conversationsTable.updatedAt));
+  const conversations = await acessoDe(req).run((tx) =>
+    tx
+      .select()
+      .from(conversationsTable)
+      .where(filters.length ? and(...filters) : undefined)
+      .orderBy(desc(conversationsTable.updatedAt)),
+  );
   res.json(ListConversationsResponse.parse(conversations));
 });
 
@@ -44,20 +44,24 @@ router.get("/conversations/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "ID de conversa inválido" });
     return;
   }
-  const [conversation] = await db
-    .select()
-    .from(conversationsTable)
-    .where(eq(conversationsTable.id, params.data.id));
-  if (!conversation) {
+  const detalhe = await acessoDe(req).run(async (tx) => {
+    const [conversation] = await tx
+      .select()
+      .from(conversationsTable)
+      .where(eq(conversationsTable.id, params.data.id));
+    if (!conversation) return null;
+    const messages = await tx
+      .select()
+      .from(messagesTable)
+      .where(eq(messagesTable.conversationId, conversation.id))
+      .orderBy(asc(messagesTable.createdAt));
+    return { ...conversation, messages };
+  });
+  if (!detalhe) {
     res.status(404).json({ error: "Conversa não encontrada" });
     return;
   }
-  const messages = await db
-    .select()
-    .from(messagesTable)
-    .where(eq(messagesTable.conversationId, conversation.id))
-    .orderBy(asc(messagesTable.createdAt));
-  res.json(GetConversationResponse.parse({ ...conversation, messages }));
+  res.json(GetConversationResponse.parse(detalhe));
 });
 
 router.patch("/conversations/:id", async (req, res): Promise<void> => {
@@ -67,11 +71,13 @@ router.patch("/conversations/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Requisição inválida" });
     return;
   }
-  const [conversation] = await db
-    .update(conversationsTable)
-    .set(parsed.data)
-    .where(eq(conversationsTable.id, params.data.id))
-    .returning();
+  const [conversation] = await acessoDe(req).run((tx) =>
+    tx
+      .update(conversationsTable)
+      .set(parsed.data)
+      .where(eq(conversationsTable.id, params.data.id))
+      .returning(),
+  );
   if (!conversation) {
     res.status(404).json({ error: "Conversa não encontrada" });
     return;
@@ -86,14 +92,18 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Requisição inválida" });
     return;
   }
-  const [conversation] = await db
-    .select()
-    .from(conversationsTable)
-    .where(eq(conversationsTable.id, params.data.id));
+  const acesso = acessoDe(req);
+  const [conversation] = await acesso.run((tx) =>
+    tx
+      .select()
+      .from(conversationsTable)
+      .where(eq(conversationsTable.id, params.data.id)),
+  );
   if (!conversation) {
     res.status(404).json({ error: "Conversa não encontrada" });
     return;
   }
+  // O envio pelo WhatsApp fica entre duas transações: nenhuma conexão fica presa à rede.
   let providerMessageId: string | undefined;
   if (conversation.channel === "whatsapp") {
     const sent = await sendWhatsApp(conversation.contactKey, parsed.data.body);
@@ -103,7 +113,7 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
     }
     providerMessageId = sent.providerMessageId;
   }
-  const message = await recordMessage(conversation.id, "saida", parsed.data.body, {
+  const message = await recordMessage(acesso, conversation.id, "saida", parsed.data.body, {
     ...(providerMessageId ? { providerMessageId } : {}),
   });
   res.status(201).json(SendConversationMessageResponse.parse(message));

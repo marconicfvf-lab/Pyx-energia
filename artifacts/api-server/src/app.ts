@@ -9,7 +9,8 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
-import router from "./routes";
+import { guardaDeEsquema } from "./middlewares/contexto";
+import { criarRotasDeDados } from "./routes";
 import publicRouter from "./routes/public";
 import { env } from "./lib/env";
 import { logger } from "./lib/logger";
@@ -70,6 +71,7 @@ export function criarApp(deps?: Partial<Dependencias>): Express {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
+  app.use("/api", guardaDeEsquema());
   app.use("/api", publicRouter);
 
   if (!deps?.autenticar) {
@@ -83,7 +85,7 @@ export function criarApp(deps?: Partial<Dependencias>): Express {
     );
   }
 
-  app.use("/api", router);
+  app.use("/api", criarRotasDeDados(dependencias));
 
   if (env.staticDir) {
     const staticDir = path.resolve(env.staticDir);

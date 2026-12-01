@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { WhatsappWebhookResponse } from "@workspace/api-zod";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
+import { acessoDoCanal } from "../middlewares/contexto";
 import { handleInbound, recordOutboundEcho } from "../services/conversations";
 import { normalizePhone } from "../services/phone";
 import { downloadInboundMedia, parseInbound } from "../services/whatsapp";
@@ -56,9 +57,11 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
     acknowledge();
     return;
   }
+  const acesso = await acessoDoCanal("whatsapp", req, res);
+  if (!acesso) return;
   try {
     if (inbound.fromMe) {
-      await recordOutboundEcho({
+      await recordOutboundEcho(acesso, {
         phone,
         text: inbound.text,
         ...(inbound.providerMessageId ? { providerMessageId: inbound.providerMessageId } : {}),
@@ -67,7 +70,7 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
       return;
     }
     const mediaContent = inbound.media ? await downloadInboundMedia(inbound.media) : null;
-    await handleInbound({
+    await handleInbound(acesso, {
       channel: "whatsapp",
       contactKey: phone,
       phone,
