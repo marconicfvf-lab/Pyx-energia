@@ -84,6 +84,29 @@ async function garantirLugarNoPlano(tx: Tx, empresaId: number): Promise<void> {
   if (ativos.n + pendentes.n >= plano.limiteUsuarios) throw new LimiteDoPlano();
 }
 
+async function revogarConvitesCriadosPor(acesso: Acesso, tx: Tx, membroId: number): Promise<void> {
+  const revogados = await tx
+    .update(convitesTable)
+    .set({ revogadoEm: sql`now()` })
+    .where(
+      and(
+        eq(convitesTable.empresaId, acesso.empresaId),
+        eq(convitesTable.criadoPorMembroId, membroId),
+        convitePendente(),
+      ),
+    )
+    .returning({ id: convitesTable.id, revogadoEm: convitesTable.revogadoEm });
+  for (const convite of revogados.sort((a, b) => a.id - b.id)) {
+    await auditar(acesso, tx, {
+      acao: "convite.revogado",
+      entidade: "convite",
+      entidadeId: convite.id,
+      antes: { revogadoEm: null },
+      depois: { revogadoEm: convite.revogadoEm },
+    });
+  }
+}
+
 export async function alterarMembro(
   acesso: Acesso,
   membroId: number,
@@ -125,6 +148,7 @@ export async function alterarMembro(
         antes: { perfil: atual.perfil, ativo: atual.ativo },
         depois: { perfil, ativo },
       });
+      if (atual.ativo && !ativo) await revogarConvitesCriadosPor(acesso, tx, atual.id);
     }
 
     const [membro] = await tx

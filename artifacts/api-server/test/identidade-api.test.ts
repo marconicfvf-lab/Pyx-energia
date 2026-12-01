@@ -342,6 +342,63 @@ describe("PATCH /membros/:id", () => {
     expect(comAcesso.body.empresaAtiva).not.toBeNull();
   });
 
+  it("desativar um membro revoga os convites pendentes que ele criou, auditando cada um", async () => {
+    const { empresa, membros } = await empresaCom("empresa-convites-orfaos", [
+      ["adm_fica", "administrador"],
+      ["adm_sai", "administrador"],
+    ]);
+    const sai = app.comoUsuario("adm_sai");
+    const fica = app.comoUsuario("adm_fica");
+    const um = await sai.post("/api/convites").send({ email: "orfao1@exemplo.test", perfil: "vendedor" });
+    const dois = await sai.post("/api/convites").send({ email: "orfao2@exemplo.test", perfil: "vendedor" });
+    const doOutro = await fica.post("/api/convites").send({ email: "mantido@exemplo.test", perfil: "vendedor" });
+    expect([um.status, dois.status, doOutro.status]).toEqual([201, 201, 201]);
+    const [expirado] = await consultar(
+      `insert into convites (empresa_id, email, perfil, token, criado_por_membro_id, expira_em)
+       values ($1, 'expirado@exemplo.test', 'vendedor', 'tok-expirado-orfao', $2, now() - interval '1 day') returning id`,
+      [empresa, membros.adm_sai],
+    );
+
+    const res = await fica.patch(`/api/membros/${membros.adm_sai}`).send({ ativo: false });
+
+    expect(res.status).toBe(200);
+    const convites = await consultar(
+      "select id, email, revogado_em is not null as revogado from convites where empresa_id = $1 order by id",
+      [empresa],
+    );
+    expect(convites.map((c) => [c.email, c.revogado])).toEqual([
+      ["orfao1@exemplo.test", true],
+      ["orfao2@exemplo.test", true],
+      ["mantido@exemplo.test", false],
+      ["expirado@exemplo.test", false],
+    ]);
+    const auditoria = await consultar(
+      "select entidade_id, membro_id, perfil from auditoria where acao = 'convite.revogado' and empresa_id = $1 order by id",
+      [empresa],
+    );
+    const revogados = convites.filter((c) => c.revogado).map((c) => String(c.id));
+    expect(auditoria).toEqual(
+      revogados.map((id) => ({ entidade_id: id, membro_id: membros.adm_fica, perfil: "administrador" })),
+    );
+    expect(revogados).not.toContain(String(expirado.id));
+
+    const pendentes = await fica.get("/api/convites");
+    expect((pendentes.body as Array<{ email: string }>).map((c) => c.email)).toEqual(["mantido@exemplo.test"]);
+  });
+
+  it("mudar só o perfil não revoga os convites do membro", async () => {
+    const { empresa, membros } = await empresaCom("empresa-convites-perfil", [
+      ["adm_perfil_a", "administrador"],
+      ["adm_perfil_b", "administrador"],
+    ]);
+    const convite = await app.comoUsuario("adm_perfil_b").post("/api/convites").send({ email: "fica@exemplo.test", perfil: "vendedor" });
+    expect(convite.status).toBe(201);
+    const res = await app.comoUsuario("adm_perfil_a").patch(`/api/membros/${membros.adm_perfil_b}`).send({ perfil: "vendedor" });
+    expect(res.status).toBe(200);
+    const [linha] = await consultar("select revogado_em from convites where empresa_id = $1", [empresa]);
+    expect(linha.revogado_em).toBeNull();
+  });
+
   it("reativar um membro não fura o limite de usuários do plano", async () => {
     const { empresa, membros } = await empresaCom(
       "empresa-limite-reativar",
