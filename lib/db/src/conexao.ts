@@ -12,7 +12,11 @@ export function obterPool(): pg.Pool {
         "DATABASE_URL must be set. Did you forget to provision a database?",
       );
     }
-    pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    const maximo = Number(process.env.PGPOOL_MAX);
+    pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      ...(Number.isInteger(maximo) && maximo > 0 ? { max: maximo } : {}),
+    });
   }
   return pool;
 }
@@ -22,6 +26,13 @@ export function obterDb(): NodePgDatabase<typeof schema> {
     db = drizzle(obterPool(), { schema });
   }
   return db;
+}
+
+export async function encerrarPool(): Promise<void> {
+  const atual = pool;
+  pool = undefined;
+  db = undefined;
+  await atual?.end();
 }
 
 export function preguicoso<T extends object>(obter: () => T): T {
