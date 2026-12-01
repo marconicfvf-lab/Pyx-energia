@@ -54,50 +54,128 @@ afterAll(async () => {
   await b.destruir();
 });
 
+const COM_VALOR = [
+  "id", "empresaId", "empresa_id", "usuarioId", "usuario_id", "membroId", "membro_id", "leadId", "lead_id",
+  "perfil", "ativo", "situacao", "planoId", "plano_id", "assinaturaVenceEm", "assinatura_vence_em",
+  "slug", "dominio", "marca", "configuracoes", "superAdmin", "super_admin", "stage", "etapa", "status",
+  "botEnabled", "bot_enabled", "expiraEm", "expira_em", "aceitoEm", "aceito_em", "revogadoEm", "revogado_em",
+  "limiteUsuarios", "limite_usuarios", "limiteClientes", "limite_clientes",
+  "limiteMensagensMes", "limite_mensagens_mes",
+];
+
+const SEM_VALOR = [
+  "name", "phone", "email", "cpfCnpj", "body", "company", "contactKey", "token", "notes",
+  "business", "generatorName", "jobTitle", "fileName", "consentText", "valor", "origem",
+];
+
 describe("diferença de auditoria (função pura)", () => {
-  it("lista os campos pessoais exigidos", () => {
-    expect([...m.CAMPOS_PESSOAIS].sort()).toEqual(
-      [
-        "name", "nome", "phone", "telefone", "email", "cpfCnpj", "cpf_cnpj",
-        "city", "cidade", "endereco", "address", "notes", "content", "caption", "displayName",
-      ].sort(),
-    );
+  it("só os campos da lista permitida guardam valor", () => {
+    expect([...m.CAMPOS_COM_VALOR].sort()).toEqual([...COM_VALOR].sort());
+    expect((m as Record<string, unknown>).CAMPOS_PESSOAIS).toBeUndefined();
   });
 
-  it("campo pessoal que mudou vira 'alterado' e o comum guarda o valor", () => {
+  it.each(COM_VALOR)("campo permitido '%s' guarda o valor quando muda", (chave) => {
+    expect(m.diferencaParaAuditoria({ [chave]: "a" }, { [chave]: "b" })).toEqual({
+      antes: { [chave]: "a" },
+      depois: { [chave]: "b" },
+    });
+    expect(m.diferencaParaAuditoria(null, { [chave]: "b" })).toEqual({ antes: null, depois: { [chave]: "b" } });
+    expect(m.diferencaParaAuditoria({ [chave]: "a" }, null)).toEqual({ antes: { [chave]: "a" }, depois: null });
+  });
+
+  it.each(SEM_VALOR)("campo '%s' nunca tem o valor gravado", (chave) => {
+    const segredo = "valor-sigiloso-123";
+    const outro = "outro-sigiloso-456";
+    expect(m.diferencaParaAuditoria({ [chave]: segredo }, { [chave]: outro })).toEqual({
+      antes: { [chave]: "alterado" },
+      depois: { [chave]: "alterado" },
+    });
+    expect(m.diferencaParaAuditoria(null, { [chave]: segredo })).toEqual({
+      antes: null,
+      depois: { [chave]: "informado" },
+    });
+    expect(m.diferencaParaAuditoria({ [chave]: segredo }, null)).toEqual({
+      antes: { [chave]: "informado" },
+      depois: null,
+    });
+    expect(m.diferencaParaAuditoria({ [chave]: segredo }, { [chave]: segredo })).toEqual({ antes: {}, depois: {} });
+    const texto = JSON.stringify([
+      m.diferencaParaAuditoria({ [chave]: segredo }, { [chave]: outro }),
+      m.diferencaParaAuditoria(null, { [chave]: segredo }),
+    ]);
+    expect(texto).not.toContain(segredo);
+    expect(texto).not.toContain(outro);
+  });
+
+  it("objeto aninhado sob chave não listada vira marcador, sem valores", () => {
+    const antes = { contatos: [{ name: "Ana", phone: "+5581000000001" }] };
+    const depois = { contatos: [{ name: "Bia", phone: "+5581000000002" }] };
+    const r = m.diferencaParaAuditoria(antes, depois);
+    expect(r).toEqual({ antes: { contatos: "alterado" }, depois: { contatos: "alterado" } });
+    expect(JSON.stringify(m.diferencaParaAuditoria(null, depois))).not.toContain("Bia");
+  });
+
+  it("Date, array e undefined sob chave não listada viram marcador", () => {
+    expect(m.diferencaParaAuditoria({ quando: new Date(1) }, { quando: new Date(2) })).toEqual({
+      antes: { quando: "alterado" },
+      depois: { quando: "alterado" },
+    });
+    expect(m.diferencaParaAuditoria({ quando: new Date(1) }, { quando: new Date(1) })).toEqual({ antes: {}, depois: {} });
+    expect(m.diferencaParaAuditoria({ lista: [1, 2] }, { lista: [1, 3] })).toEqual({
+      antes: { lista: "alterado" },
+      depois: { lista: "alterado" },
+    });
+    expect(m.diferencaParaAuditoria({ lista: [1, 2] }, { lista: [1, 2] })).toEqual({ antes: {}, depois: {} });
+    expect(m.diferencaParaAuditoria({ x: "a" }, { x: undefined })).toEqual({
+      antes: { x: "alterado" },
+      depois: { x: "alterado" },
+    });
+    expect(m.diferencaParaAuditoria(null, { x: undefined })).toEqual({ antes: null, depois: { x: "informado" } });
+  });
+
+  it("campo permitido com objeto ou data guarda o valor inteiro", () => {
+    const r = m.diferencaParaAuditoria({ marca: { cor: "azul" } }, { marca: { cor: "verde" } });
+    expect(r).toEqual({ antes: { marca: { cor: "azul" } }, depois: { marca: { cor: "verde" } } });
+    const d1 = new Date(1);
+    const d2 = new Date(2);
+    expect(m.diferencaParaAuditoria({ expiraEm: d1 }, { expiraEm: d2 })).toEqual({
+      antes: { expiraEm: d1 },
+      depois: { expiraEm: d2 },
+    });
+  });
+
+  it("campo igual dos dois lados é omitido, inclusive com igualdade profunda", () => {
+    const r = m.diferencaParaAuditoria(
+      { marca: { c: ["a", { x: 1 }] }, stage: "novo", valor: 10 },
+      { marca: { c: ["a", { x: 1 }] }, stage: "novo", valor: 20 },
+    );
+    expect(r).toEqual({ antes: { valor: "alterado" }, depois: { valor: "alterado" } });
+  });
+
+  it("criação e remoção misturam valores permitidos e marcadores", () => {
+    expect(m.diferencaParaAuditoria(null, { name: "Ana", email: "ana@exemplo.test", stage: "novo" })).toEqual({
+      antes: null,
+      depois: { name: "informado", email: "informado", stage: "novo" },
+    });
+    expect(m.diferencaParaAuditoria({ cidade: "Recife", stage: "novo" }, undefined)).toEqual({
+      antes: { cidade: "informado", stage: "novo" },
+      depois: null,
+    });
+  });
+
+  it("campo que só existe de um lado é 'informado' ou valor, conforme a lista", () => {
+    expect(m.diferencaParaAuditoria({ stage: "novo" }, { stage: "novo", notes: "algo", status: "ok" })).toEqual({
+      antes: {},
+      depois: { notes: "informado", status: "ok" },
+    });
+  });
+
+  it("exemplo do brief", () => {
     const r = m.diferencaParaAuditoria(
       { name: "Ana", phone: "+5581000000001", stage: "novo" },
       { name: "Ana Lima", phone: "+5581000000001", stage: "proposta" },
     );
     expect(r).toEqual({ antes: { name: "alterado", stage: "novo" }, depois: { name: "alterado", stage: "proposta" } });
-  });
-
-  it("campo igual dos dois lados é omitido, inclusive com igualdade profunda", () => {
-    const r = m.diferencaParaAuditoria(
-      { etiquetas: ["a", { x: 1 }], stage: "novo", valor: 10 },
-      { etiquetas: ["a", { x: 1 }], stage: "novo", valor: 20 },
-    );
-    expect(r).toEqual({ antes: { valor: 10 }, depois: { valor: 20 } });
-  });
-
-  it("criação: campos comuns com valor e pessoais como 'informado'", () => {
-    const r = m.diferencaParaAuditoria(null, { name: "Ana", email: "ana@exemplo.test", stage: "novo" });
-    expect(r).toEqual({ antes: null, depois: { name: "informado", email: "informado", stage: "novo" } });
-  });
-
-  it("remoção: campos comuns com valor e pessoais como 'informado'", () => {
-    const r = m.diferencaParaAuditoria({ cidade: "Recife", stage: "novo" }, undefined);
-    expect(r).toEqual({ antes: { cidade: "informado", stage: "novo" }, depois: null });
-  });
-
-  it("campo pessoal que só existe de um lado é 'informado' naquele lado", () => {
-    const r = m.diferencaParaAuditoria({ stage: "novo" }, { stage: "novo", notes: "algo" });
-    expect(r).toEqual({ antes: {}, depois: { notes: "informado" } });
-  });
-
-  it("campo comum que só existe de um lado é gravado com valor", () => {
-    const r = m.diferencaParaAuditoria({ stage: "novo" }, { stage: "novo", origem: "site" });
-    expect(r).toEqual({ antes: {}, depois: { origem: "site" } });
   });
 
   it("sem diferença resulta em objetos vazios; sem lado resulta em null", () => {
@@ -106,9 +184,14 @@ describe("diferença de auditoria (função pura)", () => {
     expect(m.diferencaParaAuditoria(null, {})).toEqual({ antes: null, depois: {} });
   });
 
-  it("não percorre objetos aninhados: guarda o objeto comum inteiro", () => {
-    const r = m.diferencaParaAuditoria({ extra: { name: "Ana" } }, { extra: { name: "Bia" } });
-    expect(r).toEqual({ antes: { extra: { name: "Ana" } }, depois: { extra: { name: "Bia" } } });
+  it("chave '__proto__' vira propriedade própria", () => {
+    const antes = JSON.parse('{"__proto__": {"x": 1}}');
+    const depois = JSON.parse('{"__proto__": {"x": 2}}');
+    const r = m.diferencaParaAuditoria(antes, depois);
+    expect(Object.keys(r.antes!)).toEqual(["__proto__"]);
+    expect(Object.getOwnPropertyDescriptor(r.antes, "__proto__")?.value).toBe("alterado");
+    expect(Object.getPrototypeOf(r.antes)).toBe(Object.prototype);
+    expect(Object.getOwnPropertyDescriptor(r.depois, "__proto__")?.value).toBe("alterado");
   });
 
   it("não altera os objetos recebidos", () => {

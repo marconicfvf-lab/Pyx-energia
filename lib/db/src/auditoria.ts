@@ -2,22 +2,46 @@ import { isDeepStrictEqual } from "node:util";
 import type { Acesso, PerfilDeContexto, Tx } from "./acesso";
 import { auditoriaTable } from "./schema/auditoria";
 
-export const CAMPOS_PESSOAIS: ReadonlySet<string> = new Set([
-  "name",
-  "nome",
-  "phone",
-  "telefone",
-  "email",
-  "cpfCnpj",
-  "cpf_cnpj",
-  "city",
-  "cidade",
-  "endereco",
-  "address",
-  "notes",
-  "content",
-  "caption",
-  "displayName",
+export const CAMPOS_COM_VALOR: ReadonlySet<string> = new Set([
+  "id",
+  "empresaId",
+  "empresa_id",
+  "usuarioId",
+  "usuario_id",
+  "membroId",
+  "membro_id",
+  "leadId",
+  "lead_id",
+  "perfil",
+  "ativo",
+  "situacao",
+  "planoId",
+  "plano_id",
+  "assinaturaVenceEm",
+  "assinatura_vence_em",
+  "slug",
+  "dominio",
+  "marca",
+  "configuracoes",
+  "superAdmin",
+  "super_admin",
+  "stage",
+  "etapa",
+  "status",
+  "botEnabled",
+  "bot_enabled",
+  "expiraEm",
+  "expira_em",
+  "aceitoEm",
+  "aceito_em",
+  "revogadoEm",
+  "revogado_em",
+  "limiteUsuarios",
+  "limite_usuarios",
+  "limiteClientes",
+  "limite_clientes",
+  "limiteMensagensMes",
+  "limite_mensagens_mes",
 ]);
 
 export interface EventoDeAuditoria {
@@ -53,11 +77,17 @@ function lado(
   for (const [chave, valor] of Object.entries(origem)) {
     const nosDoisLados = outro != null && tem(outro, chave);
     if (nosDoisLados && isDeepStrictEqual(valor, outro[chave])) continue;
-    if (CAMPOS_PESSOAIS.has(chave)) {
-      resultado[chave] = nosDoisLados ? "alterado" : "informado";
-    } else {
-      resultado[chave] = valor;
-    }
+    const gravado = CAMPOS_COM_VALOR.has(chave)
+      ? valor
+      : nosDoisLados
+        ? "alterado"
+        : "informado";
+    Object.defineProperty(resultado, chave, {
+      value: gravado,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return resultado;
 }
