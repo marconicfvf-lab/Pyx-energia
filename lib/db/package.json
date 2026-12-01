@@ -13,6 +13,7 @@
     "migrar": "tsx ./src/migrar.ts",
     "pg-teste": "bash ./scripts/pg-teste.sh",
     "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.test.json",
     "generate": "drizzle-kit generate --config ./drizzle.config.ts"
   },
   "dependencies": {

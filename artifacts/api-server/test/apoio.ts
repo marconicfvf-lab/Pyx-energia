@@ -153,11 +153,13 @@ export async function esperar<T>(
   }
 }
 
+/** Lê o corpo bruto; no Node o `res` que o superagent passa ao parser é o fluxo da resposta. */
 export function baixarBytes(
-  res: NodeJS.ReadableStream,
+  res: request.Response,
   callback: (erro: Error | null, corpo: Buffer) => void,
 ): void {
+  const fluxo = res as unknown as NodeJS.ReadableStream;
   const partes: Buffer[] = [];
-  res.on("data", (parte: Buffer) => partes.push(parte));
-  res.on("end", () => callback(null, Buffer.concat(partes)));
+  fluxo.on("data", (parte: Buffer) => partes.push(parte));
+  fluxo.on("end", () => callback(null, Buffer.concat(partes)));
 }

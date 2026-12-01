@@ -151,7 +151,7 @@ describe("empresas da plataforma", () => {
     const dono = await app.comoUsuario("dono").get("/api/eu");
     expect(dono.body.empresaAtiva).toMatchObject({ id: res.body.empresa.id, nome: "Nova Energia", perfil: "administrador" });
     const lista = await superAgente.get("/api/plataforma/empresas");
-    expect((lista.body as Linha[]).find((e) => e.id === res.body.empresa.id).uso.usuarios).toBe(1);
+    expect((lista.body as Linha[]).find((e) => e.id === res.body.empresa.id)?.uso.usuarios).toBe(1);
   });
 
   it("a criação deixa auditoria do super administrador, sem e-mail nem nome", async () => {
