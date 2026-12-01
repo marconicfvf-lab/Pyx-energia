@@ -13,6 +13,7 @@ interface Ambiente {
   bd: Bd;
   svc: Servico;
   encerrar(): Promise<void>;
+  recarregar(variaveis: Record<string, string>): Promise<void>;
 }
 
 async function carregar(variaveis: Record<string, string>): Promise<Ambiente> {
@@ -28,16 +29,24 @@ async function carregar(variaveis: Record<string, string>): Promise<Ambiente> {
     vi.unstubAllGlobals();
     throw erro;
   }
-  return {
+  const amb: Ambiente = {
     banco,
     bd,
     svc,
     async encerrar() {
-      await bd.encerrarConexoes();
+      await amb.bd.encerrarConexoes();
       await banco.destruir();
       vi.unstubAllGlobals();
     },
+    async recarregar(novas) {
+      await amb.bd.encerrarConexoes();
+      Object.assign(process.env, novas);
+      vi.resetModules();
+      amb.bd = await import("@workspace/db");
+      amb.svc = await import("../src/services/identidade");
+    },
   };
+  return amb;
 }
 
 function criarClerk() {
@@ -696,6 +705,87 @@ describe("identidade sem EMPRESA_PADRAO_SLUG", () => {
     expect(usuario.superAdmin).toBe(true);
     expect(usuario.vinculos).toEqual([]);
     expect(await t.auditorias("membro.criado", usuario.id)).toBe(0);
+  });
+});
+
+describe("identidade quando SUPER_ADMIN_EMAILS muda", () => {
+  let amb: Ambiente;
+  const t = ferramentas(() => amb);
+  const clerk = criarClerk();
+  const chefe = novoId();
+  const vice = novoId();
+  let pyxId: number;
+
+  const alteracoes = (usuarioId: number) =>
+    t.consultar(
+      "select perfil, empresa_id, membro_id, antes, depois from auditoria where acao = 'usuario.alterado' and usuario_id = $1",
+      [usuarioId],
+    );
+
+  beforeAll(async () => {
+    amb = await carregar({
+      SUPER_ADMIN_EMAILS: "chefe@exemplo.test,vice@exemplo.test",
+      EMPRESA_PADRAO_SLUG: "pyx",
+      APP_URL: "https://app.exemplo.test",
+    });
+    pyxId = (await t.consultar("select id from empresas where slug = 'pyx'"))[0].id;
+    await t.criarEmpresa("outra-empresa");
+    clerk.pessoa(chefe, "chefe@exemplo.test");
+    clerk.pessoa(vice, "vice@exemplo.test");
+    expect((await amb.svc.resolverUsuario(chefe, clerk.deps)).superAdmin).toBe(true);
+    expect((await amb.svc.resolverUsuario(vice, clerk.deps)).superAdmin).toBe(true);
+  });
+
+  afterAll(async () => {
+    await amb.encerrar();
+  });
+
+  it("e-mail retirado de SUPER_ADMIN_EMAILS perde o super administrador no acesso seguinte, mantém o vínculo e audita uma vez", async () => {
+    await amb.recarregar({ SUPER_ADMIN_EMAILS: "vice@exemplo.test" });
+    const buscas = clerk.chamadas.buscar;
+
+    const rebaixado = await amb.svc.resolverUsuario(chefe, clerk.deps);
+    expect(rebaixado.superAdmin).toBe(false);
+    expect(rebaixado.vinculos).toEqual([
+      expect.objectContaining({ empresaId: pyxId, perfil: "administrador" }),
+    ]);
+    expect(clerk.chamadas.buscar).toBe(buscas);
+    const [linha] = await t.consultar("select super_admin from usuarios where id = $1", [rebaixado.id]);
+    expect(linha.super_admin).toBe(false);
+    expect(await alteracoes(rebaixado.id)).toEqual([
+      {
+        perfil: "sistema",
+        empresa_id: null,
+        membro_id: null,
+        antes: { superAdmin: true },
+        depois: { superAdmin: false },
+      },
+    ]);
+
+    const total = await t.contar("select count(*) n from auditoria");
+    const denovo = await amb.svc.resolverUsuario(chefe, clerk.deps);
+    expect(denovo).toEqual(rebaixado);
+    expect(await t.contar("select count(*) n from auditoria")).toBe(total);
+    expect((await amb.svc.resolverUsuario(vice, clerk.deps)).superAdmin).toBe(true);
+  });
+
+  it("lista vazia rebaixa todos os super administradores no acesso seguinte de cada um", async () => {
+    const outro = novoId();
+    clerk.pessoa(outro, "vice@exemplo.test");
+    const outroId = (await amb.svc.resolverUsuario(outro, clerk.deps)).id;
+
+    await amb.recarregar({ SUPER_ADMIN_EMAILS: "" });
+    for (const id of [vice, outro]) {
+      const usuario = await amb.svc.resolverUsuario(id, clerk.deps);
+      expect(usuario.superAdmin).toBe(false);
+      expect(usuario.vinculos).toEqual([
+        expect.objectContaining({ empresaId: pyxId, perfil: "administrador" }),
+      ]);
+      await amb.svc.resolverUsuario(id, clerk.deps);
+      expect(await alteracoes(usuario.id)).toHaveLength(1);
+    }
+    expect(outroId).toBeGreaterThan(0);
+    expect(await t.contar("select count(*) n from usuarios where super_admin")).toBe(0);
   });
 });
 

@@ -79,6 +79,24 @@ function auditarSistema(tx: Tx, usuarioId: number, empresaId: number | null, eve
   return registrarAuditoria(tx, { empresaId, usuarioId, membroId: null, perfil: "sistema" }, evento);
 }
 
+async function rebaixarSeForaDaLista(tx: Tx, usuario: Usuario): Promise<Usuario> {
+  if (!usuario.superAdmin || env.superAdminEmails.includes(usuario.email)) return usuario;
+  const [rebaixado] = await tx
+    .update(usuariosTable)
+    .set({ superAdmin: false })
+    .where(and(eq(usuariosTable.id, usuario.id), eq(usuariosTable.superAdmin, true)))
+    .returning();
+  if (!rebaixado) return { ...usuario, superAdmin: false };
+  await auditarSistema(tx, usuario.id, null, {
+    acao: "usuario.alterado",
+    entidade: "usuario",
+    entidadeId: usuario.id,
+    antes: { superAdmin: true },
+    depois: { superAdmin: false },
+  });
+  return rebaixado;
+}
+
 async function precisaDoClerk(tx: Tx, usuario: Usuario): Promise<boolean> {
   if (env.superAdminEmails.includes(usuario.email)) {
     if (!usuario.superAdmin) return true;
@@ -173,6 +191,8 @@ async function sincronizar(tx: Tx, clerkUserId: string, pessoa: UsuarioClerk): P
     if (superAdmin && !existente.superAdmin) {
       mudancas.superAdmin = true;
       promovido = true;
+    } else if (existente.superAdmin && !env.superAdminEmails.includes(email)) {
+      mudancas.superAdmin = false;
     }
     if (Object.keys(mudancas).length > 0) {
       const antes = Object.fromEntries(
@@ -254,11 +274,13 @@ export async function resolverUsuario(
     throw new Error("Usuário do Clerk inválido");
   }
   const pronto = await plataforma(async (tx) => {
-    const [usuario] = await tx
+    const [encontrado] = await tx
       .select()
       .from(usuariosTable)
       .where(eq(usuariosTable.clerkUserId, clerkUserId));
-    if (!usuario || (await precisaDoClerk(tx, usuario))) return null;
+    if (!encontrado) return null;
+    const usuario = await rebaixarSeForaDaLista(tx, encontrado);
+    if (await precisaDoClerk(tx, usuario)) return null;
     return resolvido(tx, usuario);
   });
   if (pronto) return pronto;
