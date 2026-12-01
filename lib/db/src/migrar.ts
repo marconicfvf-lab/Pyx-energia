@@ -71,7 +71,7 @@ export async function aplicarMigracoes(
           await c.query("insert into public.migracoes_aplicadas (tag) values ($1)", [tag]);
           await c.query("commit");
         } catch (erro) {
-          await c.query("rollback");
+          await c.query("rollback").catch(() => {});
           throw new Error(
             `Falha ao aplicar ${tag}: ${erro instanceof Error ? erro.message : String(erro)}`,
           );
@@ -80,7 +80,7 @@ export async function aplicarMigracoes(
       }
       return aplicadas;
     } finally {
-      await c.query("select pg_advisory_unlock($1)", [CHAVE_BLOQUEIO]);
+      await c.query("select pg_advisory_unlock($1)", [CHAVE_BLOQUEIO]).catch(() => {});
     }
   });
 }
@@ -100,7 +100,7 @@ export async function marcarBase(url: string): Promise<void> {
       }
       await c.query("insert into public.migracoes_aplicadas (tag) values ($1)", [TAG_BASE]);
     } finally {
-      await c.query("select pg_advisory_unlock($1)", [CHAVE_BLOQUEIO]);
+      await c.query("select pg_advisory_unlock($1)", [CHAVE_BLOQUEIO]).catch(() => {});
     }
   });
 }

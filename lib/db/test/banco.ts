@@ -13,7 +13,7 @@ export type BancoDeTeste = {
 export async function criarBancoDeTeste(
   opcoes: { ate?: string } = {},
 ): Promise<BancoDeTeste> {
-  const admin = new URL(process.env.DATABASE_URL_TESTE ?? URL_PADRAO);
+  const admin = new URL(process.env.DATABASE_URL_TESTE || URL_PADRAO);
   const nome = `pyx_teste_${randomBytes(6).toString("hex")}`;
 
   const adm = new pg.Client({ connectionString: admin.toString() });
