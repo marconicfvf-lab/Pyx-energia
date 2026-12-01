@@ -34,6 +34,10 @@ STATIC_DIR=artifacts/pyx-energia/dist/public PORT=8080 node artifacts/api-server
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | não | Sem chave o robô usa o fluxo determinístico |
 | `PYX_SALES_WHATSAPP` | não | Número comercial mostrado no fallback |
 | `CRON_SECRET` | em serverless | Habilita `GET`/`POST /api/cron/campaigns` |
+| `SUPER_ADMIN_EMAILS` | sim | E-mails (verificados no Clerk), separados por vírgula, dos super administradores da plataforma. É a fonte da verdade a cada acesso: quem sai da lista perde o papel |
+| `EMPRESA_PADRAO_SLUG` | sim, com mais de uma empresa | Slug da empresa dona do site, do chat e do número de WhatsApp. Vazia, só funciona com uma única empresa cadastrada; criar a segunda empresa pela plataforma é recusado (`409 empresa_padrao_indefinida`) enquanto ela não apontar para uma empresa existente |
+| `APP_URL` | sim | Endereço público do site (padrão `https://pyxenergia.com`). O convite do Clerk redireciona para `${APP_URL}/sign-up` e o alerta de lead de alto consumo aponta para `${APP_URL}/painel` |
+| `PGPOOL_MAX` | não | Máximo de conexões do pool da API (padrão do `pg`: 10) |
 
 ## Ligar o WhatsApp ao painel
 
@@ -118,6 +122,39 @@ houver migração registrada.
 Migrações em produção são manuais e só com autorização do dono do projeto. O
 deploy e o `post-merge` não rodam migração.
 
+## Antes de publicar a fase 1
+
+A fase 1 muda o banco (empresas, usuários, vínculos, convites, auditoria e
+segurança por linha) e a API passa a exigir esse esquema. Na ordem:
+
+1. **PostgreSQL 16 ou mais novo.** As migrações usam `GRANT ... WITH SET`.
+2. **Cópia de segurança** do banco antes de qualquer migração.
+3. **Conferir que o esquema de produção é igual a `0000_base`** antes de
+   `--marcar-base`: a marcação não executa nada, só registra que a base já
+   existe. Diferenças precisam ser resolvidas antes.
+4. **Migrar com o mesmo papel que é dono das tabelas e que a API usa** (o
+   usuário de `DATABASE_URL`). O executor aborta se `leads` pertencer a outro
+   papel. Esse papel precisa de `CREATEROLE`: a migração cria os papéis
+   `app_pyx` e `plataforma_pyx` e os concede a ele mesmo. Esses dois papéis não
+   podem existir antes com privilégios (login, superusuário, `BYPASSRLS`,
+   `CREATEROLE`, `CREATEDB`, replicação) nem como membros de outro papel; a
+   migração recusa nesse caso.
+5. **Conexão direta para migrar**, não um pooler em modo transação (como o
+   PgBouncer na porta de transação do Supabase): cada arquivo roda numa
+   transação e o executor usa trava consultiva de sessão.
+6. **Migrar ANTES de publicar o código.** Sem a migração `0004_acessos_e_politicas`
+   registrada (ou sem o papel da API conseguir assumir `app_pyx` e
+   `plataforma_pyx`), toda rota `/api` responde `503` (exceto `/api/healthz`); o webhook do WhatsApp
+   responde `200` e não processa a mensagem.
+7. **Configurar `SUPER_ADMIN_EMAILS`, `EMPRESA_PADRAO_SLUG` e `APP_URL`** (tabela
+   acima).
+8. **Clerk restrito a convidados**: cadastro só por convite (modo restrito),
+   e-mail verificado obrigatório, e a rota `/sign-up` mantida, porque o convite
+   leva a `${APP_URL}/sign-up`.
+9. **Se o banco for Supabase**, desligar a API de dados (PostgREST) para estas
+   tabelas ou para o esquema `public`: a segurança por linha da fase 1 é feita
+   para os papéis da API, não para os papéis `anon`/`authenticated` do Supabase.
+
 ## Testes com Postgres local
 
 ```bash
@@ -127,4 +164,8 @@ pnpm --filter @workspace/db run pg-teste -- parar
 ```
 
 `DATABASE_URL_TESTE` (padrão `postgres://postgres@127.0.0.1:54329/postgres`)
-aponta para o servidor onde cada teste cria um banco descartável.
+aponta para o servidor onde cada teste cria um banco descartável. Precisa ser um
+superusuário em `localhost`, `127.0.0.1` ou `::1`; outro host é recusado, a
+menos que `PERMITIR_BANCO_DE_TESTE_REMOTO=1`. Os bancos de teste pertencem ao
+papel `pyx_dono_teste` (login sem senha, `CREATEROLE`, sem superusuário), criado
+na primeira execução, e a aplicação testada conecta como ele.
