@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts"
+    "./schema": "./src/schema/index.ts",
+    "./teste": "./test/banco.ts"
   },
   "scripts": {
     "migrar": "tsx ./src/migrar.ts",
