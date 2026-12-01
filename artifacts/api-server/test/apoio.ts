@@ -13,9 +13,8 @@ export interface AppDeTeste {
   encerrar(): Promise<void>;
 }
 
-export async function iniciarApp(
-  opcoes: { clerkUserId?: string | null } = {},
-): Promise<AppDeTeste> {
+/** Banco descartável com todas as migrações e o ambiente de teste, sem subir o app. */
+export async function iniciarBanco(variaveis: Record<string, string> = {}): Promise<BancoDeTeste> {
   const banco = await criarBancoDeTeste();
   process.env.DATABASE_URL = banco.url;
   process.env.WHATSAPP_PROVIDER = "log";
@@ -23,10 +22,18 @@ export async function iniciarApp(
   process.env.WHATSAPP_WEBHOOK_TOKEN = "teste";
   process.env.CRON_SECRET = "teste";
   process.env.LOG_LEVEL = "silent";
+  Object.assign(process.env, variaveis);
 
   vi.stubGlobal("fetch", () => {
     throw new Error("Chamada de rede bloqueada nos testes");
   });
+  return banco;
+}
+
+export async function iniciarApp(
+  opcoes: { clerkUserId?: string | null } = {},
+): Promise<AppDeTeste> {
+  const banco = await iniciarBanco();
 
   const bd = await import("@workspace/db");
   const { criarApp } = await import("../src/app");
