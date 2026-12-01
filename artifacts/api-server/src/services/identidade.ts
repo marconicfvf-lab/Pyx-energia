@@ -21,6 +21,7 @@ import {
 } from "@workspace/db";
 import type { Dependencias, UsuarioClerk } from "../dependencias";
 import { env } from "../lib/env";
+import { logger } from "../lib/logger";
 
 export interface UsuarioResolvido {
   id: number;
@@ -44,6 +45,13 @@ export class LimiteDoPlano extends Error {
   constructor() {
     super("O plano da empresa atingiu o limite de usuários");
     this.name = "LimiteDoPlano";
+  }
+}
+
+export class JaEMembro extends Error {
+  constructor() {
+    super("Esta pessoa já tem vínculo com a empresa; reative o vínculo em vez de convidar");
+    this.name = "JaEMembro";
   }
 }
 
@@ -98,6 +106,7 @@ async function rebaixarSeForaDaLista(tx: Tx, usuario: Usuario): Promise<Usuario>
 }
 
 async function precisaDoClerk(tx: Tx, usuario: Usuario): Promise<boolean> {
+  if (!FORMATO_EMAIL.test(usuario.email)) return false;
   if (env.superAdminEmails.includes(usuario.email)) {
     if (!usuario.superAdmin) return true;
     const padrao = await empresaPadraoId(tx);
@@ -123,7 +132,7 @@ async function garantirVinculo(
   empresaId: number,
   perfil: Perfil,
   reativar: boolean,
-): Promise<void> {
+): Promise<boolean> {
   const [novo] = await tx
     .insert(membrosTable)
     .values({ empresaId, usuarioId, perfil })
@@ -136,15 +145,15 @@ async function garantirVinculo(
       entidadeId: novo.id,
       depois: { id: novo.id, empresaId, usuarioId, perfil: novo.perfil, ativo: novo.ativo },
     });
-    return;
+    return true;
   }
-  if (!reativar) return;
+  if (!reativar) return false;
   const [atual] = await tx
     .select()
     .from(membrosTable)
     .where(and(eq(membrosTable.empresaId, empresaId), eq(membrosTable.usuarioId, usuarioId)))
     .for("update");
-  if (!atual || (atual.perfil === perfil && atual.ativo)) return;
+  if (!atual || (atual.perfil === perfil && atual.ativo)) return false;
   await tx.update(membrosTable).set({ perfil, ativo: true }).where(eq(membrosTable.id, atual.id));
   await auditarSistema(tx, usuarioId, empresaId, {
     acao: "membro.alterado",
@@ -153,12 +162,15 @@ async function garantirVinculo(
     antes: { perfil: atual.perfil, ativo: atual.ativo },
     depois: { perfil, ativo: true },
   });
+  return false;
 }
 
 async function sincronizar(tx: Tx, clerkUserId: string, pessoa: UsuarioClerk): Promise<Usuario> {
-  const email = normalizarEmail(pessoa.email ?? "");
+  const emailClerk = normalizarEmail(typeof pessoa.email === "string" ? pessoa.email : "");
+  const bemFormado = emailClerk.length <= 254 && FORMATO_EMAIL.test(emailClerk);
+  const verificado = pessoa.emailVerificado === true && bemFormado;
+  const email = bemFormado ? emailClerk : "";
   const nome = pessoa.nome?.trim() || null;
-  const verificado = pessoa.emailVerificado === true && FORMATO_EMAIL.test(email);
   const superAdmin = verificado && env.superAdminEmails.includes(email);
 
   const [inserido] = await tx
@@ -186,12 +198,15 @@ async function sincronizar(tx: Tx, clerkUserId: string, pessoa: UsuarioClerk): P
       .for("update");
     usuario = existente;
     const mudancas: Partial<Pick<Usuario, "email" | "nome" | "superAdmin">> = {};
-    if (existente.email !== email) mudancas.email = email;
+    if (verificado && existente.email !== email) mudancas.email = email;
     if (existente.nome !== nome) mudancas.nome = nome;
+    // O super administrador vale para este usuário do Clerk enquanto o Clerk confirmar um
+    // e-mail verificado da lista: reavaliado sempre que o Clerk é consultado e, sem consultá-lo,
+    // quando o e-mail guardado sai da lista.
     if (superAdmin && !existente.superAdmin) {
       mudancas.superAdmin = true;
       promovido = true;
-    } else if (existente.superAdmin && !env.superAdminEmails.includes(email)) {
+    } else if (!superAdmin && existente.superAdmin) {
       mudancas.superAdmin = false;
     }
     if (Object.keys(mudancas).length > 0) {
@@ -220,9 +235,9 @@ async function sincronizar(tx: Tx, clerkUserId: string, pessoa: UsuarioClerk): P
       .where(and(eq(convitesTable.email, email), convitePendente()))
       .returning();
     for (const convite of aceitos.sort((a, b) => a.id - b.id)) {
-      await garantirVinculo(tx, usuario.id, convite.empresaId, convite.perfil, true);
+      const criou = await garantirVinculo(tx, usuario.id, convite.empresaId, convite.perfil, false);
       await auditarSistema(tx, usuario.id, convite.empresaId, {
-        acao: "convite.aceito",
+        acao: criou ? "convite.aceito" : "convite.descartado",
         entidade: "convite",
         entidadeId: convite.id,
         antes: { aceitoEm: null },
@@ -273,19 +288,28 @@ export async function resolverUsuario(
   if (typeof clerkUserId !== "string" || clerkUserId.length === 0) {
     throw new Error("Usuário do Clerk inválido");
   }
-  const pronto = await plataforma(async (tx) => {
+  const atual = await plataforma(async (tx) => {
     const [encontrado] = await tx
       .select()
       .from(usuariosTable)
       .where(eq(usuariosTable.clerkUserId, clerkUserId));
     if (!encontrado) return null;
     const usuario = await rebaixarSeForaDaLista(tx, encontrado);
-    if (await precisaDoClerk(tx, usuario)) return null;
-    return resolvido(tx, usuario);
+    return { resultado: await resolvido(tx, usuario), precisa: await precisaDoClerk(tx, usuario) };
   });
-  if (pronto) return pronto;
+  if (atual && !atual.precisa) return atual.resultado;
 
-  const pessoa = await deps.clerk.buscarUsuario(clerkUserId);
+  let pessoa: UsuarioClerk;
+  try {
+    pessoa = await deps.clerk.buscarUsuario(clerkUserId);
+  } catch (erro) {
+    if (!atual) throw erro;
+    logger.warn(
+      { usuarioId: atual.resultado.id, erro: erro instanceof Error ? erro.name : typeof erro },
+      "Clerk indisponível ao atualizar o usuário; seguindo com o que está gravado",
+    );
+    return atual.resultado;
+  }
   return plataforma(async (tx) => resolvido(tx, await sincronizar(tx, clerkUserId, pessoa)));
 }
 
@@ -338,6 +362,14 @@ export async function criarConvite(
       .innerJoin(planosTable, eq(planosTable.id, empresasTable.planoId))
       .where(eq(empresasTable.id, acesso.empresaId));
     if (!empresa) throw new Error("Empresa não encontrada");
+
+    const [jaMembro] = await tx
+      .select({ id: membrosTable.id })
+      .from(membrosTable)
+      .innerJoin(usuariosTable, eq(usuariosTable.id, membrosTable.usuarioId))
+      .where(and(eq(membrosTable.empresaId, acesso.empresaId), eq(usuariosTable.email, email)))
+      .limit(1);
+    if (jaMembro) throw new JaEMembro();
 
     if (empresa.limiteUsuarios !== null) {
       const [membros] = await tx
@@ -397,7 +429,11 @@ export async function criarConvite(
   let link: string | null = null;
   try {
     link = (await deps.clerk.convidar(email, `${env.appUrl}/sign-up`)).url;
-  } catch {
+  } catch (erro) {
+    logger.warn(
+      { conviteId: convite.id, empresaId: acesso.empresaId, erro: erro instanceof Error ? erro.name : typeof erro },
+      "Clerk não enviou o convite; o convite ficou gravado sem link",
+    );
     link = null;
   }
   return { id: convite.id, token, expiraEm: convite.expiraEm, link };

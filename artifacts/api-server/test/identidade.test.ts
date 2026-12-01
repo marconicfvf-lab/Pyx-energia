@@ -53,11 +53,13 @@ function criarClerk() {
   const pessoas = new Map<string, UsuarioClerk>();
   const chamadas = { buscar: 0, convidar: [] as Array<{ email: string; urlDeRetorno: string }> };
   let falhar = false;
+  let falharBusca = false;
   const deps: Dependencias = {
     autenticar: () => null,
     clerk: {
       async buscarUsuario(clerkUserId) {
         chamadas.buscar++;
+        if (falharBusca) throw new Error("Clerk fora do ar");
         const pessoa = pessoas.get(clerkUserId);
         if (!pessoa) throw new Error("Usuário inexistente no Clerk falso");
         return { ...pessoa };
@@ -77,6 +79,9 @@ function criarClerk() {
     },
     falharConvites(valor: boolean) {
       falhar = valor;
+    },
+    falharBuscas(valor: boolean) {
+      falharBusca = valor;
     },
   };
 }
@@ -143,24 +148,26 @@ function ferramentas(amb: () => Ambiente) {
     empresaId: number,
     perfil: string,
     ativo = true,
-  ): Promise<{ usuarioId: number; membroId: number }> {
+  ): Promise<{ usuarioId: number; membroId: number; email: string }> {
+    const email = novoEmail("membro");
     const [usuario] = await consultar(
       "insert into usuarios (clerk_user_id, email) values ($1, $2) returning id",
-      [novoId(), novoEmail("membro")],
+      [novoId(), email],
     );
     const [membro] = await consultar(
       "insert into membros (empresa_id, usuario_id, perfil, ativo) values ($1, $2, $3, $4) returning id",
       [empresaId, usuario.id, perfil, ativo],
     );
-    return { usuarioId: usuario.id, membroId: membro.id };
+    return { usuarioId: usuario.id, membroId: membro.id, email };
   }
 
   async function acessoDe(
     empresaId: number,
     perfil: "administrador" | "vendedor",
+    somenteLeitura = false,
   ): Promise<Acesso> {
     const { usuarioId, membroId } = await criarMembroDireto(empresaId, perfil);
-    return amb().bd.acessoUsuario({ empresaId, usuarioId, membroId, perfil, somenteLeitura: false });
+    return amb().bd.acessoUsuario({ empresaId, usuarioId, membroId, perfil, somenteLeitura });
   }
 
   async function conviteDireto(
@@ -203,7 +210,7 @@ describe("identidade", () => {
 
   beforeAll(async () => {
     amb = await carregar({
-      SUPER_ADMIN_EMAILS: " Dono@Exemplo.test, ,socio@exemplo.test ",
+      SUPER_ADMIN_EMAILS: " Dono@Exemplo.test, ,socio@exemplo.test ,rebaixavel@exemplo.test,",
       EMPRESA_PADRAO_SLUG: "pyx",
       APP_URL: "https://app.exemplo.test",
     });
@@ -218,7 +225,7 @@ describe("identidade", () => {
 
   it("SUPER_ADMIN_EMAILS é lido em minúsculas, sem espaços e sem entradas vazias", async () => {
     const { env } = await import("../src/lib/env");
-    expect(env.superAdminEmails).toEqual(["dono@exemplo.test", "socio@exemplo.test"]);
+    expect(env.superAdminEmails).toEqual(["dono@exemplo.test", "socio@exemplo.test", "rebaixavel@exemplo.test"]);
     expect(env.empresaPadraoSlug).toBe("pyx");
   });
 
@@ -459,7 +466,9 @@ describe("identidade", () => {
 
     it("montarContexto: 'abc', '0', '-1', '1.5' devolvem empresa_invalida", () => {
       const u = usuario([vinculo(1, 10)]);
-      for (const pedida of ["abc", "0", "-1", "1.5", "", " 1", "1e0", "01", "99999999999999999999"]) {
+      for (const pedida of [
+        "abc", "0", "-1", "1.5", "", " ", " 1", "1 ", "1\n", "0x1", "1,2", "1e0", "01", "99999999999999999999",
+      ]) {
         expect(amb.svc.montarContexto(u, pedida), pedida).toEqual({ ok: false, erro: "empresa_invalida" });
       }
     });
@@ -663,6 +672,190 @@ describe("identidade", () => {
     const linhas = await t.consultar("select revogado_em from convites where id = any($1)", [[alheio, proprio]]);
     expect(linhas.every((l) => l.revogado_em === null)).toBe(true);
   });
+  it("administrador não consegue convidar e-mail que já é membro, ativo ou inativo", async () => {
+    const ativo = await t.criarMembroDireto(empresaB, "vendedor");
+    const inativo = await t.criarMembroDireto(empresaB, "administrador", false);
+    const total = await t.contar("select count(*) n from convites");
+    for (const email of [ativo.email, inativo.email.toUpperCase()]) {
+      const erro = await amb.svc
+        .criarConvite(adminB, { email, perfil: "administrador" }, clerk.deps)
+        .catch((e: unknown) => e);
+      expect(erro).toBeInstanceOf(amb.svc.JaEMembro);
+      expect((erro as Error).message).not.toContain("@");
+    }
+    expect(await t.contar("select count(*) n from convites")).toBe(total);
+    const [linha] = await t.consultar("select ativo, perfil from membros where id = $1", [inativo.membroId]);
+    expect(linha).toEqual({ ativo: false, perfil: "administrador" });
+
+    const outra = await t.criarEmpresa(`outra-membro-${sequencia}`);
+    const adminOutra = await t.acessoDe(outra, "administrador");
+    await expect(
+      amb.svc.criarConvite(adminOutra, { email: ativo.email, perfil: "vendedor" }, clerk.deps),
+    ).resolves.toMatchObject({ id: expect.any(Number) });
+  });
+
+  it("membro desativado não volta por convite pendente criado antes da desativação", async () => {
+    const email = novoEmail("desligado");
+    await t.conviteDireto(empresaB, email, "vendedor");
+    const id = novoId();
+    clerk.pessoa(id, email);
+    const antes = await amb.svc.resolverUsuario(id, clerk.deps);
+    const membroId = antes.vinculos[0].membroId;
+
+    const plantado = await t.conviteDireto(empresaB, email, "administrador");
+    await t.consultar("update membros set ativo = false where id = $1", [membroId]);
+    const depois = await amb.svc.resolverUsuario(id, clerk.deps);
+
+    expect(depois.vinculos).toEqual([]);
+    const [membro] = await t.consultar("select ativo, perfil from membros where id = $1", [membroId]);
+    expect(membro).toEqual({ ativo: false, perfil: "vendedor" });
+    const [convite] = await t.consultar("select aceito_em from convites where id = $1", [plantado]);
+    expect(convite.aceito_em).not.toBeNull();
+    expect(await t.auditorias("membro.alterado", antes.id)).toBe(0);
+    expect(await t.auditorias("convite.descartado", antes.id)).toBe(1);
+    expect(await t.auditorias("convite.aceito", antes.id)).toBe(1);
+    const total = await t.contar("select count(*) n from auditoria");
+    await amb.svc.resolverUsuario(id, clerk.deps);
+    expect(await t.contar("select count(*) n from auditoria")).toBe(total);
+  });
+
+  it("convite para quem já é membro ativo não muda o perfil", async () => {
+    const email = novoEmail("ja-membro");
+    await t.conviteDireto(empresaB, email, "cliente");
+    const id = novoId();
+    clerk.pessoa(id, email);
+    const antes = await amb.svc.resolverUsuario(id, clerk.deps);
+
+    const plantado = await t.conviteDireto(empresaB, email, "administrador");
+    const depois = await amb.svc.resolverUsuario(id, clerk.deps);
+
+    expect(depois.vinculos).toEqual(antes.vinculos);
+    expect(depois.vinculos[0].perfil).toBe("cliente");
+    const [convite] = await t.consultar("select aceito_em from convites where id = $1", [plantado]);
+    expect(convite.aceito_em).not.toBeNull();
+    expect(await t.auditorias("membro.alterado", antes.id)).toBe(0);
+    expect(await t.auditorias("convite.descartado", antes.id)).toBe(1);
+  });
+
+  it("super administrador cujo e-mail no Clerk deixou de ser verificado perde o super administrador quando o Clerk é consultado", async () => {
+    const id = novoId();
+    clerk.pessoa(id, "rebaixavel@exemplo.test");
+    const antes = await amb.svc.resolverUsuario(id, clerk.deps);
+    expect(antes.superAdmin).toBe(true);
+
+    clerk.pessoa(id, "rebaixavel@exemplo.test", false);
+    await t.conviteDireto(empresaB, "rebaixavel@exemplo.test", "vendedor");
+    const buscas = clerk.chamadas.buscar;
+    const depois = await amb.svc.resolverUsuario(id, clerk.deps);
+
+    expect(clerk.chamadas.buscar).toBe(buscas + 1);
+    expect(depois.superAdmin).toBe(false);
+    expect(depois.vinculos).toEqual([expect.objectContaining({ empresaId: pyxId, perfil: "administrador" })]);
+    const alterados = await t.consultar(
+      "select antes, depois from auditoria where acao = 'usuario.alterado' and usuario_id = $1",
+      [antes.id],
+    );
+    expect(alterados).toEqual([{ antes: { superAdmin: true }, depois: { superAdmin: false } }]);
+  });
+
+  it("e-mail não verificado no Clerk não substitui o e-mail guardado", async () => {
+    const email = novoEmail("guardado");
+    await t.conviteDireto(empresaB, email, "vendedor");
+    const id = novoId();
+    clerk.pessoa(id, email);
+    const antes = await amb.svc.resolverUsuario(id, clerk.deps);
+
+    const outra = await t.criarEmpresa(`gatilho-${sequencia}`);
+    await t.conviteDireto(outra, email, "vendedor");
+    clerk.pessoa(id, novoEmail("trocado"), false);
+    const depois = await amb.svc.resolverUsuario(id, clerk.deps);
+
+    expect(depois.email).toBe(email);
+    const [linha] = await t.consultar("select email from usuarios where id = $1", [antes.id]);
+    expect(linha.email).toBe(email);
+    expect(await t.auditorias("usuario.alterado", antes.id)).toBe(0);
+
+    const novoBemFormado = novoId();
+    clerk.pessoa(novoBemFormado, " Sem.Verificar@Exemplo.test ", false);
+    expect((await amb.svc.resolverUsuario(novoBemFormado, clerk.deps)).email).toBe("sem.verificar@exemplo.test");
+    const novoMalFormado = novoId();
+    clerk.pessoa(novoMalFormado, "nao-e-email", false);
+    expect((await amb.svc.resolverUsuario(novoMalFormado, clerk.deps)).email).toBe("");
+  });
+
+  it("e-mail vazio nunca casa com convite nem com a lista de super administradores", async () => {
+    const vazio = await t.conviteDireto(empresaB, "", "administrador");
+    for (const verificado of [true, false]) {
+      const id = novoId();
+      clerk.pessoa(id, "   ", verificado);
+      const usuario = await amb.svc.resolverUsuario(id, clerk.deps);
+      expect(usuario).toMatchObject({ email: "", superAdmin: false, vinculos: [] });
+      const buscas = clerk.chamadas.buscar;
+      expect((await amb.svc.resolverUsuario(id, clerk.deps)).vinculos).toEqual([]);
+      expect(clerk.chamadas.buscar).toBe(buscas);
+    }
+    const [convite] = await t.consultar("select aceito_em from convites where id = $1", [vazio]);
+    expect(convite.aceito_em).toBeNull();
+    await t.consultar("update convites set revogado_em = now() where id = $1", [vazio]);
+    await expect(
+      amb.svc.criarConvite(adminB, { email: "  ", perfil: "vendedor" }, clerk.deps),
+    ).rejects.toThrow("E-mail inválido");
+  });
+
+  it("criarConvite e revogarConvite de administrador somente leitura são recusados pelo banco", async () => {
+    const leitura = await t.acessoDe(empresaB, "administrador", true);
+    const total = await t.contar("select count(*) n from convites");
+    const erro = await amb.svc
+      .criarConvite(leitura, { email: novoEmail("leitura"), perfil: "vendedor" }, clerk.deps)
+      .catch((e: unknown) => e);
+    expect((erro as { cause?: { code?: string } }).cause?.code).toBe("42501");
+    expect(await t.contar("select count(*) n from convites")).toBe(total);
+
+    const pendente = await t.conviteDireto(empresaB, novoEmail("pendente"), "vendedor");
+    await expect(amb.svc.revogarConvite(leitura, pendente)).rejects.toBeInstanceOf(amb.svc.ConviteNaoEncontrado);
+    const [linha] = await t.consultar("select revogado_em from convites where id = $1", [pendente]);
+    expect(linha.revogado_em).toBeNull();
+  });
+
+  it("criarConvite simultâneos no limite deixam passar só um", async () => {
+    const empresa = await t.criarEmpresa(`corrida-${sequencia}`, { limiteUsuarios: 2 });
+    const admin = await t.acessoDe(empresa, "administrador");
+    const resultados = await Promise.allSettled(
+      Array.from({ length: 5 }, () =>
+        amb.svc.criarConvite(admin, { email: novoEmail("corrida"), perfil: "vendedor" }, clerk.deps),
+      ),
+    );
+    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const recusados = resultados.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(recusados).toHaveLength(4);
+    expect(recusados.every((r) => r.reason instanceof amb.svc.LimiteDoPlano)).toBe(true);
+    expect(await t.contar("select count(*) n from convites where empresa_id = $1", [empresa])).toBe(1);
+  });
+
+  it("Clerk fora do ar não derruba quem já tem acesso, mas barra quem é novo", async () => {
+    const email = novoEmail("resiliente");
+    await t.conviteDireto(empresaB, email, "vendedor");
+    const id = novoId();
+    clerk.pessoa(id, email);
+    const antes = await amb.svc.resolverUsuario(id, clerk.deps);
+
+    const outra = await t.criarEmpresa(`fora-do-ar-${sequencia}`);
+    const pendente = await t.conviteDireto(outra, email, "vendedor");
+    const novo = novoId();
+    clerk.pessoa(novo, novoEmail("novo"));
+    clerk.falharBuscas(true);
+    try {
+      const buscas = clerk.chamadas.buscar;
+      expect(await amb.svc.resolverUsuario(id, clerk.deps)).toEqual(antes);
+      expect(clerk.chamadas.buscar).toBe(buscas + 1);
+      await expect(amb.svc.resolverUsuario(novo, clerk.deps)).rejects.toThrow("Clerk fora do ar");
+    } finally {
+      clerk.falharBuscas(false);
+    }
+    const [convite] = await t.consultar("select aceito_em from convites where id = $1", [pendente]);
+    expect(convite.aceito_em).toBeNull();
+    expect(await t.contar("select count(*) n from usuarios where clerk_user_id = $1", [novo])).toBe(0);
+  });
 });
 
 describe("identidade sem EMPRESA_PADRAO_SLUG", () => {
@@ -706,6 +899,7 @@ describe("identidade sem EMPRESA_PADRAO_SLUG", () => {
     expect(usuario.vinculos).toEqual([]);
     expect(await t.auditorias("membro.criado", usuario.id)).toBe(0);
   });
+
 });
 
 describe("identidade quando SUPER_ADMIN_EMAILS muda", () => {
