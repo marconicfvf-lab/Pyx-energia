@@ -16,8 +16,9 @@ import {
   UpdateCampaignParams,
   UpdateCampaignResponse,
 } from "@workspace/api-zod";
-import { acessoDe } from "../middlewares/contexto";
+import { acessoDe, responderErro } from "../middlewares/contexto";
 import { dispatchNext, importContacts, parseCsv, type ContactRow } from "../services/campaigns";
+import { empresaTemCanal } from "../services/empresaDoCanal";
 
 const router: IRouter = Router();
 
@@ -47,7 +48,12 @@ router.patch("/campaigns/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Requisição inválida" });
     return;
   }
-  const [campaign] = await acessoDe(req).run((tx) =>
+  const acesso = acessoDe(req);
+  if (parsed.data.status === "ativa" && !(await empresaTemCanal(acesso, "whatsapp"))) {
+    responderErro(res, 409, "canal_nao_configurado");
+    return;
+  }
+  const [campaign] = await acesso.run((tx) =>
     tx
       .update(campaignsTable)
       .set(parsed.data)
@@ -135,6 +141,10 @@ router.post("/campaigns/:id/dispatch", async (req, res): Promise<void> => {
   );
   if (!campaign) {
     res.status(404).json({ error: "Campanha não encontrada" });
+    return;
+  }
+  if (!(await empresaTemCanal(acesso, "whatsapp"))) {
+    responderErro(res, 409, "canal_nao_configurado");
     return;
   }
   const outcome = await dispatchNext(acesso, campaign);

@@ -13,7 +13,8 @@ import {
   UpdateConversationParams,
   UpdateConversationResponse,
 } from "@workspace/api-zod";
-import { acessoDe } from "../middlewares/contexto";
+import { acessoDe, responderErro } from "../middlewares/contexto";
+import { empresaTemCanal } from "../services/empresaDoCanal";
 import { recordMessage } from "../services/conversations";
 import { sendWhatsApp } from "../services/whatsapp";
 
@@ -101,6 +102,10 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
   );
   if (!conversation) {
     res.status(404).json({ error: "Conversa não encontrada" });
+    return;
+  }
+  if (!(await empresaTemCanal(acesso, conversation.channel))) {
+    responderErro(res, 409, "canal_nao_configurado");
     return;
   }
   // O envio pelo WhatsApp fica entre duas transações: nenhuma conexão fica presa à rede.

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { empresasTable, plataforma } from "@workspace/db";
+import { empresasTable, plataforma, type Acesso } from "@workspace/db";
 import { empresaPadraoId } from "./identidade";
 
 export type Canal = "site" | "whatsapp";
@@ -19,6 +19,19 @@ export async function empresaDoCanal(canal: Canal): Promise<number> {
   const id = await plataforma((tx) => empresaPadraoId(tx));
   if (id === null) throw new EmpresaIndefinida(canal);
   return id;
+}
+
+/**
+ * Enquanto não há credenciais de WhatsApp por empresa, só a empresa do canal envia:
+ * as demais usariam o número do ambiente e as respostas cairiam na empresa do canal.
+ */
+export async function empresaTemCanal(acesso: Acesso, canal: Canal): Promise<boolean> {
+  try {
+    return (await empresaDoCanal(canal)) === acesso.empresaId;
+  } catch (erro) {
+    if (erro instanceof EmpresaIndefinida) return false;
+    throw erro;
+  }
 }
 
 export async function empresaEstaAtiva(empresaId: number): Promise<boolean> {

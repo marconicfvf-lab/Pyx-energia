@@ -302,35 +302,36 @@ describe("canais sem usuário logado", () => {
     expect(mensagens).toEqual([{ direction: "entrada" }]);
   });
 
-  it("o disparo de campanhas percorre as empresas ativas, cada uma no seu contexto", async () => {
+  it("o disparo agendado processa só a empresa do canal; a campanha de outra empresa não é disparada", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(MEIO_DIA);
     const modelo = "Oi {{nome}}, temos uma proposta de energia para {{cidade}}.";
 
-    async function campanhaAtiva(clerkUserId: string, nome: string, telefone: string): Promise<number> {
-      const agente = app.comoUsuario(clerkUserId);
-      const criada = await agente.post("/api/campaigns").send({ name: nome, messageTemplate: modelo, minIntervalSeconds: 5 });
-      expect(criada.status).toBe(201);
-      const importada = await agente
-        .post(`/api/campaigns/${criada.body.id}/contacts`)
-        .send({ contacts: [{ name: `Contato ${nome}`, phone: telefone, city: "Recife" }] });
-      expect(importada.status).toBe(201);
-      const ativada = await agente.patch(`/api/campaigns/${criada.body.id}`).send({ status: "ativa" });
-      expect(ativada.status).toBe(200);
-      return criada.body.id;
-    }
+    const agente = app.comoUsuario("admin_a");
+    const criada = await agente.post("/api/campaigns").send({ name: "Campanha A Teste", messageTemplate: modelo, minIntervalSeconds: 5 });
+    expect(criada.status).toBe(201);
+    const importada = await agente
+      .post(`/api/campaigns/${criada.body.id}/contacts`)
+      .send({ contacts: [{ name: "Contato Campanha A Teste", phone: "81 99999-1301", city: "Recife" }] });
+    expect(importada.status).toBe(201);
+    const ativada = await agente.patch(`/api/campaigns/${criada.body.id}`).send({ status: "ativa" });
+    expect(ativada.status).toBe(200);
+    const campanhaA = criada.body.id as number;
 
-    const campanhaA = await campanhaAtiva("admin_a", "Campanha A Teste", "81 99999-1301");
-    const campanhaB = await campanhaAtiva("admin_b", "Campanha B Teste", "81 99999-1302");
-    const [suspensa] = await consultar(
-      `insert into campaigns (empresa_id, name, message_template, status, min_interval_seconds)
-       values ($1, 'Campanha Suspensa Teste', $2, 'ativa', 5) returning id`,
-      [empresaSuspensa, modelo],
-    );
-    await consultar(
-      "insert into contacts (empresa_id, campaign_id, name, phone) values ($1, $2, 'Contato Suspensa', '5581999991303')",
-      [empresaSuspensa, suspensa.id],
-    );
+    const campanhaDireta = async (empresaId: number, nome: string, telefone: string) => {
+      const [campanha] = await consultar(
+        `insert into campaigns (empresa_id, name, message_template, status, min_interval_seconds)
+         values ($1, $2, $3, 'ativa', 5) returning id`,
+        [empresaId, nome, modelo],
+      );
+      await consultar(
+        "insert into contacts (empresa_id, campaign_id, name, phone) values ($1, $2, $3, $4)",
+        [empresaId, campanha.id, `Contato ${nome}`, telefone],
+      );
+      return campanha.id as number;
+    };
+    const campanhaB = await campanhaDireta(empresaB, "Campanha B Teste", "5581999991302");
+    const suspensa = await campanhaDireta(empresaSuspensa, "Campanha Suspensa Teste", "5581999991303");
 
     const listaA = await app.comoUsuario("admin_a").get("/api/campaigns");
     expect((listaA.body as Array<{ id: number }>).map((c) => c.id)).toEqual([campanhaA]);
@@ -339,31 +340,84 @@ describe("canais sem usuário logado", () => {
 
     expect(cron.status).toBe(200);
     const contatos = await consultar(
-      "select campaign_id, empresa_id, status, lead_id from contacts where campaign_id = any($1) order by campaign_id",
-      [[campanhaA, campanhaB, suspensa.id]],
+      "select campaign_id, empresa_id, status, lead_id, sent_at from contacts where campaign_id = any($1) order by campaign_id",
+      [[campanhaA, campanhaB, suspensa]],
     );
     expect(contatos.map((c) => [c.campaign_id, c.empresa_id, c.status])).toEqual([
       [campanhaA, empresaA, "enviado"],
-      [campanhaB, empresaB, "enviado"],
-      [suspensa.id, empresaSuspensa, "novo"],
+      [campanhaB, empresaB, "novo"],
+      [suspensa, empresaSuspensa, "novo"],
     ]);
+    expect(contatos.slice(1).map((c) => [c.lead_id, c.sent_at])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+    const [campanhaBDepois] = await consultar("select status, last_sent_at from campaigns where id = $1", [campanhaB]);
+    expect(campanhaBDepois).toEqual({ status: "ativa", last_sent_at: null });
     const leads = await consultar(
       "select phone, empresa_id, source from leads where phone in ('5581999991301', '5581999991302') order by phone",
     );
-    expect(leads).toEqual([
-      { phone: "5581999991301", empresa_id: empresaA, source: "campanha:Campanha A Teste" },
-      { phone: "5581999991302", empresa_id: empresaB, source: "campanha:Campanha B Teste" },
-    ]);
+    expect(leads).toEqual([{ phone: "5581999991301", empresa_id: empresaA, source: "campanha:Campanha A Teste" }]);
     const conversas = await consultar(
       `select c.contact_key, c.empresa_id, count(m.id)::int as mensagens from conversations c
          join messages m on m.conversation_id = c.id and m.empresa_id = c.empresa_id
         where c.contact_key in ('5581999991301', '5581999991302', '5581999991303')
         group by c.contact_key, c.empresa_id order by c.contact_key`,
     );
-    expect(conversas).toEqual([
-      { contact_key: "5581999991301", empresa_id: empresaA, mensagens: 1 },
-      { contact_key: "5581999991302", empresa_id: empresaB, mensagens: 1 },
-    ]);
+    expect(conversas).toEqual([{ contact_key: "5581999991301", empresa_id: empresaA, mensagens: 1 }]);
+  });
+});
+
+describe("empresa sem canal de WhatsApp", () => {
+  it("disparo manual e ativação de campanha respondem 409 canal_nao_configurado", async () => {
+    const admin = app.comoUsuario("admin_b");
+    const criada = await admin.post("/api/campaigns").send({ name: "Campanha Sem Canal", messageTemplate: "Oi {{nome}}" });
+    expect(criada.status).toBe(201);
+    const importada = await admin
+      .post(`/api/campaigns/${criada.body.id}/contacts`)
+      .send({ contacts: [{ name: "Contato Sem Canal", phone: "81 99999-1401" }] });
+    expect(importada.status).toBe(201);
+
+    const ativar = await admin.patch(`/api/campaigns/${criada.body.id}`).send({ status: "ativa" });
+    const disparar = await admin.post(`/api/campaigns/${criada.body.id}/dispatch`);
+    const renomear = await admin.patch(`/api/campaigns/${criada.body.id}`).send({ name: "Campanha Renomeada" });
+
+    for (const res of [ativar, disparar]) {
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({
+        erro: "canal_nao_configurado",
+        error: expect.stringMatching(/WhatsApp/),
+      });
+    }
+    expect(renomear.status).toBe(200);
+    const [campanha] = await consultar("select status, last_sent_at from campaigns where id = $1", [criada.body.id]);
+    expect(campanha).toEqual({ status: "rascunho", last_sent_at: null });
+    const contatos = await consultar("select status from contacts where campaign_id = $1", [criada.body.id]);
+    expect(contatos).toEqual([{ status: "novo" }]);
+  });
+
+  it("envio de mensagem pelo painel responde 409 canal_nao_configurado e não grava nada", async () => {
+    const [conversa] = await consultar(
+      `insert into conversations (empresa_id, channel, contact_key, status)
+       values ($1, 'whatsapp', '5581999991402', 'humano') returning id`,
+      [empresaB],
+    );
+    const res = await app.comoUsuario("admin_b").post(`/api/conversations/${conversa.id}/messages`).send({ body: "Olá" });
+
+    expect(res.status).toBe(409);
+    expect(res.body.erro).toBe("canal_nao_configurado");
+    expect(await consultar("select 1 from messages where conversation_id = $1", [conversa.id])).toEqual([]);
+  });
+
+  it("a empresa do canal continua disparando e enviando", async () => {
+    const admin = app.comoUsuario("admin_a");
+    const [conversa] = await consultar(
+      `insert into conversations (empresa_id, channel, contact_key, status)
+       values ($1, 'whatsapp', '5581999991403', 'humano') returning id`,
+      [empresaA],
+    );
+    const res = await admin.post(`/api/conversations/${conversa.id}/messages`).send({ body: "Olá" });
+    expect(res.status).toBe(201);
   });
 });
 

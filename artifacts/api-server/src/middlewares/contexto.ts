@@ -30,7 +30,8 @@ export type CodigoDeErro =
   | "ultimo_administrador"
   | "slug_em_uso"
   | "nome_em_uso"
-  | "empresa_padrao_indefinida";
+  | "empresa_padrao_indefinida"
+  | "canal_nao_configurado";
 
 const MENSAGENS: Record<CodigoDeErro, string> = {
   nao_autenticado: "Autenticação necessária",
@@ -50,6 +51,8 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
   nome_em_uso: "Já existe um plano com este nome",
   empresa_padrao_indefinida:
     "Antes de criar outra empresa, configure EMPRESA_PADRAO_SLUG com o identificador (slug) da empresa dona do site e do WhatsApp",
+  canal_nao_configurado:
+    "Esta empresa ainda não tem um número de WhatsApp configurado; envios e disparos estão indisponíveis",
 };
 
 export function responderErro(res: Response, status: number, erro: CodigoDeErro): void {

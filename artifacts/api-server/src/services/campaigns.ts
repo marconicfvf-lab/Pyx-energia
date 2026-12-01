@@ -15,9 +15,10 @@ import {
   type Tx,
 } from "@workspace/db";
 import { getOrCreateConversation, recordMessage } from "./conversations";
+import { empresaTemCanal } from "./empresaDoCanal";
 import { normalizePhone } from "./phone";
 import { sendWhatsApp } from "./whatsapp";
-import { logger } from "../lib/logger";
+import { logger, resumoDoErro } from "../lib/logger";
 
 const TIME_ZONE = "America/Recife";
 
@@ -369,23 +370,31 @@ export async function runCompanyCampaignPass(acesso: Acesso): Promise<void> {
       await dispatchNext(acesso, campaign);
     } catch (error) {
       logger.error(
-        { err: error, empresaId: acesso.empresaId, campaignId: campaign.id },
+        { empresaId: acesso.empresaId, campaignId: campaign.id, ...resumoDoErro(error) },
         "Erro no disparo automático",
       );
     }
   }
 }
 
-/** One dispatch pass over every active company, each in its own system context. */
+/**
+ * One dispatch pass over every active company, each in its own system context. Only the
+ * company of the WhatsApp channel sends: the others would use the environment's number.
+ */
 export async function runCampaignPass(): Promise<void> {
   const empresas = await plataforma((tx) =>
     tx.select({ id: empresasTable.id }).from(empresasTable).where(eq(empresasTable.situacao, "ativa")),
   );
   for (const empresa of empresas) {
     try {
-      await runCompanyCampaignPass(acessoSistema(empresa.id));
+      const acesso = acessoSistema(empresa.id);
+      if (!(await empresaTemCanal(acesso, "whatsapp"))) {
+        logger.warn({ empresaId: empresa.id }, "Empresa sem canal de WhatsApp: campanhas não disparadas");
+        continue;
+      }
+      await runCompanyCampaignPass(acesso);
     } catch (error) {
-      logger.error({ err: error, empresaId: empresa.id }, "Erro no disparo automático da empresa");
+      logger.error({ empresaId: empresa.id, ...resumoDoErro(error) }, "Erro no disparo automático da empresa");
     }
   }
 }
