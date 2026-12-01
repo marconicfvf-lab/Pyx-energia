@@ -19,7 +19,6 @@ import { dependenciasReais, type Dependencias } from "./dependencias";
 export function criarApp(deps?: Partial<Dependencias>): Express {
   const dependencias: Dependencias = { ...dependenciasReais(), ...deps };
   const app: Express = express();
-  app.locals["dependencias"] = dependencias;
 
   app.use(
     pinoHttp({

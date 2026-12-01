@@ -29,7 +29,10 @@ export const env = {
   cronSecret: str("CRON_SECRET"),
   /** Directory with the built SPA; empty means the API serves no static files. */
   staticDir: str("STATIC_DIR"),
-  /** E-mails (verificados no Clerk) que viram super administradores no primeiro acesso. */
+  /**
+   * E-mails (verificados no Clerk) que são super administradores: fonte da verdade contínua,
+   * conferida a cada acesso; quem sai da lista perde o papel.
+   */
   superAdminEmails: lista("SUPER_ADMIN_EMAILS"),
   /** Slug da empresa padrão; vazio usa a única empresa existente, se houver só uma. */
   empresaPadraoSlug: str("EMPRESA_PADRAO_SLUG"),

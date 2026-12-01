@@ -107,6 +107,16 @@ describe("acesso às rotas de dados", () => {
     expect(usuario).toBeDefined();
   });
 
+  it("id acima do limite de integer do banco é recusado antes da consulta, sem erro 500", async () => {
+    const admin = app.comoUsuario("admin_a");
+    for (const rota of ["/api/conversations/2147483648", "/api/campaigns/2147483648/contacts"]) {
+      const res = await admin.get(rota);
+      expect({ rota, status: res.status }).toEqual({ rota, status: 400 });
+    }
+    const limite = await admin.get("/api/conversations/2147483647");
+    expect(limite.status).toBe(404);
+  });
+
   it("administrador da empresa A lista só os leads de A", async () => {
     const res = await app.comoUsuario("admin_a").get("/api/leads");
 

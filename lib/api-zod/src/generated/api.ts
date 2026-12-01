@@ -464,11 +464,12 @@ export const ListConversationsResponse = zod.array(ListConversationsResponseItem
 /**
  * @summary Get a conversation with its messages
  */
+export const getConversationPathIdMax = 2147483647;
 
 
 
 export const GetConversationParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(getConversationPathIdMax)
 })
 
 export const GetConversationResponse = zod.object({
@@ -500,11 +501,12 @@ export const GetConversationResponse = zod.object({
 /**
  * @summary Toggle the agent or hand the conversation to a human
  */
+export const updateConversationPathIdMax = 2147483647;
 
 
 
 export const UpdateConversationParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(updateConversationPathIdMax)
 })
 
 export const UpdateConversationBody = zod.object({
@@ -530,11 +532,12 @@ export const UpdateConversationResponse = zod.object({
 /**
  * @summary Send a message as a human operator
  */
+export const sendConversationMessagePathIdMax = 2147483647;
 
 
 
 export const SendConversationMessageParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(sendConversationMessagePathIdMax)
 })
 
 
@@ -620,11 +623,12 @@ export const CreateCampaignResponse = zod.object({
 /**
  * @summary Update campaign settings or status
  */
+export const updateCampaignPathIdMax = 2147483647;
 
 
 
 export const UpdateCampaignParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(updateCampaignPathIdMax)
 })
 
 export const updateCampaignBodyNameMin = 2;
@@ -670,11 +674,12 @@ export const UpdateCampaignResponse = zod.object({
 /**
  * @summary List campaign contacts
  */
+export const listCampaignContactsPathIdMax = 2147483647;
 
 
 
 export const ListCampaignContactsParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(listCampaignContactsPathIdMax)
 })
 
 export const ListCampaignContactsResponseItem = zod.object({
@@ -697,11 +702,12 @@ export const ListCampaignContactsResponse = zod.array(ListCampaignContactsRespon
 /**
  * @summary Import a contact list (CSV text or rows)
  */
+export const importCampaignContactsPathIdMax = 2147483647;
 
 
 
 export const ImportCampaignContactsParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(importCampaignContactsPathIdMax)
 })
 
 
@@ -732,11 +738,12 @@ export const ImportCampaignContactsResponse = zod.object({
  * Respects the daily limit, the minimum interval, the business-hours window and the opt-out list.
  * @summary Send the next batch of campaign messages
  */
+export const dispatchCampaignPathIdMax = 2147483647;
 
 
 
 export const DispatchCampaignParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(dispatchCampaignPathIdMax)
 })
 
 export const DispatchCampaignResponse = zod.object({
@@ -827,11 +834,12 @@ export const ListMembrosResponse = zod.array(ListMembrosResponseItem)
 /**
  * @summary Change the profile or the active flag of a member (administrators only)
  */
+export const updateMembroPathIdMax = 2147483647;
 
 
 
 export const UpdateMembroParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(updateMembroPathIdMax)
 })
 
 export const UpdateMembroBody = zod.object({
@@ -887,11 +895,12 @@ export const CreateConviteResponse = zod.object({
 /**
  * @summary Revoke a pending invitation (administrators only)
  */
+export const revokeConvitePathIdMax = 2147483647;
 
 
 
 export const RevokeConviteParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(revokeConvitePathIdMax)
 })
 
 export const RevokeConviteResponse = zod.void()
@@ -1047,11 +1056,12 @@ export const CreatePlataformaEmpresaResponse = zod.object({
 /**
  * @summary Change status, plan or subscription expiry of a company (super administrators only)
  */
+export const updatePlataformaEmpresaPathIdMax = 2147483647;
 
 
 
 export const UpdatePlataformaEmpresaParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(updatePlataformaEmpresaPathIdMax)
 })
 
 
@@ -1131,11 +1141,12 @@ export const CreatePlataformaPlanoResponse = zod.object({
 /**
  * @summary Change a plan name or limits (super administrators only)
  */
+export const updatePlataformaPlanoPathIdMax = 2147483647;
 
 
 
 export const UpdatePlataformaPlanoParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(updatePlataformaPlanoPathIdMax)
 })
 
 export const updatePlataformaPlanoBodyNomeMin = 2;

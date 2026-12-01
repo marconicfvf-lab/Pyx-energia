@@ -23,6 +23,7 @@ export interface Acesso {
   readonly perfil: PerfilDeContexto;
   readonly usuarioId: number | null;
   readonly membroId: number | null;
+  /** Toda consulta precisa ser aguardada dentro de `fn`: depois dela o contexto e a transação acabam. */
   run<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
 }
 

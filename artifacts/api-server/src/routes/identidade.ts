@@ -181,5 +181,9 @@ export function criarRotasDeIdentidade(deps: Dependencias): IRouter {
     res.json(await alterarAjustes(acessoDe(req), mudanca));
   });
 
+  router.use(["/membros", "/convites", "/empresa"], (_req, res) => {
+    responderErro(res, 404, "nao_encontrado");
+  });
+
   return router;
 }

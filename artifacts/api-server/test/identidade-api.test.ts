@@ -271,6 +271,45 @@ describe("convites e membros", () => {
   });
 });
 
+describe("rotas de identidade sem tratador", () => {
+  it("método ou caminho sem tratador sob /membros, /convites e /empresa responde 404 e autentica uma vez só", async () => {
+    const { default: request } = await import("supertest");
+    const { criarApp } = await import("../src/app");
+    const { clerkFalso } = await import("./apoio");
+    let chamadas = 0;
+    const agente = request(
+      criarApp({
+        autenticar: () => {
+          chamadas++;
+          return "admin_a";
+        },
+        clerk: clerkFalso(),
+      }),
+    );
+    const casos: Array<["get" | "post" | "put" | "delete", string]> = [
+      ["delete", `/api/membros/${membroVendedorA}`],
+      ["post", "/api/membros"],
+      ["get", "/api/membros/abc/xyz"],
+      ["put", "/api/convites/1"],
+      ["get", "/api/convites/1/extra"],
+      ["delete", "/api/empresa"],
+      ["get", "/api/empresa/outra"],
+    ];
+    for (const [metodo, rota] of casos) {
+      chamadas = 0;
+      const res = await agente[metodo](rota).set("X-Empresa-Id", String(empresaA)).send({});
+      expect({ rota: `${metodo} ${rota}`, status: res.status, erro: res.body.erro, chamadas }).toEqual({
+        rota: `${metodo} ${rota}`,
+        status: 404,
+        erro: "nao_encontrado",
+        chamadas: 1,
+      });
+    }
+    const [membro] = await consultar("select ativo from membros where id = $1", [membroVendedorA]);
+    expect(membro.ativo).toBe(true);
+  });
+});
+
 describe("PATCH /membros/:id", () => {
   async function empresaCom(slug: string, perfis: Array<[string, "administrador" | "vendedor"]>, limite: number | null = null) {
     const empresa = await empresaComPlano(slug, limite);

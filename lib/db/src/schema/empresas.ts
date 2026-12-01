@@ -84,5 +84,12 @@ export const empresaIdColuna = () =>
     .default(sql`coalesce(app.empresa_id(), app.empresa_padrao())`)
     .references(() => empresasTable.id);
 
+/** Para as tabelas novas (fase 1B): só o código novo grava nelas, sempre com contexto. */
+export const empresaIdColunaDoContexto = () =>
+  integer("empresa_id")
+    .notNull()
+    .default(sql`app.empresa_id()`)
+    .references(() => empresasTable.id);
+
 export type Plano = typeof planosTable.$inferSelect;
 export type Empresa = typeof empresasTable.$inferSelect;
