@@ -352,6 +352,14 @@ O passo a passo técnico da publicação está em `DEPLOY.md`, seção "Antes de
 
 ### Para a 1B (cadastros e CRM)
 
+Acertos herdados da 1A, para a primeira tarefa da 1B:
+
+- O tratador central de erros responde "erro interno" também para erros do cliente (corpo em formato inválido, corpo grande demais). Deve respeitar o código 4xx do próprio erro, sem registrar como falha.
+- O cabeçalho de isolamento (`Content-Security-Policy: sandbox`) nos arquivos de cliente pode impedir o PDF de abrir dentro do painel em alguns navegadores. Não enviar esse cabeçalho para PDF, manter para os demais tipos, e conferir em navegador na 1C.
+- Limite máximo de id também nas rotas de leads e documentos (hoje um id absurdo responde erro interno).
+
+Demais pontos:
+
 - Tabelas novas usam como padrão de `empresa_id` só a empresa do contexto, sem a queda provisória para a empresa padrão (a função de coluna já existe).
 - Acrescentar à lista de permissão da auditoria os campos novos que precisam aparecer com valor (margem, piso de spread, responsável, situação do cliente).
 - O funil de 6 etapas mexe nas etapas que o robô usa. Os fluxos do robô estão presos em testes desde a 1A; qualquer asserção que mudar precisa ser decisão consciente.
