@@ -316,10 +316,8 @@ export async function handleInbound(acesso: Acesso, input: {
     return atual;
   });
 
-  // Empresa suspensa: a mensagem do cliente fica registrada, mas o robô não responde.
-  if (!(await empresaEstaAtiva(acesso.empresaId))) {
-    return { conversation, reply: null, handoff: false, leadId: conversation.leadId };
-  }
+  // Empresa suspensa: a mensagem fica registrada e o descadastro vale, mas o robô não responde.
+  const ativa = await empresaEstaAtiva(acesso.empresaId);
 
   if (phone && (await isOptOutMessage(input.text))) {
     const reply = "Tudo bem, não vamos mais te enviar mensagens. Obrigado!";
@@ -329,11 +327,14 @@ export async function handleInbound(acesso: Acesso, input: {
         .update(conversationsTable)
         .set({ botEnabled: false, status: "encerrada" })
         .where(eq(conversationsTable.id, conversation.id));
-      await gravarMensagem(tx, conversation.id, "saida", reply, { fromAgent: true });
+      if (ativa) await gravarMensagem(tx, conversation.id, "saida", reply, { fromAgent: true });
     });
+    if (!ativa) return { conversation, reply: null, handoff: false, leadId: conversation.leadId };
     if (input.channel === "whatsapp") await sendWhatsApp(phone, reply);
     return { conversation, reply, handoff: false, leadId: conversation.leadId };
   }
+
+  if (!ativa) return { conversation, reply: null, handoff: false, leadId: conversation.leadId };
 
   const { lead, historyForContext } = await acesso.run(async (tx) => ({
     lead: await ensureLead(

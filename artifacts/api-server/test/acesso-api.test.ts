@@ -275,6 +275,33 @@ describe("canais sem usuário logado", () => {
     ]);
   });
 
+  it("empresa suspensa: SAIR registra o descadastro sem resposta do robô", async () => {
+    const telefone = "5581999991202";
+    await consultar("update empresas set situacao = 'suspensa' where id = $1", [empresaA]);
+    try {
+      const res = await app.anonimo.post("/api/webhooks/whatsapp?token=teste").send({
+        event: "messages.upsert",
+        data: {
+          key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false },
+          pushName: "Ana Teste",
+          message: { conversation: "SAIR" },
+        },
+      });
+
+      expect(res.status).toBe(200);
+    } finally {
+      await consultar("update empresas set situacao = 'ativa' where id = $1", [empresaA]);
+    }
+    expect(await consultar("select empresa_id from opt_outs where phone = $1", [telefone])).toEqual([
+      { empresa_id: empresaA },
+    ]);
+    const mensagens = await consultar(
+      "select m.direction from messages m join conversations c on c.id = m.conversation_id where c.contact_key = $1",
+      [telefone],
+    );
+    expect(mensagens).toEqual([{ direction: "entrada" }]);
+  });
+
   it("o disparo de campanhas percorre as empresas ativas, cada uma no seu contexto", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(MEIO_DIA);
