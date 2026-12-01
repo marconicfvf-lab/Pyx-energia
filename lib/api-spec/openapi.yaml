@@ -16,6 +16,8 @@ tags:
   - name: campaigns
   - name: chat
   - name: webhooks
+  - name: identidade
+  - name: plataforma
 paths:
   /healthz:
     get:
@@ -452,6 +454,244 @@ paths:
               schema: { $ref: "#/components/schemas/DispatchResult" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /eu:
+    get:
+      operationId: getEu
+      tags: [identidade]
+      summary: Current user, memberships and active company
+      description: Requires login only. `empresaAtiva` is null when the active company cannot be resolved (no membership, no or invalid `X-Empresa-Id`, suspended company).
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Eu" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /membros:
+    get:
+      operationId: listMembros
+      tags: [identidade]
+      summary: List the active company members (administrators only)
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Members
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Membro" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /membros/{id}:
+    patch:
+      operationId: updateMembro
+      tags: [identidade]
+      summary: Change the profile or the active flag of a member (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MembroUpdate" }
+      responses:
+        "200":
+          description: Updated member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Membro" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /convites:
+    get:
+      operationId: listConvites
+      tags: [identidade]
+      summary: List pending invitations (administrators only)
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Pending invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Convite" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createConvite
+      tags: [identidade]
+      summary: Invite a person to the company (administrators only)
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConviteInput" }
+      responses:
+        "201":
+          description: Created invitation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConviteCriado" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /convites/{id}:
+    delete:
+      operationId: revokeConvite
+      tags: [identidade]
+      summary: Revoke a pending invitation (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /empresa:
+    patch:
+      operationId: updateEmpresa
+      tags: [identidade]
+      summary: Change the brand and the settings of the active company (administrators only)
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmpresaUpdate" }
+      responses:
+        "200":
+          description: Updated company settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmpresaAjustes" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /plataforma/empresas:
+    get:
+      operationId: listPlataformaEmpresas
+      tags: [plataforma]
+      summary: List companies with plan, status and usage (super administrators only)
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EmpresaDaPlataforma" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createPlataformaEmpresa
+      tags: [plataforma]
+      summary: Create a company and invite its first administrator (super administrators only)
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmpresaNova" }
+      responses:
+        "201":
+          description: Created company
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmpresaCriada" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /plataforma/empresas/{id}:
+    patch:
+      operationId: updatePlataformaEmpresa
+      tags: [plataforma]
+      summary: Change status, plan or subscription expiry of a company (super administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmpresaDaPlataformaUpdate" }
+      responses:
+        "200":
+          description: Updated company
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmpresaDaPlataforma" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /plataforma/planos:
+    get:
+      operationId: listPlataformaPlanos
+      tags: [plataforma]
+      summary: List plans (super administrators only)
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Plano" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createPlataformaPlano
+      tags: [plataforma]
+      summary: Create a plan (super administrators only)
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanoNovo" }
+      responses:
+        "201":
+          description: Created plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plano" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /plataforma/planos/{id}:
+    patch:
+      operationId: updatePlataformaPlano
+      tags: [plataforma]
+      summary: Change a plan name or limits (super administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanoUpdate" }
+      responses:
+        "200":
+          description: Updated plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plano" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 components:
   securitySchemes:
     clerkSession:
@@ -482,6 +722,16 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     BadRequest:
       description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Not allowed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Conflict with the current state
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -844,3 +1094,204 @@ components:
       required: [error]
       properties:
         error: { type: string }
+        erro: { type: string }
+    Perfil:
+      type: string
+      enum: [administrador, vendedor, gerador, cliente]
+    Marca:
+      type: object
+      additionalProperties: false
+      required: [nomeExibicao, corPrimaria, corFundo, corDestaque, feitoComPyx]
+      properties:
+        nomeExibicao: { type: string, minLength: 1, maxLength: 120 }
+        corPrimaria: { type: string, pattern: "^#[0-9A-Fa-f]{6}$" }
+        corFundo: { type: string, pattern: "^#[0-9A-Fa-f]{6}$" }
+        corDestaque: { type: string, pattern: "^#[0-9A-Fa-f]{6}$" }
+        feitoComPyx: { type: boolean }
+    Configuracoes:
+      type: object
+      additionalProperties: false
+      required: [estadosAtendidos, diasLeadParado, origensLead, motivosPerda, validadeConviteDias]
+      properties:
+        estadosAtendidos:
+          type: array
+          maxItems: 27
+          items: { $ref: "#/components/schemas/BrazilState" }
+        diasLeadParado: { type: integer, minimum: 1, maximum: 365 }
+        origensLead:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 80 }
+        motivosPerda:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 80 }
+        validadeConviteDias: { type: integer, minimum: 1, maximum: 90 }
+    Eu:
+      type: object
+      required: [usuario, vinculos, empresaAtiva]
+      properties:
+        usuario:
+          type: object
+          required: [id, email, nome, superAdmin]
+          properties:
+            id: { type: integer }
+            email: { type: string }
+            nome: { type: ["string", "null"] }
+            superAdmin: { type: boolean }
+        vinculos:
+          type: array
+          items:
+            type: object
+            required: [empresaId, empresaNome, perfil, situacao, assinaturaVencida]
+            properties:
+              empresaId: { type: integer }
+              empresaNome: { type: string }
+              perfil: { $ref: "#/components/schemas/Perfil" }
+              situacao: { type: string, enum: [ativa, suspensa] }
+              assinaturaVencida: { type: boolean }
+        empresaAtiva:
+          oneOf:
+            - type: object
+              required: [id, nome, marca, configuracoes, perfil, somenteLeitura]
+              properties:
+                id: { type: integer }
+                nome: { type: string }
+                marca: { $ref: "#/components/schemas/Marca" }
+                configuracoes:
+                  oneOf:
+                    - $ref: "#/components/schemas/Configuracoes"
+                    - type: "null"
+                perfil: { $ref: "#/components/schemas/Perfil" }
+                somenteLeitura: { type: boolean }
+            - type: "null"
+    Membro:
+      type: object
+      required: [id, usuarioId, nome, email, perfil, ativo, criadoEm]
+      properties:
+        id: { type: integer }
+        usuarioId: { type: integer }
+        nome: { type: ["string", "null"] }
+        email: { type: string }
+        perfil: { $ref: "#/components/schemas/Perfil" }
+        ativo: { type: boolean }
+        criadoEm: { type: string, format: date-time }
+    MembroUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        perfil: { $ref: "#/components/schemas/Perfil" }
+        ativo: { type: boolean }
+    Convite:
+      type: object
+      required: [id, email, perfil, expiraEm, criadoEm]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        perfil: { $ref: "#/components/schemas/Perfil" }
+        expiraEm: { type: string, format: date-time }
+        criadoEm: { type: string, format: date-time }
+    ConviteInput:
+      type: object
+      additionalProperties: false
+      required: [email, perfil]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        perfil: { $ref: "#/components/schemas/Perfil" }
+    ConviteCriado:
+      type: object
+      required: [id, email, perfil, expiraEm, link]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        perfil: { $ref: "#/components/schemas/Perfil" }
+        expiraEm: { type: string, format: date-time }
+        link: { type: ["string", "null"] }
+    EmpresaUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        marca: { $ref: "#/components/schemas/Marca" }
+        configuracoes: { $ref: "#/components/schemas/Configuracoes" }
+    EmpresaAjustes:
+      type: object
+      required: [marca, configuracoes]
+      properties:
+        marca: { $ref: "#/components/schemas/Marca" }
+        configuracoes: { $ref: "#/components/schemas/Configuracoes" }
+    Plano:
+      type: object
+      required: [id, nome, limiteUsuarios, limiteClientes, limiteMensagensMes, criadoEm]
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        limiteUsuarios: { type: ["integer", "null"] }
+        limiteClientes: { type: ["integer", "null"] }
+        limiteMensagensMes: { type: ["integer", "null"] }
+        criadoEm: { type: string, format: date-time }
+    PlanoNovo:
+      type: object
+      additionalProperties: false
+      required: [nome]
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 80 }
+        limiteUsuarios: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+        limiteClientes: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+        limiteMensagensMes: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+    PlanoUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 80 }
+        limiteUsuarios: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+        limiteClientes: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+        limiteMensagensMes: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+    EmpresaDaPlataforma:
+      type: object
+      required: [id, nome, slug, situacao, plano, assinaturaVenceEm, uso]
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        slug: { type: string }
+        situacao: { type: string, enum: [ativa, suspensa] }
+        plano:
+          type: object
+          required: [id, nome]
+          properties:
+            id: { type: integer }
+            nome: { type: string }
+        assinaturaVenceEm: { type: ["string", "null"], format: date-time }
+        uso:
+          type: object
+          required: [usuarios, leads]
+          properties:
+            usuarios: { type: integer }
+            leads: { type: integer }
+    EmpresaNova:
+      type: object
+      additionalProperties: false
+      required: [nome, slug, planoId, administradorEmail]
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        slug: { type: string, minLength: 1, maxLength: 63, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" }
+        planoId: { type: integer, minimum: 1 }
+        administradorEmail: { type: string, format: email, maxLength: 254 }
+    EmpresaCriada:
+      type: object
+      required: [empresa, convite]
+      properties:
+        empresa: { $ref: "#/components/schemas/EmpresaDaPlataforma" }
+        convite:
+          type: object
+          required: [id, expiraEm, link]
+          properties:
+            id: { type: integer }
+            expiraEm: { type: string, format: date-time }
+            link: { type: ["string", "null"] }
+    EmpresaDaPlataformaUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        situacao: { type: string, enum: [ativa, suspensa] }
+        planoId: { type: integer, minimum: 1 }
+        assinaturaVenceEm: { type: ["string", "null"], format: date-time }

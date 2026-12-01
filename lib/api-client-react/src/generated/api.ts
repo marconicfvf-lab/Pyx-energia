@@ -28,17 +28,29 @@ import type {
   CampaignUpdate,
   ChatMessageInput,
   ChatMessageResponse,
+  ConflictResponse,
   Contact,
   ContactImportInput,
   ContactImportResult,
   Conversation,
   ConversationDetail,
   ConversationUpdate,
+  Convite,
+  ConviteCriado,
+  ConviteInput,
   DashboardKpis,
   DispatchResult,
+  EmpresaAjustes,
+  EmpresaCriada,
+  EmpresaDaPlataforma,
+  EmpresaDaPlataformaUpdate,
+  EmpresaNova,
+  EmpresaUpdate,
+  Eu,
   FollowUpTask,
   FollowUpTaskInput,
   FollowUpTaskUpdate,
+  ForbiddenResponse,
   HealthStatus,
   Lead,
   LeadDetail,
@@ -46,9 +58,14 @@ import type {
   LeadUpdate,
   ListConversationsParams,
   ListLeadsParams,
+  Membro,
+  MembroUpdate,
   Message,
   MessageInput,
   NotFoundResponse,
+  Plano,
+  PlanoNovo,
+  PlanoUpdate,
   UnauthorizedResponse,
   WebhookAck,
   WhatsappWebhookParams,
@@ -2014,5 +2031,1084 @@ export const useDispatchCampaign = <TError = ErrorType<UnauthorizedResponse | No
         TContext
       > => {
       return useMutation(getDispatchCampaignMutationOptions(options));
+    }
+
+export const getGetEuUrl = () => {
+
+
+
+
+  return `/api/eu`
+}
+
+/**
+ * Requires login only. `empresaAtiva` is null when the active company cannot be resolved (no membership, no or invalid `X-Empresa-Id`, suspended company).
+ * @summary Current user, memberships and active company
+ */
+export const getEu = async ( options?: Parameters<typeof customFetch>[1]): Promise<Eu> => {
+
+  return customFetch<Eu>(getGetEuUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEuQueryKey = () => {
+    return [
+    `/api/eu`
+    ] as const;
+    }
+
+
+export const getGetEuQueryOptions = <TData = Awaited<ReturnType<typeof getEu>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEu>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEuQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEu>>> = ({ signal }) => getEu({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEu>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetEuQueryResult = NonNullable<Awaited<ReturnType<typeof getEu>>>
+export type GetEuQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * @summary Current user, memberships and active company
+ */
+
+export function useGetEu<TData = Awaited<ReturnType<typeof getEu>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEu>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetEuQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListMembrosUrl = () => {
+
+
+
+
+  return `/api/membros`
+}
+
+/**
+ * @summary List the active company members (administrators only)
+ */
+export const listMembros = async ( options?: Parameters<typeof customFetch>[1]): Promise<Membro[]> => {
+
+  return customFetch<Membro[]>(getListMembrosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMembrosQueryKey = () => {
+    return [
+    `/api/membros`
+    ] as const;
+    }
+
+
+export const getListMembrosQueryOptions = <TData = Awaited<ReturnType<typeof listMembros>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMembros>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMembrosQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMembros>>> = ({ signal }) => listMembros({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMembros>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMembrosQueryResult = NonNullable<Awaited<ReturnType<typeof listMembros>>>
+export type ListMembrosQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List the active company members (administrators only)
+ */
+
+export function useListMembros<TData = Awaited<ReturnType<typeof listMembros>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMembros>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMembrosQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateMembroUrl = (id: number,) => {
+
+
+
+
+  return `/api/membros/${id}`
+}
+
+/**
+ * @summary Change the profile or the active flag of a member (administrators only)
+ */
+export const updateMembro = async (id: number,
+    membroUpdate: MembroUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Membro> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Membro>(getUpdateMembroUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(membroUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateMembroMutationKey = () => ['updateMembro'] as const;
+
+export const getUpdateMembroMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMembro>>, TError,UpdateMembroMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMembro>>, TError,UpdateMembroMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMembroMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMembro>>, UpdateMembroMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateMembro(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMembroMutationResult = NonNullable<Awaited<ReturnType<typeof updateMembro>>>
+    export type UpdateMembroMutationBody = BodyType<MembroUpdate>
+    export type UpdateMembroMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type UpdateMembroMutationVariables = {id: number;data: BodyType<MembroUpdate>}
+
+    /**
+ * @summary Change the profile or the active flag of a member (administrators only)
+ */
+export const useUpdateMembro = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMembro>>, TError,UpdateMembroMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMembro>>,
+        TError,
+        UpdateMembroMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMembroMutationOptions(options));
+    }
+
+export const getListConvitesUrl = () => {
+
+
+
+
+  return `/api/convites`
+}
+
+/**
+ * @summary List pending invitations (administrators only)
+ */
+export const listConvites = async ( options?: Parameters<typeof customFetch>[1]): Promise<Convite[]> => {
+
+  return customFetch<Convite[]>(getListConvitesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConvitesQueryKey = () => {
+    return [
+    `/api/convites`
+    ] as const;
+    }
+
+
+export const getListConvitesQueryOptions = <TData = Awaited<ReturnType<typeof listConvites>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConvites>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConvitesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConvites>>> = ({ signal }) => listConvites({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConvites>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConvitesQueryResult = NonNullable<Awaited<ReturnType<typeof listConvites>>>
+export type ListConvitesQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List pending invitations (administrators only)
+ */
+
+export function useListConvites<TData = Awaited<ReturnType<typeof listConvites>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConvites>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConvitesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateConviteUrl = () => {
+
+
+
+
+  return `/api/convites`
+}
+
+/**
+ * @summary Invite a person to the company (administrators only)
+ */
+export const createConvite = async (conviteInput: ConviteInput, options?: Parameters<typeof customFetch>[1]): Promise<ConviteCriado> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ConviteCriado>(getCreateConviteUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(conviteInput)
+  }
+);}
+
+
+
+
+
+export const getCreateConviteMutationKey = () => ['createConvite'] as const;
+
+export const getCreateConviteMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createConvite>>, TError,CreateConviteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createConvite>>, TError,CreateConviteMutationVariables, TContext> => {
+
+const mutationKey = getCreateConviteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createConvite>>, CreateConviteMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createConvite(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateConviteMutationResult = NonNullable<Awaited<ReturnType<typeof createConvite>>>
+    export type CreateConviteMutationBody = BodyType<ConviteInput>
+    export type CreateConviteMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>
+    export type CreateConviteMutationVariables = {data: BodyType<ConviteInput>}
+
+    /**
+ * @summary Invite a person to the company (administrators only)
+ */
+export const useCreateConvite = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createConvite>>, TError,CreateConviteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createConvite>>,
+        TError,
+        CreateConviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateConviteMutationOptions(options));
+    }
+
+export const getRevokeConviteUrl = (id: number,) => {
+
+
+
+
+  return `/api/convites/${id}`
+}
+
+/**
+ * @summary Revoke a pending invitation (administrators only)
+ */
+export const revokeConvite = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeConviteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeConviteMutationKey = () => ['revokeConvite'] as const;
+
+export const getRevokeConviteMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeConvite>>, TError,RevokeConviteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeConvite>>, TError,RevokeConviteMutationVariables, TContext> => {
+
+const mutationKey = getRevokeConviteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeConvite>>, RevokeConviteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeConvite(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeConviteMutationResult = NonNullable<Awaited<ReturnType<typeof revokeConvite>>>
+
+    export type RevokeConviteMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type RevokeConviteMutationVariables = {id: number}
+
+    /**
+ * @summary Revoke a pending invitation (administrators only)
+ */
+export const useRevokeConvite = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeConvite>>, TError,RevokeConviteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeConvite>>,
+        TError,
+        RevokeConviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeConviteMutationOptions(options));
+    }
+
+export const getUpdateEmpresaUrl = () => {
+
+
+
+
+  return `/api/empresa`
+}
+
+/**
+ * @summary Change the brand and the settings of the active company (administrators only)
+ */
+export const updateEmpresa = async (empresaUpdate: EmpresaUpdate, options?: Parameters<typeof customFetch>[1]): Promise<EmpresaAjustes> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EmpresaAjustes>(getUpdateEmpresaUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(empresaUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateEmpresaMutationKey = () => ['updateEmpresa'] as const;
+
+export const getUpdateEmpresaMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEmpresa>>, TError,UpdateEmpresaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateEmpresa>>, TError,UpdateEmpresaMutationVariables, TContext> => {
+
+const mutationKey = getUpdateEmpresaMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEmpresa>>, UpdateEmpresaMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateEmpresa(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateEmpresaMutationResult = NonNullable<Awaited<ReturnType<typeof updateEmpresa>>>
+    export type UpdateEmpresaMutationBody = BodyType<EmpresaUpdate>
+    export type UpdateEmpresaMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>
+    export type UpdateEmpresaMutationVariables = {data: BodyType<EmpresaUpdate>}
+
+    /**
+ * @summary Change the brand and the settings of the active company (administrators only)
+ */
+export const useUpdateEmpresa = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEmpresa>>, TError,UpdateEmpresaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateEmpresa>>,
+        TError,
+        UpdateEmpresaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateEmpresaMutationOptions(options));
+    }
+
+export const getListPlataformaEmpresasUrl = () => {
+
+
+
+
+  return `/api/plataforma/empresas`
+}
+
+/**
+ * @summary List companies with plan, status and usage (super administrators only)
+ */
+export const listPlataformaEmpresas = async ( options?: Parameters<typeof customFetch>[1]): Promise<EmpresaDaPlataforma[]> => {
+
+  return customFetch<EmpresaDaPlataforma[]>(getListPlataformaEmpresasUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlataformaEmpresasQueryKey = () => {
+    return [
+    `/api/plataforma/empresas`
+    ] as const;
+    }
+
+
+export const getListPlataformaEmpresasQueryOptions = <TData = Awaited<ReturnType<typeof listPlataformaEmpresas>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlataformaEmpresas>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlataformaEmpresasQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlataformaEmpresas>>> = ({ signal }) => listPlataformaEmpresas({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlataformaEmpresas>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPlataformaEmpresasQueryResult = NonNullable<Awaited<ReturnType<typeof listPlataformaEmpresas>>>
+export type ListPlataformaEmpresasQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List companies with plan, status and usage (super administrators only)
+ */
+
+export function useListPlataformaEmpresas<TData = Awaited<ReturnType<typeof listPlataformaEmpresas>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlataformaEmpresas>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPlataformaEmpresasQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePlataformaEmpresaUrl = () => {
+
+
+
+
+  return `/api/plataforma/empresas`
+}
+
+/**
+ * @summary Create a company and invite its first administrator (super administrators only)
+ */
+export const createPlataformaEmpresa = async (empresaNova: EmpresaNova, options?: Parameters<typeof customFetch>[1]): Promise<EmpresaCriada> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EmpresaCriada>(getCreatePlataformaEmpresaUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(empresaNova)
+  }
+);}
+
+
+
+
+
+export const getCreatePlataformaEmpresaMutationKey = () => ['createPlataformaEmpresa'] as const;
+
+export const getCreatePlataformaEmpresaMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlataformaEmpresa>>, TError,CreatePlataformaEmpresaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPlataformaEmpresa>>, TError,CreatePlataformaEmpresaMutationVariables, TContext> => {
+
+const mutationKey = getCreatePlataformaEmpresaMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlataformaEmpresa>>, CreatePlataformaEmpresaMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPlataformaEmpresa(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePlataformaEmpresaMutationResult = NonNullable<Awaited<ReturnType<typeof createPlataformaEmpresa>>>
+    export type CreatePlataformaEmpresaMutationBody = BodyType<EmpresaNova>
+    export type CreatePlataformaEmpresaMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>
+    export type CreatePlataformaEmpresaMutationVariables = {data: BodyType<EmpresaNova>}
+
+    /**
+ * @summary Create a company and invite its first administrator (super administrators only)
+ */
+export const useCreatePlataformaEmpresa = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlataformaEmpresa>>, TError,CreatePlataformaEmpresaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPlataformaEmpresa>>,
+        TError,
+        CreatePlataformaEmpresaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePlataformaEmpresaMutationOptions(options));
+    }
+
+export const getUpdatePlataformaEmpresaUrl = (id: number,) => {
+
+
+
+
+  return `/api/plataforma/empresas/${id}`
+}
+
+/**
+ * @summary Change status, plan or subscription expiry of a company (super administrators only)
+ */
+export const updatePlataformaEmpresa = async (id: number,
+    empresaDaPlataformaUpdate: EmpresaDaPlataformaUpdate, options?: Parameters<typeof customFetch>[1]): Promise<EmpresaDaPlataforma> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EmpresaDaPlataforma>(getUpdatePlataformaEmpresaUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(empresaDaPlataformaUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdatePlataformaEmpresaMutationKey = () => ['updatePlataformaEmpresa'] as const;
+
+export const getUpdatePlataformaEmpresaMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaEmpresa>>, TError,UpdatePlataformaEmpresaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaEmpresa>>, TError,UpdatePlataformaEmpresaMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePlataformaEmpresaMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlataformaEmpresa>>, UpdatePlataformaEmpresaMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePlataformaEmpresa(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlataformaEmpresaMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlataformaEmpresa>>>
+    export type UpdatePlataformaEmpresaMutationBody = BodyType<EmpresaDaPlataformaUpdate>
+    export type UpdatePlataformaEmpresaMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UpdatePlataformaEmpresaMutationVariables = {id: number;data: BodyType<EmpresaDaPlataformaUpdate>}
+
+    /**
+ * @summary Change status, plan or subscription expiry of a company (super administrators only)
+ */
+export const useUpdatePlataformaEmpresa = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaEmpresa>>, TError,UpdatePlataformaEmpresaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlataformaEmpresa>>,
+        TError,
+        UpdatePlataformaEmpresaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePlataformaEmpresaMutationOptions(options));
+    }
+
+export const getListPlataformaPlanosUrl = () => {
+
+
+
+
+  return `/api/plataforma/planos`
+}
+
+/**
+ * @summary List plans (super administrators only)
+ */
+export const listPlataformaPlanos = async ( options?: Parameters<typeof customFetch>[1]): Promise<Plano[]> => {
+
+  return customFetch<Plano[]>(getListPlataformaPlanosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlataformaPlanosQueryKey = () => {
+    return [
+    `/api/plataforma/planos`
+    ] as const;
+    }
+
+
+export const getListPlataformaPlanosQueryOptions = <TData = Awaited<ReturnType<typeof listPlataformaPlanos>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlataformaPlanos>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlataformaPlanosQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlataformaPlanos>>> = ({ signal }) => listPlataformaPlanos({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlataformaPlanos>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPlataformaPlanosQueryResult = NonNullable<Awaited<ReturnType<typeof listPlataformaPlanos>>>
+export type ListPlataformaPlanosQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List plans (super administrators only)
+ */
+
+export function useListPlataformaPlanos<TData = Awaited<ReturnType<typeof listPlataformaPlanos>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlataformaPlanos>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPlataformaPlanosQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePlataformaPlanoUrl = () => {
+
+
+
+
+  return `/api/plataforma/planos`
+}
+
+/**
+ * @summary Create a plan (super administrators only)
+ */
+export const createPlataformaPlano = async (planoNovo: PlanoNovo, options?: Parameters<typeof customFetch>[1]): Promise<Plano> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Plano>(getCreatePlataformaPlanoUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(planoNovo)
+  }
+);}
+
+
+
+
+
+export const getCreatePlataformaPlanoMutationKey = () => ['createPlataformaPlano'] as const;
+
+export const getCreatePlataformaPlanoMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlataformaPlano>>, TError,CreatePlataformaPlanoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPlataformaPlano>>, TError,CreatePlataformaPlanoMutationVariables, TContext> => {
+
+const mutationKey = getCreatePlataformaPlanoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlataformaPlano>>, CreatePlataformaPlanoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPlataformaPlano(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePlataformaPlanoMutationResult = NonNullable<Awaited<ReturnType<typeof createPlataformaPlano>>>
+    export type CreatePlataformaPlanoMutationBody = BodyType<PlanoNovo>
+    export type CreatePlataformaPlanoMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>
+    export type CreatePlataformaPlanoMutationVariables = {data: BodyType<PlanoNovo>}
+
+    /**
+ * @summary Create a plan (super administrators only)
+ */
+export const useCreatePlataformaPlano = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlataformaPlano>>, TError,CreatePlataformaPlanoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPlataformaPlano>>,
+        TError,
+        CreatePlataformaPlanoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePlataformaPlanoMutationOptions(options));
+    }
+
+export const getUpdatePlataformaPlanoUrl = (id: number,) => {
+
+
+
+
+  return `/api/plataforma/planos/${id}`
+}
+
+/**
+ * @summary Change a plan name or limits (super administrators only)
+ */
+export const updatePlataformaPlano = async (id: number,
+    planoUpdate: PlanoUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Plano> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Plano>(getUpdatePlataformaPlanoUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(planoUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdatePlataformaPlanoMutationKey = () => ['updatePlataformaPlano'] as const;
+
+export const getUpdatePlataformaPlanoMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaPlano>>, TError,UpdatePlataformaPlanoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaPlano>>, TError,UpdatePlataformaPlanoMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePlataformaPlanoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlataformaPlano>>, UpdatePlataformaPlanoMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePlataformaPlano(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlataformaPlanoMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlataformaPlano>>>
+    export type UpdatePlataformaPlanoMutationBody = BodyType<PlanoUpdate>
+    export type UpdatePlataformaPlanoMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type UpdatePlataformaPlanoMutationVariables = {id: number;data: BodyType<PlanoUpdate>}
+
+    /**
+ * @summary Change a plan name or limits (super administrators only)
+ */
+export const useUpdatePlataformaPlano = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaPlano>>, TError,UpdatePlataformaPlanoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlataformaPlano>>,
+        TError,
+        UpdatePlataformaPlanoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePlataformaPlanoMutationOptions(options));
     }
 

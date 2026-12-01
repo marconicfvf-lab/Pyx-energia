@@ -747,3 +747,425 @@ export const DispatchCampaignResponse = zod.object({
 })
 
 
+/**
+ * Requires login only. `empresaAtiva` is null when the active company cannot be resolved (no membership, no or invalid `X-Empresa-Id`, suspended company).
+ * @summary Current user, memberships and active company
+ */
+export const getEuResponseEmpresaAtivaOneMarcaNomeExibicaoMax = 120;
+
+export const getEuResponseEmpresaAtivaOneMarcaCorPrimariaRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const getEuResponseEmpresaAtivaOneMarcaCorFundoRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const getEuResponseEmpresaAtivaOneMarcaCorDestaqueRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const getEuResponseEmpresaAtivaOneConfiguracoesOneEstadosAtendidosMax = 27;
+
+export const getEuResponseEmpresaAtivaOneConfiguracoesOneDiasLeadParadoMax = 365;
+
+export const getEuResponseEmpresaAtivaOneConfiguracoesOneOrigensLeadItemMax = 80;
+
+export const getEuResponseEmpresaAtivaOneConfiguracoesOneOrigensLeadMax = 50;
+
+export const getEuResponseEmpresaAtivaOneConfiguracoesOneMotivosPerdaItemMax = 80;
+
+export const getEuResponseEmpresaAtivaOneConfiguracoesOneMotivosPerdaMax = 50;
+
+export const getEuResponseEmpresaAtivaOneConfiguracoesOneValidadeConviteDiasMax = 90;
+
+
+
+export const GetEuResponse = zod.object({
+  "usuario": zod.object({
+  "id": zod.number().int(),
+  "email": zod.string(),
+  "nome": zod.string().nullable(),
+  "superAdmin": zod.boolean()
+}),
+  "vinculos": zod.array(zod.object({
+  "empresaId": zod.number().int(),
+  "empresaNome": zod.string(),
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']),
+  "situacao": zod.enum(['ativa', 'suspensa']),
+  "assinaturaVencida": zod.boolean()
+})),
+  "empresaAtiva": zod.union([zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "marca": zod.object({
+  "nomeExibicao": zod.string().min(1).max(getEuResponseEmpresaAtivaOneMarcaNomeExibicaoMax),
+  "corPrimaria": zod.string().regex(getEuResponseEmpresaAtivaOneMarcaCorPrimariaRegExp),
+  "corFundo": zod.string().regex(getEuResponseEmpresaAtivaOneMarcaCorFundoRegExp),
+  "corDestaque": zod.string().regex(getEuResponseEmpresaAtivaOneMarcaCorDestaqueRegExp),
+  "feitoComPyx": zod.boolean()
+}),
+  "configuracoes": zod.union([zod.object({
+  "estadosAtendidos": zod.array(zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO'])).max(getEuResponseEmpresaAtivaOneConfiguracoesOneEstadosAtendidosMax),
+  "diasLeadParado": zod.number().int().min(1).max(getEuResponseEmpresaAtivaOneConfiguracoesOneDiasLeadParadoMax),
+  "origensLead": zod.array(zod.string().min(1).max(getEuResponseEmpresaAtivaOneConfiguracoesOneOrigensLeadItemMax)).max(getEuResponseEmpresaAtivaOneConfiguracoesOneOrigensLeadMax),
+  "motivosPerda": zod.array(zod.string().min(1).max(getEuResponseEmpresaAtivaOneConfiguracoesOneMotivosPerdaItemMax)).max(getEuResponseEmpresaAtivaOneConfiguracoesOneMotivosPerdaMax),
+  "validadeConviteDias": zod.number().int().min(1).max(getEuResponseEmpresaAtivaOneConfiguracoesOneValidadeConviteDiasMax)
+}),zod.null()]),
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']),
+  "somenteLeitura": zod.boolean()
+}),zod.null()])
+})
+
+
+/**
+ * @summary List the active company members (administrators only)
+ */
+export const ListMembrosResponseItem = zod.object({
+  "id": zod.number().int(),
+  "usuarioId": zod.number().int(),
+  "nome": zod.string().nullable(),
+  "email": zod.string(),
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']),
+  "ativo": zod.boolean(),
+  "criadoEm": zod.coerce.date()
+})
+export const ListMembrosResponse = zod.array(ListMembrosResponseItem)
+
+
+/**
+ * @summary Change the profile or the active flag of a member (administrators only)
+ */
+
+
+
+export const UpdateMembroParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const UpdateMembroBody = zod.object({
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']).optional(),
+  "ativo": zod.boolean().optional()
+})
+
+export const UpdateMembroResponse = zod.object({
+  "id": zod.number().int(),
+  "usuarioId": zod.number().int(),
+  "nome": zod.string().nullable(),
+  "email": zod.string(),
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']),
+  "ativo": zod.boolean(),
+  "criadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary List pending invitations (administrators only)
+ */
+export const ListConvitesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "email": zod.string(),
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']),
+  "expiraEm": zod.coerce.date(),
+  "criadoEm": zod.coerce.date()
+})
+export const ListConvitesResponse = zod.array(ListConvitesResponseItem)
+
+
+/**
+ * @summary Invite a person to the company (administrators only)
+ */
+export const createConviteBodyEmailMax = 254;
+
+
+
+export const CreateConviteBody = zod.object({
+  "email": zod.string().email().max(createConviteBodyEmailMax),
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente'])
+})
+
+export const CreateConviteResponse = zod.object({
+  "id": zod.number().int(),
+  "email": zod.string(),
+  "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']),
+  "expiraEm": zod.coerce.date(),
+  "link": zod.string().nullable()
+})
+
+
+/**
+ * @summary Revoke a pending invitation (administrators only)
+ */
+
+
+
+export const RevokeConviteParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const RevokeConviteResponse = zod.void()
+
+
+/**
+ * @summary Change the brand and the settings of the active company (administrators only)
+ */
+export const updateEmpresaBodyMarcaNomeExibicaoMax = 120;
+
+export const updateEmpresaBodyMarcaCorPrimariaRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateEmpresaBodyMarcaCorFundoRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateEmpresaBodyMarcaCorDestaqueRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateEmpresaBodyConfiguracoesEstadosAtendidosMax = 27;
+
+export const updateEmpresaBodyConfiguracoesDiasLeadParadoMax = 365;
+
+export const updateEmpresaBodyConfiguracoesOrigensLeadItemMax = 80;
+
+export const updateEmpresaBodyConfiguracoesOrigensLeadMax = 50;
+
+export const updateEmpresaBodyConfiguracoesMotivosPerdaItemMax = 80;
+
+export const updateEmpresaBodyConfiguracoesMotivosPerdaMax = 50;
+
+export const updateEmpresaBodyConfiguracoesValidadeConviteDiasMax = 90;
+
+
+
+export const UpdateEmpresaBody = zod.object({
+  "marca": zod.object({
+  "nomeExibicao": zod.string().min(1).max(updateEmpresaBodyMarcaNomeExibicaoMax),
+  "corPrimaria": zod.string().regex(updateEmpresaBodyMarcaCorPrimariaRegExp),
+  "corFundo": zod.string().regex(updateEmpresaBodyMarcaCorFundoRegExp),
+  "corDestaque": zod.string().regex(updateEmpresaBodyMarcaCorDestaqueRegExp),
+  "feitoComPyx": zod.boolean()
+}).optional(),
+  "configuracoes": zod.object({
+  "estadosAtendidos": zod.array(zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO'])).max(updateEmpresaBodyConfiguracoesEstadosAtendidosMax),
+  "diasLeadParado": zod.number().int().min(1).max(updateEmpresaBodyConfiguracoesDiasLeadParadoMax),
+  "origensLead": zod.array(zod.string().min(1).max(updateEmpresaBodyConfiguracoesOrigensLeadItemMax)).max(updateEmpresaBodyConfiguracoesOrigensLeadMax),
+  "motivosPerda": zod.array(zod.string().min(1).max(updateEmpresaBodyConfiguracoesMotivosPerdaItemMax)).max(updateEmpresaBodyConfiguracoesMotivosPerdaMax),
+  "validadeConviteDias": zod.number().int().min(1).max(updateEmpresaBodyConfiguracoesValidadeConviteDiasMax)
+}).optional()
+})
+
+export const updateEmpresaResponseMarcaNomeExibicaoMax = 120;
+
+export const updateEmpresaResponseMarcaCorPrimariaRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateEmpresaResponseMarcaCorFundoRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateEmpresaResponseMarcaCorDestaqueRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const updateEmpresaResponseConfiguracoesEstadosAtendidosMax = 27;
+
+export const updateEmpresaResponseConfiguracoesDiasLeadParadoMax = 365;
+
+export const updateEmpresaResponseConfiguracoesOrigensLeadItemMax = 80;
+
+export const updateEmpresaResponseConfiguracoesOrigensLeadMax = 50;
+
+export const updateEmpresaResponseConfiguracoesMotivosPerdaItemMax = 80;
+
+export const updateEmpresaResponseConfiguracoesMotivosPerdaMax = 50;
+
+export const updateEmpresaResponseConfiguracoesValidadeConviteDiasMax = 90;
+
+
+
+export const UpdateEmpresaResponse = zod.object({
+  "marca": zod.object({
+  "nomeExibicao": zod.string().min(1).max(updateEmpresaResponseMarcaNomeExibicaoMax),
+  "corPrimaria": zod.string().regex(updateEmpresaResponseMarcaCorPrimariaRegExp),
+  "corFundo": zod.string().regex(updateEmpresaResponseMarcaCorFundoRegExp),
+  "corDestaque": zod.string().regex(updateEmpresaResponseMarcaCorDestaqueRegExp),
+  "feitoComPyx": zod.boolean()
+}),
+  "configuracoes": zod.object({
+  "estadosAtendidos": zod.array(zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO'])).max(updateEmpresaResponseConfiguracoesEstadosAtendidosMax),
+  "diasLeadParado": zod.number().int().min(1).max(updateEmpresaResponseConfiguracoesDiasLeadParadoMax),
+  "origensLead": zod.array(zod.string().min(1).max(updateEmpresaResponseConfiguracoesOrigensLeadItemMax)).max(updateEmpresaResponseConfiguracoesOrigensLeadMax),
+  "motivosPerda": zod.array(zod.string().min(1).max(updateEmpresaResponseConfiguracoesMotivosPerdaItemMax)).max(updateEmpresaResponseConfiguracoesMotivosPerdaMax),
+  "validadeConviteDias": zod.number().int().min(1).max(updateEmpresaResponseConfiguracoesValidadeConviteDiasMax)
+})
+})
+
+
+/**
+ * @summary List companies with plan, status and usage (super administrators only)
+ */
+export const ListPlataformaEmpresasResponseItem = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "slug": zod.string(),
+  "situacao": zod.enum(['ativa', 'suspensa']),
+  "plano": zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string()
+}),
+  "assinaturaVenceEm": zod.coerce.date().nullable(),
+  "uso": zod.object({
+  "usuarios": zod.number().int(),
+  "leads": zod.number().int()
+})
+})
+export const ListPlataformaEmpresasResponse = zod.array(ListPlataformaEmpresasResponseItem)
+
+
+/**
+ * @summary Create a company and invite its first administrator (super administrators only)
+ */
+export const createPlataformaEmpresaBodyNomeMin = 2;
+export const createPlataformaEmpresaBodyNomeMax = 120;
+
+export const createPlataformaEmpresaBodySlugMax = 63;
+
+
+export const createPlataformaEmpresaBodySlugRegExp = new RegExp('^[a-z0-9]+(-[a-z0-9]+)*$');
+
+export const createPlataformaEmpresaBodyAdministradorEmailMax = 254;
+
+
+
+export const CreatePlataformaEmpresaBody = zod.object({
+  "nome": zod.string().min(createPlataformaEmpresaBodyNomeMin).max(createPlataformaEmpresaBodyNomeMax),
+  "slug": zod.string().min(1).max(createPlataformaEmpresaBodySlugMax).regex(createPlataformaEmpresaBodySlugRegExp),
+  "planoId": zod.number().int().min(1),
+  "administradorEmail": zod.string().email().max(createPlataformaEmpresaBodyAdministradorEmailMax)
+})
+
+export const CreatePlataformaEmpresaResponse = zod.object({
+  "empresa": zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "slug": zod.string(),
+  "situacao": zod.enum(['ativa', 'suspensa']),
+  "plano": zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string()
+}),
+  "assinaturaVenceEm": zod.coerce.date().nullable(),
+  "uso": zod.object({
+  "usuarios": zod.number().int(),
+  "leads": zod.number().int()
+})
+}),
+  "convite": zod.object({
+  "id": zod.number().int(),
+  "expiraEm": zod.coerce.date(),
+  "link": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Change status, plan or subscription expiry of a company (super administrators only)
+ */
+
+
+
+export const UpdatePlataformaEmpresaParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+
+
+
+export const UpdatePlataformaEmpresaBody = zod.object({
+  "situacao": zod.enum(['ativa', 'suspensa']).optional(),
+  "planoId": zod.number().int().min(1).optional(),
+  "assinaturaVenceEm": zod.coerce.date().nullish()
+})
+
+export const UpdatePlataformaEmpresaResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "slug": zod.string(),
+  "situacao": zod.enum(['ativa', 'suspensa']),
+  "plano": zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string()
+}),
+  "assinaturaVenceEm": zod.coerce.date().nullable(),
+  "uso": zod.object({
+  "usuarios": zod.number().int(),
+  "leads": zod.number().int()
+})
+})
+
+
+/**
+ * @summary List plans (super administrators only)
+ */
+export const ListPlataformaPlanosResponseItem = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "limiteUsuarios": zod.number().int().nullable(),
+  "limiteClientes": zod.number().int().nullable(),
+  "limiteMensagensMes": zod.number().int().nullable(),
+  "criadoEm": zod.coerce.date()
+})
+export const ListPlataformaPlanosResponse = zod.array(ListPlataformaPlanosResponseItem)
+
+
+/**
+ * @summary Create a plan (super administrators only)
+ */
+export const createPlataformaPlanoBodyNomeMin = 2;
+export const createPlataformaPlanoBodyNomeMax = 80;
+
+export const createPlataformaPlanoBodyLimiteUsuariosMin = 0;
+export const createPlataformaPlanoBodyLimiteUsuariosMax = 2147483647;
+
+export const createPlataformaPlanoBodyLimiteClientesMin = 0;
+export const createPlataformaPlanoBodyLimiteClientesMax = 2147483647;
+
+export const createPlataformaPlanoBodyLimiteMensagensMesMin = 0;
+export const createPlataformaPlanoBodyLimiteMensagensMesMax = 2147483647;
+
+
+
+export const CreatePlataformaPlanoBody = zod.object({
+  "nome": zod.string().min(createPlataformaPlanoBodyNomeMin).max(createPlataformaPlanoBodyNomeMax),
+  "limiteUsuarios": zod.number().int().min(createPlataformaPlanoBodyLimiteUsuariosMin).max(createPlataformaPlanoBodyLimiteUsuariosMax).nullish(),
+  "limiteClientes": zod.number().int().min(createPlataformaPlanoBodyLimiteClientesMin).max(createPlataformaPlanoBodyLimiteClientesMax).nullish(),
+  "limiteMensagensMes": zod.number().int().min(createPlataformaPlanoBodyLimiteMensagensMesMin).max(createPlataformaPlanoBodyLimiteMensagensMesMax).nullish()
+})
+
+export const CreatePlataformaPlanoResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "limiteUsuarios": zod.number().int().nullable(),
+  "limiteClientes": zod.number().int().nullable(),
+  "limiteMensagensMes": zod.number().int().nullable(),
+  "criadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Change a plan name or limits (super administrators only)
+ */
+
+
+
+export const UpdatePlataformaPlanoParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const updatePlataformaPlanoBodyNomeMin = 2;
+export const updatePlataformaPlanoBodyNomeMax = 80;
+
+export const updatePlataformaPlanoBodyLimiteUsuariosMin = 0;
+export const updatePlataformaPlanoBodyLimiteUsuariosMax = 2147483647;
+
+export const updatePlataformaPlanoBodyLimiteClientesMin = 0;
+export const updatePlataformaPlanoBodyLimiteClientesMax = 2147483647;
+
+export const updatePlataformaPlanoBodyLimiteMensagensMesMin = 0;
+export const updatePlataformaPlanoBodyLimiteMensagensMesMax = 2147483647;
+
+
+
+export const UpdatePlataformaPlanoBody = zod.object({
+  "nome": zod.string().min(updatePlataformaPlanoBodyNomeMin).max(updatePlataformaPlanoBodyNomeMax).optional(),
+  "limiteUsuarios": zod.number().int().min(updatePlataformaPlanoBodyLimiteUsuariosMin).max(updatePlataformaPlanoBodyLimiteUsuariosMax).nullish(),
+  "limiteClientes": zod.number().int().min(updatePlataformaPlanoBodyLimiteClientesMin).max(updatePlataformaPlanoBodyLimiteClientesMax).nullish(),
+  "limiteMensagensMes": zod.number().int().min(updatePlataformaPlanoBodyLimiteMensagensMesMin).max(updatePlataformaPlanoBodyLimiteMensagensMesMax).nullish()
+})
+
+export const UpdatePlataformaPlanoResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "limiteUsuarios": zod.number().int().nullable(),
+  "limiteClientes": zod.number().int().nullable(),
+  "limiteMensagensMes": zod.number().int().nullable(),
+  "criadoEm": zod.coerce.date()
+})
+
+

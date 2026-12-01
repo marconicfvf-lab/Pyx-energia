@@ -465,6 +465,286 @@ export interface DispatchResult {
 
 export interface Error {
   error: string;
+  erro?: string;
+}
+
+export type Perfil = typeof Perfil[keyof typeof Perfil];
+
+
+export const Perfil = {
+  administrador: 'administrador',
+  vendedor: 'vendedor',
+  gerador: 'gerador',
+  cliente: 'cliente',
+} as const;
+
+export interface Marca {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  nomeExibicao: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  corPrimaria: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  corFundo: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  corDestaque: string;
+  feitoComPyx: boolean;
+}
+
+export interface Configuracoes {
+  /** @maxItems 27 */
+  estadosAtendidos: BrazilState[];
+  /**
+     * @minimum 1
+     * @maximum 365
+     */
+  diasLeadParado: number;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  origensLead: string[];
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  motivosPerda: string[];
+  /**
+     * @minimum 1
+     * @maximum 90
+     */
+  validadeConviteDias: number;
+}
+
+export type EuUsuario = {
+  id: number;
+  email: string;
+  /** @nullable */
+  nome: string | null;
+  superAdmin: boolean;
+};
+
+export type EuVinculosItemSituacao = typeof EuVinculosItemSituacao[keyof typeof EuVinculosItemSituacao];
+
+
+export const EuVinculosItemSituacao = {
+  ativa: 'ativa',
+  suspensa: 'suspensa',
+} as const;
+
+export type EuVinculosItem = {
+  empresaId: number;
+  empresaNome: string;
+  perfil: Perfil;
+  situacao: EuVinculosItemSituacao;
+  assinaturaVencida: boolean;
+};
+
+export type EuEmpresaAtiva = {
+  id: number;
+  nome: string;
+  marca: Marca;
+  configuracoes: Configuracoes | null;
+  perfil: Perfil;
+  somenteLeitura: boolean;
+} | null;
+
+export interface Eu {
+  usuario: EuUsuario;
+  vinculos: EuVinculosItem[];
+  empresaAtiva: EuEmpresaAtiva;
+}
+
+export interface Membro {
+  id: number;
+  usuarioId: number;
+  /** @nullable */
+  nome: string | null;
+  email: string;
+  perfil: Perfil;
+  ativo: boolean;
+  criadoEm: string;
+}
+
+export interface MembroUpdate {
+  perfil?: Perfil;
+  ativo?: boolean;
+}
+
+export interface Convite {
+  id: number;
+  email: string;
+  perfil: Perfil;
+  expiraEm: string;
+  criadoEm: string;
+}
+
+export interface ConviteInput {
+  /** @maxLength 254 */
+  email: string;
+  perfil: Perfil;
+}
+
+export interface ConviteCriado {
+  id: number;
+  email: string;
+  perfil: Perfil;
+  expiraEm: string;
+  /** @nullable */
+  link: string | null;
+}
+
+export interface EmpresaUpdate {
+  marca?: Marca;
+  configuracoes?: Configuracoes;
+}
+
+export interface EmpresaAjustes {
+  marca: Marca;
+  configuracoes: Configuracoes;
+}
+
+export interface Plano {
+  id: number;
+  nome: string;
+  /** @nullable */
+  limiteUsuarios: number | null;
+  /** @nullable */
+  limiteClientes: number | null;
+  /** @nullable */
+  limiteMensagensMes: number | null;
+  criadoEm: string;
+}
+
+export interface PlanoNovo {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  nome: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteUsuarios?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteClientes?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteMensagensMes?: number | null;
+}
+
+export interface PlanoUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  nome?: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteUsuarios?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteClientes?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteMensagensMes?: number | null;
+}
+
+export type EmpresaDaPlataformaSituacao = typeof EmpresaDaPlataformaSituacao[keyof typeof EmpresaDaPlataformaSituacao];
+
+
+export const EmpresaDaPlataformaSituacao = {
+  ativa: 'ativa',
+  suspensa: 'suspensa',
+} as const;
+
+export type EmpresaDaPlataformaPlano = {
+  id: number;
+  nome: string;
+};
+
+export type EmpresaDaPlataformaUso = {
+  usuarios: number;
+  leads: number;
+};
+
+export interface EmpresaDaPlataforma {
+  id: number;
+  nome: string;
+  slug: string;
+  situacao: EmpresaDaPlataformaSituacao;
+  plano: EmpresaDaPlataformaPlano;
+  /** @nullable */
+  assinaturaVenceEm: string | null;
+  uso: EmpresaDaPlataformaUso;
+}
+
+export interface EmpresaNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /**
+     * @minLength 1
+     * @maxLength 63
+     * @pattern ^[a-z0-9]+(-[a-z0-9]+)*$
+     */
+  slug: string;
+  /** @minimum 1 */
+  planoId: number;
+  /** @maxLength 254 */
+  administradorEmail: string;
+}
+
+export type EmpresaCriadaConvite = {
+  id: number;
+  expiraEm: string;
+  /** @nullable */
+  link: string | null;
+};
+
+export interface EmpresaCriada {
+  empresa: EmpresaDaPlataforma;
+  convite: EmpresaCriadaConvite;
+}
+
+export type EmpresaDaPlataformaUpdateSituacao = typeof EmpresaDaPlataformaUpdateSituacao[keyof typeof EmpresaDaPlataformaUpdateSituacao];
+
+
+export const EmpresaDaPlataformaUpdateSituacao = {
+  ativa: 'ativa',
+  suspensa: 'suspensa',
+} as const;
+
+export interface EmpresaDaPlataformaUpdate {
+  situacao?: EmpresaDaPlataformaUpdateSituacao;
+  /** @minimum 1 */
+  planoId?: number;
+  /** @nullable */
+  assinaturaVenceEm?: string | null;
 }
 
 /**
@@ -481,6 +761,16 @@ export type NotFoundResponse = Error;
  * Invalid request
  */
 export type BadRequestResponse = Error;
+
+/**
+ * Not allowed
+ */
+export type ForbiddenResponse = Error;
+
+/**
+ * Conflict with the current state
+ */
+export type ConflictResponse = Error;
 
 export type ListLeadsParams = {
 search?: string;
