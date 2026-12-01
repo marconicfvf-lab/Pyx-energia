@@ -67,6 +67,17 @@ describe("aplicarMigracoes", () => {
     expect(await aplicarMigracoes(b.url, { pasta })).toEqual(["0002_c"]);
   });
 
+  it("aborta antes de aplicar qualquer arquivo quando leads pertence a outro papel", async () => {
+    const b = await banco({ ate: "0000_base" });
+    await b.sql.query("alter table leads owner to postgres");
+    await expect(aplicarMigracoes(b.url)).rejects.toThrow(
+      /leads pertence ao papel "postgres".*pyx_dono_teste/,
+    );
+    expect(await migracoesAplicadas(b.url)).toEqual(["0000_base"]);
+    const empresas = await b.sql.query("select to_regclass('public.empresas') as t");
+    expect(empresas.rows[0].t).toBeNull();
+  });
+
   it("desfaz o arquivo inteiro quando uma instrução falha", async () => {
     const pasta = await pastaCom({
       "0000_ruim.sql": "create table boa (id int);--> statement-breakpoint\nselect 1/0;",

@@ -36,6 +36,22 @@ async function listarArquivos(pasta: string): Promise<string[]> {
   return nomes.filter((n) => /^\d{4}_.+\.sql$/.test(n)).sort();
 }
 
+// Migrar com outro papel "funciona" e quebra depois: o código antigo grava sem contexto
+// nas colunas novas e a API não consegue assumir app_pyx nem plataforma_pyx.
+async function exigirDonoDasTabelas(c: pg.Client): Promise<void> {
+  const { rows } = await c.query(
+    `select pg_get_userbyid(relowner) as dono, current_user as atual
+       from pg_class where oid = to_regclass('public.leads')`,
+  );
+  const linha = rows[0] as { dono: string; atual: string } | undefined;
+  if (linha && linha.dono !== linha.atual) {
+    throw new Error(
+      `A tabela leads pertence ao papel "${linha.dono}", mas a migração está rodando como "${linha.atual}". ` +
+        "Rode as migrações com o mesmo papel que é dono das tabelas e que a API usa. Nada foi aplicado.",
+    );
+  }
+}
+
 export async function aplicarMigracoes(
   url: string,
   opcoes: OpcoesMigracao = {},
@@ -51,6 +67,7 @@ export async function aplicarMigracoes(
   return comCliente(url, async (c) => {
     await c.query("select pg_advisory_lock($1)", [CHAVE_BLOQUEIO]);
     try {
+      await exigirDonoDasTabelas(c);
       await c.query(CRIAR_TABELA);
       const feitas = new Set(
         (await c.query("select tag from public.migracoes_aplicadas")).rows.map(
