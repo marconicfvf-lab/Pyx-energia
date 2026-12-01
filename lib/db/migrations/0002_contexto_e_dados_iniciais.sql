@@ -13,7 +13,8 @@ BEGIN
 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;
 --> statement-breakpoint
--- Um papel com o mesmo nome criado antes por outra via não pode ignorar as políticas.
+-- Um papel com o mesmo nome criado antes por outra via não pode ignorar as políticas:
+-- nem por atributo, nem por pertencer a outro papel (herdaria, por exemplo, o dono das tabelas).
 DO $$
 BEGIN
   IF EXISTS (
@@ -22,6 +23,12 @@ BEGIN
       AND (rolsuper OR rolbypassrls OR rolcanlogin OR rolcreaterole OR rolcreatedb OR rolreplication)
   ) THEN
     RAISE EXCEPTION 'app_pyx e plataforma_pyx precisam ser papéis sem login e sem privilégios especiais';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.member
+    WHERE r.rolname IN ('app_pyx', 'plataforma_pyx')
+  ) THEN
+    RAISE EXCEPTION 'app_pyx e plataforma_pyx não podem ser membros de outro papel';
   END IF;
 END $$;
 --> statement-breakpoint

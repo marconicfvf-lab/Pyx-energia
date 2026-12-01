@@ -325,6 +325,21 @@ describe("tabelas de negócio", () => {
     ).rejects.toThrow(/foreign key/);
   });
 
+  it("administrador não move linha filha para pai de outra empresa", async () => {
+    const o = pais[outra];
+    for (const [sql, pai] of [
+      ["update activities set lead_id = $1", o.lead],
+      ["update follow_up_tasks set lead_id = $1", o.lead],
+      ["update lead_documents set lead_id = $1", o.lead],
+      ["update conversations set lead_id = $1", o.lead],
+      ["update messages set conversation_id = $1", o.conversa],
+      ["update contacts set campaign_id = $1", o.campanha],
+      ["update contacts set lead_id = $1", o.lead],
+    ] as const) {
+      await expect(comoApp(adminPyx(), (c) => c.query(sql, [pai])), sql).rejects.toThrow(/foreign key/);
+    }
+  });
+
   it("pai não muda de empresa deixando filhas para trás", async () => {
     await b.sql.query("begin");
     try {
@@ -538,43 +553,88 @@ describe("membros e convites", () => {
     expect(vendedor.rows).toEqual([]);
   });
 
-  it("administrador grava só na própria empresa e só fora do modo leitura", async () => {
-    const novoMembro = (empresa: number) =>
-      `insert into membros (empresa_id, usuario_id, perfil) values (${empresa}, ${usuario.davi}, 'vendedor')`;
+  it("convites: administrador grava só na própria empresa e só fora do modo leitura", async () => {
     const novoConvite = (empresa: number) =>
       `insert into convites (empresa_id, email, perfil, token, expira_em)
        values (${empresa}, 'novo@exemplo.test', 'vendedor', 'tok-${empresa}-${++sequencia}', now())`;
 
-    for (const sql of [novoMembro(pyx), novoConvite(pyx)]) {
-      expect((await comoApp(adminPyx(), (c) => c.query(sql))).rowCount, sql).toBe(1);
-      await expect(
-        comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" }, (c) => c.query(sql)),
-        sql,
-      ).rejects.toThrow(ERRO_POLITICA);
-      await expect(comoApp({ ...adminPyx(), somenteLeitura: "1" }, (c) => c.query(sql)), sql).rejects.toThrow(
-        ERRO_POLITICA,
-      );
-    }
-    for (const sql of [novoMembro(outra), novoConvite(outra)]) {
-      await expect(comoApp(adminPyx(), (c) => c.query(sql)), sql).rejects.toThrow(ERRO_POLITICA);
-    }
+    expect((await comoApp(adminPyx(), (c) => c.query(novoConvite(pyx)))).rowCount).toBe(1);
+    await expect(
+      comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" }, (c) => c.query(novoConvite(pyx))),
+    ).rejects.toThrow(ERRO_POLITICA);
+    await expect(
+      comoApp({ ...adminPyx(), somenteLeitura: "1" }, (c) => c.query(novoConvite(pyx))),
+    ).rejects.toThrow(ERRO_POLITICA);
+    await expect(comoApp(adminPyx(), (c) => c.query(novoConvite(outra)))).rejects.toThrow(ERRO_POLITICA);
 
-    for (const t of ["membros", "convites"]) {
-      const r = await comoApp(adminPyx(), async (c) => {
-        const a = await c.query(`update ${t} set empresa_id = empresa_id where empresa_id = $1`, [outra]);
-        const d = await c.query(`delete from ${t} where empresa_id = $1`, [outra]);
-        return [a.rowCount, d.rowCount];
-      });
-      expect(r, t).toEqual([0, 0]);
-      await expect(
-        comoApp(adminPyx(), (c) => c.query(`update ${t} set empresa_id = $1 where empresa_id = $2`, [outra, pyx])),
-        t,
-      ).rejects.toThrow(ERRO_POLITICA);
-      const proprio = await comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" }, (c) =>
-        c.query(`update ${t} set empresa_id = empresa_id`),
-      );
-      expect(proprio.rowCount, t).toBe(0);
+    const r = await comoApp(adminPyx(), async (c) => {
+      const a = await c.query("update convites set revogado_em = now() where empresa_id = $1", [outra]);
+      const d = await c.query("delete from convites where empresa_id = $1", [outra]);
+      return [a.rowCount, d.rowCount];
+    });
+    expect(r).toEqual([0, 0]);
+    await expect(
+      comoApp(adminPyx(), (c) => c.query("update convites set empresa_id = $1 where empresa_id = $2", [outra, pyx])),
+    ).rejects.toThrow(ERRO_POLITICA);
+    const vendedor = await comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" }, (c) =>
+      c.query("update convites set revogado_em = now()"),
+    );
+    expect(vendedor.rowCount).toBe(0);
+  });
+
+  it("membros: app_pyx não cria nem apaga vínculo, nem troca usuário ou empresa", async () => {
+    for (const sql of [
+      `insert into membros (empresa_id, usuario_id, perfil) values (${pyx}, ${usuario.caio}, 'cliente')`,
+      `insert into membros (empresa_id, usuario_id, perfil) values (${pyx}, ${usuario.davi}, 'vendedor')`,
+      `delete from membros where id = ${membro.vendedorPyx}`,
+      `update membros set usuario_id = ${usuario.caio} where id = ${membro.vendedorPyx}`,
+      `update membros set empresa_id = ${outra} where id = ${membro.vendedorPyx}`,
+    ]) {
+      await expect(comoApp(adminPyx(), (c) => c.query(sql)), sql).rejects.toThrow(ERRO_PERMISSAO);
     }
+  });
+
+  it("membros: administrador altera perfil e ativo só da própria empresa", async () => {
+    const proprio = await comoApp(adminPyx(), (c) =>
+      c.query("update membros set perfil = 'gerador', ativo = false where id = $1", [membro.vendedorPyx]),
+    );
+    expect(proprio.rowCount).toBe(1);
+    const alheio = await comoApp(adminPyx(), (c) =>
+      c.query("update membros set perfil = 'cliente', ativo = false where id = $1", [membro.adminOutra]),
+    );
+    expect(alheio.rowCount).toBe(0);
+    const vendedor = await comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" }, (c) =>
+      c.query("update membros set perfil = 'administrador' where id = $1", [membro.vendedorPyx]),
+    );
+    expect(vendedor.rowCount).toBe(0);
+    const leitura = await comoApp({ ...adminPyx(), somenteLeitura: "1" }, (c) =>
+      c.query("update membros set ativo = false where id = $1", [membro.vendedorPyx]),
+    );
+    expect(leitura.rowCount).toBe(0);
+  });
+
+  it("membros: administrador não alcança usuário de outra empresa por vínculo forjado", async () => {
+    const vistos = await comoApp(adminPyx(), async (c) => {
+      for (const sql of [
+        `insert into membros (empresa_id, usuario_id, perfil) values (${pyx}, ${usuario.caio}, 'cliente')`,
+        `update membros set usuario_id = ${usuario.caio} where id = ${membro.vendedorPyx}`,
+      ]) {
+        await c.query("savepoint tentativa");
+        await c
+          .query(sql)
+          .then(() => c.query("release savepoint tentativa"))
+          .catch(() => c.query("rollback to savepoint tentativa"));
+      }
+      return (await c.query("select nome, email, clerk_user_id from usuarios order by nome")).rows;
+    });
+    expect(vistos.map((r) => r.nome)).toEqual(["ana", "bia"]);
+  });
+
+  it("membros: plataforma_pyx ainda cria vínculo", async () => {
+    const r = await comoPlataforma((c) =>
+      c.query("insert into membros (empresa_id, usuario_id, perfil) values ($1, $2, 'cliente')", [pyx, usuario.caio]),
+    );
+    expect(r.rowCount).toBe(1);
   });
 });
 

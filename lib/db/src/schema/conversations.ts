@@ -58,6 +58,7 @@ export const conversationsTable = pgTable(
       name: "conversations_lead_da_empresa_fk",
       columns: [table.empresaId, table.leadId],
       foreignColumns: [leadsTable.empresaId, leadsTable.id],
+    // O SQL usa ON DELETE SET NULL ("lead_id"), que o drizzle não expressa: ver migração 0003.
     }).onDelete("set null"),
   ],
 );

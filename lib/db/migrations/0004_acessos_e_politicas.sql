@@ -81,26 +81,22 @@ GRANT USAGE ON SEQUENCE empresas_id_seq TO plataforma_pyx;
 --> statement-breakpoint
 CREATE POLICY empresas_plataforma ON "empresas" FOR ALL TO plataforma_pyx USING (true) WITH CHECK (true);
 --> statement-breakpoint
--- membros: administrador vê e grava os da própria empresa; cada um vê o próprio vínculo
--- (da empresa do contexto).
+-- membros: o vínculo só nasce e some pela plataforma (aceite de convite). O administrador
+-- vê os da própria empresa e altera só perfil e ativo; cada um vê o próprio vínculo
+-- (da empresa do contexto). Sem INSERT nem troca de usuario_id, um administrador não
+-- consegue se dar leitura sobre usuários de outra empresa.
 ALTER TABLE "membros" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "membros" TO app_pyx;
+GRANT SELECT ON "membros" TO app_pyx;
 --> statement-breakpoint
-GRANT USAGE ON SEQUENCE membros_id_seq TO app_pyx;
+GRANT UPDATE (perfil, ativo) ON "membros" TO app_pyx;
 --> statement-breakpoint
 CREATE POLICY membros_app_ler ON "membros" FOR SELECT TO app_pyx
   USING (empresa_id = app.empresa_id() AND (app.perfil() = 'administrador' OR id = app.membro_id()));
 --> statement-breakpoint
-CREATE POLICY membros_app_incluir ON "membros" FOR INSERT TO app_pyx
-  WITH CHECK (empresa_id = app.empresa_id() AND app.perfil() = 'administrador' AND app.pode_gravar());
---> statement-breakpoint
 CREATE POLICY membros_app_alterar ON "membros" FOR UPDATE TO app_pyx
   USING (empresa_id = app.empresa_id() AND app.perfil() = 'administrador' AND app.pode_gravar())
   WITH CHECK (empresa_id = app.empresa_id() AND app.perfil() = 'administrador' AND app.pode_gravar());
---> statement-breakpoint
-CREATE POLICY membros_app_apagar ON "membros" FOR DELETE TO app_pyx
-  USING (empresa_id = app.empresa_id() AND app.perfil() = 'administrador' AND app.pode_gravar());
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "membros" TO plataforma_pyx;
 --> statement-breakpoint
