@@ -8,6 +8,34 @@
       "when": 1796153825906,
       "tag": "0000_base",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796155073362,
+      "tag": "0001_empresas_identidade",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796155076422,
+      "tag": "0002_contexto_e_dados_iniciais",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796155153472,
+      "tag": "0003_empresa_nas_tabelas_de_negocio",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796155163396,
+      "tag": "0004_acessos_e_politicas",
+      "breakpoints": true
     }
   ]
 }

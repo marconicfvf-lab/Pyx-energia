@@ -7,8 +7,10 @@ import {
   serial,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { empresaIdColuna } from "./empresas";
 import { z } from "zod/v4";
 
 export const leadStageValues = [
@@ -62,6 +64,7 @@ export const leadsTable = pgTable(
   "leads",
   {
     id: serial("id").primaryKey(),
+    empresaId: empresaIdColuna(),
     name: text("name").notNull(),
     phone: text("phone").notNull(),
     // Everything below name/phone is optional: leads captured by the WhatsApp or
@@ -92,11 +95,16 @@ export const leadsTable = pgTable(
     nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
     notes: text("notes"),
   },
-  (table) => [uniqueIndex("leads_phone").on(table.phone)],
+  (table) => [
+    uniqueIndex("leads_phone").on(table.phone),
+    uniqueIndex("leads_empresa_id_phone").on(table.empresaId, table.phone),
+    unique("leads_empresa_id_id").on(table.empresaId, table.id),
+  ],
 );
 
 export const insertLeadSchema = createInsertSchema(leadsTable).omit({
   id: true,
+  empresaId: true,
   createdAt: true,
   updatedAt: true,
   consentAt: true,

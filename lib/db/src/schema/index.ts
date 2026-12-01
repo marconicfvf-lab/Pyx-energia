@@ -1,3 +1,6 @@
+export * from "./empresas";
+export * from "./identidade";
+export * from "./auditoria";
 export * from "./leads";
 export * from "./activities";
 export * from "./follow-up-tasks";

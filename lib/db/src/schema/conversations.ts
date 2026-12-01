@@ -1,14 +1,17 @@
 import { createInsertSchema } from "drizzle-zod";
 import {
   boolean,
+  foreignKey,
   integer,
   pgEnum,
   pgTable,
   serial,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { empresaIdColuna } from "./empresas";
 import { leadsTable } from "./leads";
 import { z } from "zod/v4";
 
@@ -16,23 +19,15 @@ export const conversationChannelValues = ["whatsapp", "site"] as const;
 export const conversationStatusValues = ["bot", "humano", "encerrada"] as const;
 export const messageDirectionValues = ["entrada", "saida"] as const;
 
-export const conversationChannelEnum = pgEnum(
-  "conversation_channel",
-  conversationChannelValues,
-);
-export const conversationStatusEnum = pgEnum(
-  "conversation_status",
-  conversationStatusValues,
-);
-export const messageDirectionEnum = pgEnum(
-  "message_direction",
-  messageDirectionValues,
-);
+export const conversationChannelEnum = pgEnum("conversation_channel", conversationChannelValues);
+export const conversationStatusEnum = pgEnum("conversation_status", conversationStatusValues);
+export const messageDirectionEnum = pgEnum("message_direction", messageDirectionValues);
 
 export const conversationsTable = pgTable(
   "conversations",
   {
     id: serial("id").primaryKey(),
+    empresaId: empresaIdColuna(),
     leadId: integer("lead_id").references(() => leadsTable.id, {
       onDelete: "set null",
     }),
@@ -51,29 +46,55 @@ export const conversationsTable = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [uniqueIndex("conversations_channel_contact_key").on(table.channel, table.contactKey)],
+  (table) => [
+    uniqueIndex("conversations_channel_contact_key").on(table.channel, table.contactKey),
+    uniqueIndex("conversations_empresa_id_channel_contact_key").on(
+      table.empresaId,
+      table.channel,
+      table.contactKey,
+    ),
+    unique("conversations_empresa_id_id").on(table.empresaId, table.id),
+    foreignKey({
+      name: "conversations_lead_da_empresa_fk",
+      columns: [table.empresaId, table.leadId],
+      foreignColumns: [leadsTable.empresaId, leadsTable.id],
+    }).onDelete("set null"),
+  ],
 );
 
-export const messagesTable = pgTable("messages", {
-  id: serial("id").primaryKey(),
-  conversationId: integer("conversation_id")
-    .notNull()
-    .references(() => conversationsTable.id, { onDelete: "cascade" }),
-  direction: messageDirectionEnum("direction").notNull(),
-  body: text("body").notNull(),
-  mediaUrl: text("media_url"),
-  providerMessageId: text("provider_message_id"),
-  fromAgent: boolean("from_agent").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const messagesTable = pgTable(
+  "messages",
+  {
+    id: serial("id").primaryKey(),
+    empresaId: empresaIdColuna(),
+    conversationId: integer("conversation_id")
+      .notNull()
+      .references(() => conversationsTable.id, { onDelete: "cascade" }),
+    direction: messageDirectionEnum("direction").notNull(),
+    body: text("body").notNull(),
+    mediaUrl: text("media_url"),
+    providerMessageId: text("provider_message_id"),
+    fromAgent: boolean("from_agent").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "messages_conversa_da_empresa_fk",
+      columns: [table.empresaId, table.conversationId],
+      foreignColumns: [conversationsTable.empresaId, conversationsTable.id],
+    }).onDelete("cascade"),
+  ],
+);
 
 export const insertConversationSchema = createInsertSchema(conversationsTable).omit({
   id: true,
+  empresaId: true,
   createdAt: true,
   updatedAt: true,
 });
 export const insertMessageSchema = createInsertSchema(messagesTable).omit({
   id: true,
+  empresaId: true,
   createdAt: true,
 });
 
