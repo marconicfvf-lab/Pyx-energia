@@ -30,6 +30,7 @@ type Papel = "app_pyx" | "plataforma_pyx";
 
 interface Configuracoes {
   empresaId: string;
+  usuarioId: string;
   membroId: string;
   perfil: string;
   somenteLeitura: string;
@@ -37,6 +38,7 @@ interface Configuracoes {
 
 const SEM_CONTEXTO: Configuracoes = {
   empresaId: "",
+  usuarioId: "",
   membroId: "",
   perfil: "",
   somenteLeitura: "",
@@ -58,6 +60,7 @@ async function executar<T>(
     await tx.execute(sql.raw(`set local role ${papel}`));
     await tx.execute(sql`select
       set_config('app.empresa_id', ${configuracoes.empresaId}, true),
+      set_config('app.usuario_id', ${configuracoes.usuarioId}, true),
       set_config('app.membro_id', ${configuracoes.membroId}, true),
       set_config('app.perfil', ${configuracoes.perfil}, true),
       set_config('app.somente_leitura', ${configuracoes.somenteLeitura}, true)`);
@@ -71,6 +74,7 @@ export function acessoUsuario(ctx: ContextoUsuario): Acesso {
   const membroId = inteiroPositivo(ctx.membroId, "membroId");
   const configuracoes: Configuracoes = {
     empresaId: String(empresaId),
+    usuarioId: String(usuarioId),
     membroId: String(membroId),
     perfil: ctx.perfil,
     somenteLeitura: ctx.somenteLeitura ? "1" : "0",
@@ -88,6 +92,7 @@ export function acessoSistema(empresaId: number): Acesso {
   const empresa = inteiroPositivo(empresaId, "empresaId");
   const configuracoes: Configuracoes = {
     empresaId: String(empresa),
+    usuarioId: "",
     membroId: "",
     perfil: "sistema",
     somenteLeitura: "0",

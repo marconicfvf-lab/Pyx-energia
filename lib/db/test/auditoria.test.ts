@@ -303,6 +303,59 @@ describe("trilha de auditoria", () => {
     expect(linha).toMatchObject({ perfil: "vendedor", membro_id: mv.id });
   });
 
+  it("vendedor não forja perfil nem autor da auditoria", async () => {
+    const vendedor = await um<{ id: number }>(
+      "insert into usuarios (clerk_user_id, email, nome) values ('user_forja', 'forja@exemplo.test', 'forja') returning id",
+    );
+    const mv = await um<{ id: number }>(
+      "insert into membros (empresa_id, usuario_id, perfil) values ($1, $2, 'vendedor') returning id",
+      [pyx, vendedor.id],
+    );
+    const a = m.acessoUsuario({
+      empresaId: pyx, usuarioId: vendedor.id, membroId: mv.id, perfil: "vendedor", somenteLeitura: false,
+    });
+    const verdadeiro = { empresaId: pyx, usuarioId: vendedor.id, membroId: mv.id, perfil: "vendedor" } as const;
+    const forjados = [
+      { ...verdadeiro, perfil: "administrador" },
+      { ...verdadeiro, perfil: "sistema" },
+      { ...verdadeiro, usuarioId: usuarioPyx },
+      { ...verdadeiro, usuarioId: null },
+      { ...verdadeiro, membroId: membroPyx },
+      { ...verdadeiro, membroId: null },
+    ] as const;
+    for (const quem of forjados) {
+      const erro = await a
+        .run((tx) => m.registrarAuditoria(tx, quem, { acao: "teste.forjado", entidade: "leads" }))
+        .catch((e: unknown) => e);
+      expect((erro as Error).cause, JSON.stringify(quem)).toMatchObject({
+        message: expect.stringMatching(/row-level security/),
+      });
+    }
+    expect(await acoesRegistradas("teste.forjado")).toHaveLength(0);
+
+    const s = m.acessoSistema(pyx);
+    const erroSistema = await s
+      .run((tx) =>
+        m.registrarAuditoria(
+          tx,
+          { empresaId: pyx, usuarioId: usuarioPyx, membroId: membroPyx, perfil: "administrador" },
+          { acao: "teste.forjado", entidade: "leads" },
+        ),
+      )
+      .catch((e: unknown) => e);
+    expect((erroSistema as Error).cause).toMatchObject({ message: expect.stringMatching(/row-level security/) });
+
+    await a.run((tx) => m.registrarAuditoria(tx, verdadeiro, { acao: "teste.verdadeiro", entidade: "leads" }));
+    expect(await acoesRegistradas("teste.verdadeiro")).toHaveLength(1);
+  });
+
+  it("contexto somente leitura continua gravando auditoria", async () => {
+    const a = m.acessoUsuario({ ...ctx(), somenteLeitura: true });
+    await a.run((tx) => m.auditar(a, tx, { acao: "teste.somente_leitura", entidade: "leads" }));
+    const [linha] = await acoesRegistradas("teste.somente_leitura");
+    expect(linha).toMatchObject({ usuario_id: usuarioPyx, membro_id: membroPyx, perfil: "administrador" });
+  });
+
   it("se a transação é desfeita, o registro não existe", async () => {
     const a = m.acessoUsuario(ctx());
     await expect(

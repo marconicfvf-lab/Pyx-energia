@@ -20,6 +20,7 @@ const IDENTIDADE = ["planos", "empresas", "usuarios", "membros", "convites", "au
 type Pais = { lead: number; conversa: number; campanha: number };
 type Contexto = {
   empresa?: number | string;
+  usuario?: number | string;
   membro?: number | string;
   perfil?: string;
   somenteLeitura?: string;
@@ -70,6 +71,7 @@ async function comoPapel<T>(
     await c.query(`set local role ${papel}`);
     const chaves: [string, unknown][] = [
       ["app.empresa_id", ctx.empresa],
+      ["app.usuario_id", ctx.usuario],
       ["app.membro_id", ctx.membro],
       ["app.perfil", ctx.perfil],
       ["app.somente_leitura", ctx.somenteLeitura],
@@ -670,21 +672,39 @@ describe("usuarios", () => {
 
 describe("auditoria", () => {
   it("auditoria: inclui, não altera, não apaga; só administrador lê", async () => {
-    const incluir = (empresa: number) =>
-      `insert into auditoria (empresa_id, perfil, acao, entidade) values (${empresa}, 'vendedor', 'editou', 'lead')`;
-    const vendedorPyx = { empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" };
-    expect((await comoApp(vendedorPyx, (c) => c.query(incluir(pyx)))).rowCount).toBe(1);
-    expect((await comoApp({ empresa: pyx, perfil: "sistema" }, (c) => c.query(incluir(pyx)))).rowCount).toBe(1);
-    await expect(comoApp(adminPyx(), (c) => c.query(incluir(outra)))).rejects.toThrow(ERRO_POLITICA);
-    await expect(comoApp({}, (c) => c.query(incluir(pyx)))).rejects.toThrow(ERRO_POLITICA);
+    const incluir = (empresa: number, perfil: string, usuarioId: number | null, membroId: number | null) =>
+      `insert into auditoria (empresa_id, usuario_id, membro_id, perfil, acao, entidade)
+       values (${empresa}, ${usuarioId ?? "null"}, ${membroId ?? "null"}, '${perfil}', 'editou', 'lead')`;
+    const vendedorPyx = { empresa: pyx, usuario: usuario.bia, membro: membro.vendedorPyx, perfil: "vendedor" };
+    const comoVendedor = (empresa: number) => incluir(empresa, "vendedor", usuario.bia!, membro.vendedorPyx!);
+    expect((await comoApp(vendedorPyx, (c) => c.query(comoVendedor(pyx)))).rowCount).toBe(1);
+    expect(
+      (await comoApp({ empresa: pyx, perfil: "sistema" }, (c) => c.query(incluir(pyx, "sistema", null, null)))).rowCount,
+    ).toBe(1);
+    const admin = { ...adminPyx(), usuario: usuario.ana };
+    await expect(
+      comoApp(admin, (c) => c.query(incluir(outra, "administrador", usuario.ana!, membro.adminPyx!))),
+    ).rejects.toThrow(ERRO_POLITICA);
+    await expect(comoApp({}, (c) => c.query(comoVendedor(pyx)))).rejects.toThrow(ERRO_POLITICA);
+    for (const forjado of [
+      incluir(pyx, "administrador", usuario.bia!, membro.vendedorPyx!),
+      incluir(pyx, "vendedor", usuario.ana!, membro.vendedorPyx!),
+      incluir(pyx, "vendedor", usuario.bia!, membro.adminPyx!),
+      incluir(pyx, "vendedor", null, null),
+    ]) {
+      await expect(comoApp(vendedorPyx, (c) => c.query(forjado)), forjado).rejects.toThrow(ERRO_POLITICA);
+    }
+    await expect(
+      comoApp({ empresa: pyx, perfil: "sistema" }, (c) => c.query(comoVendedor(pyx))),
+    ).rejects.toThrow(ERRO_POLITICA);
 
     await expect(comoApp(adminPyx(), (c) => c.query("update auditoria set acao = 'x'"))).rejects.toThrow(
       ERRO_PERMISSAO,
     );
     await expect(comoApp(adminPyx(), (c) => c.query("delete from auditoria"))).rejects.toThrow(ERRO_PERMISSAO);
 
-    const admin = await comoApp(adminPyx(), (c) => c.query("select empresa_id from auditoria"));
-    expect(admin.rows).toEqual([{ empresa_id: pyx }]);
+    const lidas = await comoApp(adminPyx(), (c) => c.query("select empresa_id from auditoria"));
+    expect(lidas.rows).toEqual([{ empresa_id: pyx }]);
     const vendedor = await comoApp(vendedorPyx, (c) => c.query("select count(*)::int n from auditoria"));
     expect(vendedor.rows[0].n).toBe(0);
   });

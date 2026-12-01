@@ -5,7 +5,7 @@ GRANT USAGE ON SCHEMA app TO app_pyx, plataforma_pyx;
 --> statement-breakpoint
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA app FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app.empresa_id(), app.membro_id(), app.perfil(), app.pode_gravar(), app.empresa_padrao()
+GRANT EXECUTE ON FUNCTION app.empresa_id(), app.usuario_id(), app.membro_id(), app.perfil(), app.pode_gravar(), app.empresa_padrao()
   TO app_pyx, plataforma_pyx;
 --> statement-breakpoint
 -- Números de uso para a plataforma, sem dar a ela leitura das tabelas de negócio.
@@ -150,7 +150,8 @@ GRANT USAGE ON SEQUENCE usuarios_id_seq TO plataforma_pyx;
 --> statement-breakpoint
 CREATE POLICY usuarios_plataforma ON "usuarios" FOR ALL TO plataforma_pyx USING (true) WITH CHECK (true);
 --> statement-breakpoint
--- auditoria: só se inclui; ninguém além do dono altera ou apaga.
+-- auditoria: só se inclui; ninguém além do dono altera ou apaga. A aplicação só grava
+-- em nome do próprio contexto: empresa, perfil, membro e usuário precisam ser os dele.
 ALTER TABLE "auditoria" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "auditoria" TO app_pyx;
@@ -163,6 +164,11 @@ CREATE POLICY auditoria_app_ler ON "auditoria" FOR SELECT TO app_pyx
   USING (empresa_id = app.empresa_id() AND app.perfil() = 'administrador');
 --> statement-breakpoint
 CREATE POLICY auditoria_app_incluir ON "auditoria" FOR INSERT TO app_pyx
-  WITH CHECK (empresa_id = app.empresa_id());
+  WITH CHECK (
+    empresa_id = app.empresa_id()
+    AND perfil = app.perfil()
+    AND membro_id IS NOT DISTINCT FROM app.membro_id()
+    AND usuario_id IS NOT DISTINCT FROM app.usuario_id()
+  );
 --> statement-breakpoint
 CREATE POLICY auditoria_plataforma_incluir ON "auditoria" FOR INSERT TO plataforma_pyx WITH CHECK (true);

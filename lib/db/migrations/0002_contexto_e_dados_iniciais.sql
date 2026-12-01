@@ -52,6 +52,10 @@ CREATE FUNCTION app.empresa_id() RETURNS integer
   LANGUAGE sql STABLE
   AS $$ SELECT nullif(current_setting('app.empresa_id', true), '')::integer $$;
 --> statement-breakpoint
+CREATE FUNCTION app.usuario_id() RETURNS integer
+  LANGUAGE sql STABLE
+  AS $$ SELECT nullif(current_setting('app.usuario_id', true), '')::integer $$;
+--> statement-breakpoint
 CREATE FUNCTION app.membro_id() RETURNS integer
   LANGUAGE sql STABLE
   AS $$ SELECT nullif(current_setting('app.membro_id', true), '')::integer $$;
