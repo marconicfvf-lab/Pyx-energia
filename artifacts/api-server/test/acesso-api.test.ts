@@ -198,6 +198,58 @@ describe("acesso às rotas de dados", () => {
   });
 });
 
+describe("assinatura vencida: somente leitura", () => {
+  it("POST, PATCH e DELETE respondem 403 assinatura_vencida em conversas, campanhas, membros, convites e empresa", async () => {
+    const [conversa] = await consultar(
+      "insert into conversations (empresa_id, channel, contact_key) values ($1, 'whatsapp', '5581999991601') returning id",
+      [empresaVencida],
+    );
+    const [campanha] = await consultar(
+      "insert into campaigns (empresa_id, name, message_template) values ($1, 'Campanha Vencida', 'Oi') returning id",
+      [empresaVencida],
+    );
+    const [membro] = await consultar("select id from membros where empresa_id = $1", [empresaVencida]);
+    const [convite] = await consultar(
+      `insert into convites (empresa_id, email, perfil, token, expira_em)
+       values ($1, 'vencida@exemplo.test', 'vendedor', 'tok-vencida', now() + interval '7 days') returning id`,
+      [empresaVencida],
+    );
+    const escrita: Array<["post" | "patch" | "delete", string, object]> = [
+      ["patch", `/api/conversations/${conversa.id}`, { status: "humano" }],
+      ["post", `/api/conversations/${conversa.id}/messages`, { body: "Olá" }],
+      ["post", "/api/campaigns", { name: "Nova", messageTemplate: "Oi" }],
+      ["patch", `/api/campaigns/${campanha.id}`, { name: "Renomeada" }],
+      ["post", `/api/campaigns/${campanha.id}/contacts`, { contacts: [{ name: "X", phone: "81 99999-1602" }] }],
+      ["post", `/api/campaigns/${campanha.id}/dispatch`, {}],
+      ["patch", `/api/membros/${membro.id}`, { perfil: "vendedor" }],
+      ["post", "/api/convites", { email: "novo-vencida@exemplo.test", perfil: "vendedor" }],
+      ["delete", `/api/convites/${convite.id}`, {}],
+      ["patch", "/api/empresa", { marca: { corPrimaria: "#000000" } }],
+    ];
+    const admin = app.comoUsuario("admin_vencida");
+    for (const [metodo, rota, corpo] of escrita) {
+      const res = await admin[metodo](rota).send(corpo);
+      expect({ rota: `${metodo} ${rota}`, status: res.status, erro: res.body.erro }).toEqual({
+        rota: `${metodo} ${rota}`,
+        status: 403,
+        erro: "assinatura_vencida",
+      });
+    }
+    expect(await consultar("select status from conversations where id = $1", [conversa.id])).toEqual([{ status: "bot" }]);
+    expect(await consultar("select 1 from messages where conversation_id = $1", [conversa.id])).toEqual([]);
+    expect(await consultar("select name from campaigns where empresa_id = $1", [empresaVencida])).toEqual([
+      { name: "Campanha Vencida" },
+    ]);
+    expect(await consultar("select 1 from contacts where empresa_id = $1", [empresaVencida])).toEqual([]);
+    expect(await consultar("select perfil from membros where id = $1", [membro.id])).toEqual([{ perfil: "administrador" }]);
+    expect(await consultar("select email, revogado_em from convites where empresa_id = $1", [empresaVencida])).toEqual([
+      { email: "vencida@exemplo.test", revogado_em: null },
+    ]);
+    const [empresa] = await consultar("select marca from empresas where id = $1", [empresaVencida]);
+    expect(empresa.marca.corPrimaria).toBe("#111111");
+  });
+});
+
 describe("versão do esquema", () => {
   it("banco sem a migração requerida: 503 banco_desatualizado e /api/healthz continua 200", async () => {
     const antigo = await criarBancoDeTeste({ ate: "0003_empresa_nas_tabelas_de_negocio" });
@@ -397,6 +449,48 @@ describe("canais sem usuário logado", () => {
         group by c.contact_key, c.empresa_id order by c.contact_key`,
     );
     expect(conversas).toEqual([{ contact_key: "5581999991301", empresa_id: empresaA, mensagens: 1 }]);
+  });
+});
+
+describe("disparo agendado com falha", () => {
+  it("a falha de uma campanha não impede as seguintes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(MEIO_DIA.getTime() + 3_600_000));
+    const criar = async (nome: string, telefone: string) => {
+      const [campanha] = await consultar(
+        `insert into campaigns (empresa_id, name, message_template, status, min_interval_seconds)
+         values ($1, $2, 'Oi {{nome}}', 'ativa', 5) returning id`,
+        [empresaA, nome],
+      );
+      await consultar("insert into contacts (empresa_id, campaign_id, name, phone) values ($1, $2, $3, $4)", [
+        empresaA,
+        campanha.id,
+        `Contato ${nome}`,
+        telefone,
+      ]);
+      return campanha.id as number;
+    };
+    const quebrada = await criar("Campanha Quebrada", "5581999991701");
+    const seguinte = await criar("Campanha Seguinte", "5581999991702");
+    await consultar(`create function falha_contato() returns trigger language plpgsql as $$
+      begin if new.campaign_id = ${quebrada} then raise exception 'falha proposital'; end if; return new; end $$`);
+    await consultar("create trigger falha_contato before update on contacts for each row execute function falha_contato()");
+    try {
+      const cron = await app.anonimo.get("/api/cron/campaigns").set("authorization", "Bearer teste");
+      expect(cron.status).toBe(200);
+    } finally {
+      await consultar("drop trigger falha_contato on contacts");
+      await consultar("drop function falha_contato()");
+      await consultar("update campaigns set status = 'pausada' where id = any($1)", [[quebrada, seguinte]]);
+    }
+    const contatos = await consultar(
+      "select campaign_id, status from contacts where campaign_id = any($1) order by campaign_id",
+      [[quebrada, seguinte]],
+    );
+    expect(contatos).toEqual([
+      { campaign_id: quebrada, status: "novo" },
+      { campaign_id: seguinte, status: "enviado" },
+    ]);
   });
 });
 
