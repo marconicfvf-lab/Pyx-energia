@@ -43,7 +43,7 @@ O contrato sempre declara o desconto NOMINAL sobre a tarifa compensável. O ICMS
 | Usina | Onde | Nominal | ICMS na conta do associado |
 |---|---|---|---|
 | Conecta Energia | só PE | 20% sem fidelidade / 25% com fidelidade de 1 ano | não — única isenta (≤1 MW) |
-| Joa Energia | BA/CE/RN + AL/SE/PI/GO/PA | 20% sem fidelidade / 25% com fidelidade | sim |
+| Joa Energia | BA/CE/RN + AL/PI/GO/PA | 20% sem fidelidade / 25% com fidelidade | sim |
 | Altis Energia | PE/BA/CE/RN | 25/30/35/40% por tempo de contrato | sim |
 
 - Se o cliente não quiser fechar por causa da fidelidade, fecha nos 20% sem fidelidade em vez de perder a venda.

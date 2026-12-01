@@ -32,7 +32,7 @@ export function discountPercentForYears(contractYears: number): number {
 /** ICMS "por dentro" sobre energia por estado (2026). Usinas acima de 1 MW não
  * têm isenção na compensação: o imposto embutido segue devido e sai do desconto. */
 export const ICMS_BY_STATE: Record<string, number> = {
-  AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 18, RN: 20, SE: 20,
+  AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 18, RN: 20,
 };
 
 /** Regra do Marconi (30/11/2026): em Pernambuco e no Pará as usinas parceiras têm até
@@ -42,7 +42,7 @@ export const ICMS_BY_STATE: Record<string, number> = {
 /** Estados onde a única parceira é a Joa: o produto é 20% sem fidelidade /
  * 25% com fidelidade, nominal menos ICMS. A tabela por prazo (até 40%) só existe
  * onde a Altis opera (PE/BA/CE/RN); em PE o padrão é a Conecta, isenta de ICMS. */
-export const JOA_ONLY_STATES = new Set(["AL", "SE", "PI", "GO", "PA"]);
+export const JOA_ONLY_STATES = new Set(["AL", "PI", "GO", "PA"]);
 
 export function effectiveDiscountPercent(
   contractYears: number,

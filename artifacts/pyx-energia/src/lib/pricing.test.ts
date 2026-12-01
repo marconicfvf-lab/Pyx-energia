@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   discountPercentForYears,
+  effectiveDiscountPercent,
   formatCurrency,
   parseBillInput,
   quoteSavings,
@@ -43,6 +44,12 @@ describe("simulator quote", () => {
     assert.equal(brl(quoteSavings(2500).annual), "R$ 1.184");
     assert.equal(brl(quoteSavings(20000).monthly), "R$ 823");
     assert.equal(brl(quoteSavings(20000).annual), "R$ 9.878");
+  });
+
+  it("quotes Sergipe like any state without a partner plant, not with the 20/25 plans", () => {
+    assert.equal(effectiveDiscountPercent(1, "SE"), 4.5);
+    assert.equal(effectiveDiscountPercent(4, "SE"), 19.5);
+    assert.equal(brl(quoteSavings(14000, "trifasica", 4, "SE").monthly), "R$ 2.490");
   });
 
   it("parses intermediate keystrokes and pt-BR thousands without leaving a stale bill", () => {

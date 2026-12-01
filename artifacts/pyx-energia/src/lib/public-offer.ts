@@ -10,7 +10,6 @@ export const COVERED_STATES = [
   BrazilState.PE,
   BrazilState.PI,
   BrazilState.RN,
-  BrazilState.SE,
 ] as const;
 
 export type CoveredState = (typeof COVERED_STATES)[number];
@@ -20,7 +19,7 @@ export function isCoveredState(value: string): value is CoveredState {
 }
 
 export const COVERAGE_SUMMARY =
-  "Alagoas, Bahia, Ceará, Goiás, Pará, Pernambuco, Piauí, Rio Grande do Norte e Sergipe";
+  "Alagoas, Bahia, Ceará, Goiás, Pará, Pernambuco, Piauí e Rio Grande do Norte";
 
 export const COVERAGE = [
   { uf: "AL", state: "Alagoas", distributor: "Equatorial Alagoas" },
@@ -31,7 +30,6 @@ export const COVERAGE = [
   { uf: "PE", state: "Pernambuco", distributor: "Neoenergia Pernambuco" },
   { uf: "PI", state: "Piauí", distributor: "Equatorial Piauí" },
   { uf: "RN", state: "Rio Grande do Norte", distributor: "Neoenergia Cosern" },
-  { uf: "SE", state: "Sergipe", distributor: "Energisa Sergipe" },
 ] as const;
 
 export const STEPS = [
@@ -80,7 +78,7 @@ export const FAQS = [
   },
   {
     q: "Em quais estados a PYX atende?",
-    a: "Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí, Rio Grande do Norte e Sergipe. Também atendemos Goiás e Pará, nas áreas das distribuidoras Equatorial, Neoenergia, Enel e Energisa desses estados.",
+    a: "Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos Goiás e Pará, nas áreas das distribuidoras Equatorial, Neoenergia e Enel desses estados.",
   },
   {
     q: "Preciso avisar a distribuidora?",

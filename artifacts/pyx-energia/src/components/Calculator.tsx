@@ -25,7 +25,6 @@ const STATE_INFO: Record<string, { label: string; distributors: string[] }> = {
   BA: { label: "Bahia", distributors: ["Neoenergia Coelba"] },
   CE: { label: "Ceará", distributors: ["Enel Ceará"] },
   RN: { label: "Rio Grande do Norte", distributors: ["Neoenergia Cosern"] },
-  SE: { label: "Sergipe", distributors: ["Energisa Sergipe"] },
   PI: { label: "Piauí", distributors: ["Equatorial Piauí"] },
   GO: { label: "Goiás", distributors: ["Equatorial Goiás"] },
   PA: { label: "Pará", distributors: ["Equatorial Pará"] },
