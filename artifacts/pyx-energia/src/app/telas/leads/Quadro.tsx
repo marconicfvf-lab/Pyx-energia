@@ -12,6 +12,7 @@ interface QuadroProps {
   agora: Date;
   diasLeadParado: number;
   administrador: boolean;
+  aoMudarEtapa?: (lead: Lead) => void;
 }
 
 function Coluna({

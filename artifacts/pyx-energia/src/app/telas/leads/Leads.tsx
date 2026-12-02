@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useCallback, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 import {
@@ -29,6 +29,7 @@ import { BarraDeFiltros } from "./Filtros";
 import { escreverFiltros, FILTROS_PADRAO, lerFiltros, termoDeBusca, type Filtros } from "./filtros";
 import { Quadro, TAMANHO_DO_BLOCO } from "./Quadro";
 import { Resumo } from "./Resumo";
+import { FolhaDeEtapa } from "../lead/FolhaDeEtapa";
 import "./leads.css";
 
 function parametrosDaConsulta(filtros: Filtros, comEtapa: boolean): ListLeadsParams {
@@ -47,6 +48,7 @@ interface ListaProps {
   agora: Date;
   diasLeadParado: number;
   administrador: boolean;
+  aoMudarEtapa?: (lead: Lead) => void;
   /** Dá a mensagem de lista vazia. */
   vazio: ReactNode;
 }
@@ -79,6 +81,18 @@ export default function Leads({ titulo }: { titulo: string }) {
   const grande = useTelaGrande();
   const [, navegar] = useLocation();
   const search = useSearch();
+
+  // Mudar a etapa pelo cartão: uma folha só para a lista inteira, aberta para o lead escolhido.
+  const [leadDaEtapa, setLeadDaEtapa] = useState<Lead | null>(null);
+  const [etapaAberta, setEtapaAberta] = useState(false);
+  const podeMudarEtapa = pode(perfil, "lead.etapa") && !somenteLeitura;
+  const aoMudarEtapa = useCallback(
+    (lead: Lead) => {
+      setLeadDaEtapa(lead);
+      setEtapaAberta(true);
+    },
+    [],
+  );
 
   const lidos = useMemo(() => lerFiltros(search), [search]);
   // O vendedor só vê a própria carteira: o filtro por responsável não existe para ele.
@@ -152,7 +166,7 @@ export default function Leads({ titulo }: { titulo: string }) {
   else if (lista.isError) conteudo = <ErroDeTela erro={lista.error} tentarDeNovo={() => void lista.refetch()} />;
   else {
     const leads = lista.data ?? [];
-    const contexto = { agora, diasLeadParado, administrador };
+    const contexto = { agora, diasLeadParado, administrador, aoMudarEtapa: podeMudarEtapa ? aoMudarEtapa : undefined };
     if (grande) {
       conteudo =
         leads.length === 0 ? vazio(null) : <Quadro leads={leads} {...contexto} />;
@@ -197,6 +211,9 @@ export default function Leads({ titulo }: { titulo: string }) {
         />
       )}
       {conteudo}
+      {leadDaEtapa && podeMudarEtapa && (
+        <FolhaDeEtapa lead={leadDaEtapa} aberta={etapaAberta} aoFechar={() => setEtapaAberta(false)} />
+      )}
       {!grande && (
         <BotaoFlutuante
           rotulo="Novo lead"

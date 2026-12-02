@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { ArrowRightLeft } from "lucide-react";
 import { Link } from "wouter";
 import type { Lead } from "@workspace/api-client-react";
 import { Etiqueta } from "../../componentes";
@@ -11,10 +12,22 @@ interface CartaoDeLeadProps {
   diasLeadParado: number;
   /** O administrador vê quem é o responsável e a etiqueta "Sem responsável". */
   administrador: boolean;
+  /**
+   * Abre a folha de mudar de etapa para este lead. Só vem quando a pessoa pode mudar a etapa e a
+   * empresa não está em somente leitura; sem ela o cartão não tem o botão. Precisa ser estável
+   * (useCallback/useMemo) para o `memo` do cartão valer.
+   */
+  aoMudarEtapa?: (lead: Lead) => void;
 }
 
 /** O cartão de um lead (lista do celular e coluna do quadro): inteiro é um link para a ficha. */
-export const CartaoDeLead = memo(function CartaoDeLead({ lead, agora, diasLeadParado, administrador }: CartaoDeLeadProps) {
+export const CartaoDeLead = memo(function CartaoDeLead({
+  lead,
+  agora,
+  diasLeadParado,
+  administrador,
+  aoMudarEtapa,
+}: CartaoDeLeadProps) {
   const linhas = linhasDoCartao(lead, agora, { diasLeadParado, administrador });
   const parado =
     lead.diasParado === null ? undefined : lead.diasParado >= diasLeadParado * 2 ? "vermelho" : "ambar";
@@ -26,24 +39,37 @@ export const CartaoDeLead = memo(function CartaoDeLead({ lead, agora, diasLeadPa
     .join(" · ");
 
   return (
-    <Link href={`/leads/${lead.id}`} className="leads-cartao" data-parado={parado}>
-      <div style={{ minWidth: 0 }}>
-        <h3 className="leads-cartao-nome" title={linhas.titulo}>
-          {linhas.titulo}
-        </h3>
-        <p className="leads-cartao-sub">{linhas.subtitulo}</p>
-      </div>
-      {linhas.etiquetas.length > 0 && (
-        <div className="leads-cartao-etiquetas">
-          {linhas.etiquetas.map((e) => (
-            <Etiqueta key={e.texto} tom={e.tom}>
-              {e.texto}
-            </Etiqueta>
-          ))}
+    // O botão de etapa fica ao lado do link (não dentro): link e botão não se aninham.
+    <div className="leads-cartao-caixa">
+      <Link href={`/leads/${lead.id}`} className="leads-cartao" data-parado={parado}>
+        <div className="leads-cartao-titulos" data-menu={aoMudarEtapa ? "" : undefined}>
+          <h3 className="leads-cartao-nome" title={linhas.titulo}>
+            {linhas.titulo}
+          </h3>
+          <p className="leads-cartao-sub">{linhas.subtitulo}</p>
         </div>
+        {linhas.etiquetas.length > 0 && (
+          <div className="leads-cartao-etiquetas">
+            {linhas.etiquetas.map((e) => (
+              <Etiqueta key={e.texto} tom={e.tom}>
+                {e.texto}
+              </Etiqueta>
+            ))}
+          </div>
+        )}
+        {linhas.proximaAcao && <p className="leads-cartao-acao">{linhas.proximaAcao}</p>}
+        <p className="leads-cartao-rodape">{rodape}</p>
+      </Link>
+      {aoMudarEtapa && (
+        <button
+          type="button"
+          className="app-botao-icone leads-cartao-etapa"
+          aria-label={`Mudar a etapa de ${lead.name}`}
+          onClick={() => aoMudarEtapa(lead)}
+        >
+          <ArrowRightLeft size={18} aria-hidden="true" />
+        </button>
       )}
-      {linhas.proximaAcao && <p className="leads-cartao-acao">{linhas.proximaAcao}</p>}
-      <p className="leads-cartao-rodape">{rodape}</p>
-    </Link>
+    </div>
   );
 });

@@ -37,6 +37,12 @@ export function dataHora(d: Data): string {
   return valor ? `${dia.format(valor)} ${hora.format(valor)}` : VAZIO;
 }
 
+/** `14:30` no fuso de Recife. */
+export function horaDoDia(d: Data): string {
+  const valor = lerData(d);
+  return valor ? hora.format(valor) : VAZIO;
+}
+
 /** `(81) 99999-0001` para números brasileiros; o resto volta como veio. */
 export function telefone(s: string): string {
   let digitos = s.replace(/\D/g, "");

@@ -1,0 +1,415 @@
+/*
+ * Estilos da ficha do lead e da folha de etapa. Importado só por Lead.tsx e FolhaDeEtapa.tsx
+ * (nunca pelo site). Usa as variáveis da marca do app (`--app-*`) e a mesma camada do app.css.
+ */
+
+@layer components {
+  /* ------------------------------------------------------------------ esqueleto */
+
+  .lead-pilha,
+  .lead-coluna {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .lead-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .lead-voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--app-sobre-fundo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .lead-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .lead-etiquetas .app-etiqueta {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .lead-titulo-telefone {
+    font-weight: 600;
+    color: var(--app-sobre-fundo);
+  }
+
+  /* ------------------------------------------------------------------ avisos e textos */
+
+  .lead-aviso {
+    padding: 12px 14px;
+    border-radius: var(--app-raio);
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .lead-aviso[data-tom="vermelho"] {
+    background: var(--app-vermelho-fundo);
+    color: var(--app-vermelho-texto);
+  }
+
+  .lead-aviso[data-tom="verde"] {
+    background: var(--app-verde-fundo);
+    color: var(--app-verde-texto);
+  }
+
+  .lead-aviso:focus-visible {
+    outline: 2px solid var(--app-sobre-fundo);
+    outline-offset: 2px;
+  }
+
+  .lead-nota {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .lead-formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .lead-duas {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (min-width: 560px) {
+    .lead-duas {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .lead-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    color: var(--app-sobre-fundo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* ------------------------------------------------------------------ etapa (passos) */
+
+  .lead-passos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  @media (min-width: 560px) {
+    .lead-passos {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .lead-passo {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    padding: 8px 12px;
+    text-align: left;
+    font: 600 14px/1.25 var(--app-fonte-texto);
+    color: var(--app-sobre-fundo);
+    background: var(--app-claro);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+  }
+
+  .lead-passo-linha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .lead-passo-marca {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 2px solid var(--app-texto-secundario);
+    color: var(--app-sobre-primaria);
+  }
+
+  .lead-passo[data-situacao="feita"] .lead-passo-marca {
+    background: var(--app-verde-texto);
+    border-color: var(--app-verde-texto);
+    color: #fff;
+  }
+
+  .lead-passo[data-situacao="atual"] {
+    background: var(--app-primaria);
+    border-color: var(--app-primaria);
+    color: var(--app-sobre-primaria);
+  }
+
+  .lead-passo[data-situacao="atual"] .lead-passo-marca {
+    background: var(--app-sobre-primaria);
+    border-color: var(--app-sobre-primaria);
+  }
+
+  .lead-passo[data-situacao="atual"][data-tom="vermelho"] {
+    background: var(--app-vermelho-fundo);
+    border-color: var(--app-vermelho-texto);
+    color: var(--app-vermelho-texto);
+  }
+
+  .lead-passo[data-situacao="atual"][data-tom="vermelho"] .lead-passo-marca {
+    background: var(--app-vermelho-texto);
+    border-color: var(--app-vermelho-texto);
+  }
+
+  button.lead-passo {
+    cursor: pointer;
+  }
+
+  button.lead-passo:hover:not(:disabled) {
+    background: var(--app-realce);
+    border-color: var(--app-sobre-fundo);
+  }
+
+  button.lead-passo:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .lead-passo-explicacao {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--app-texto-secundario);
+  }
+
+  .lead-perda {
+    margin-top: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    border-radius: var(--app-raio);
+    background: var(--app-vermelho-fundo);
+    color: var(--app-vermelho-texto);
+    overflow-wrap: anywhere;
+  }
+
+  /* ------------------------------------------------------------------ listas de linhas */
+
+  .lead-linhas {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .lead-linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    padding: 10px 0;
+    border-top: 1px solid var(--app-borda-suave);
+  }
+
+  .lead-linha:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .lead-linha-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .lead-linha-titulo {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .lead-linha-sub {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+    overflow-wrap: anywhere;
+  }
+
+  .lead-linha-erro {
+    flex-basis: 100%;
+  }
+
+  .lead-linha[data-vertical] {
+    flex-wrap: wrap;
+  }
+
+  .lead-proxima {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: var(--app-raio);
+    background: var(--app-realce);
+    border: 1px solid var(--app-borda);
+  }
+
+  .lead-proxima-titulo {
+    font-family: var(--app-fonte-titulo);
+    font-size: 17px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .lead-proxima-linha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  /* ------------------------------------------------------------------ dados */
+
+  .lead-dados {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px 16px;
+    margin: 0;
+  }
+
+  @media (min-width: 560px) {
+    .lead-dados {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .lead-dado dt {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .lead-dado dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .lead-dado[data-largo] {
+    grid-column: 1 / -1;
+  }
+
+  .lead-dado[data-largo] dd {
+    font-weight: 400;
+    white-space: pre-wrap;
+  }
+
+  /* ------------------------------------------------------------------ histórico */
+
+  .lead-historico {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .lead-historico-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 0;
+    border-top: 1px solid var(--app-borda-suave);
+    min-width: 0;
+  }
+
+  .lead-historico-item:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .lead-historico-topo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .lead-historico-data {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .lead-historico-texto {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .lead-mais {
+    display: flex;
+    justify-content: center;
+    padding-top: 12px;
+  }
+
+  /* ------------------------------------------------------------------ conversa */
+
+  .lead-mensagens {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .lead-mensagem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 88%;
+    padding: 8px 12px;
+    border-radius: var(--app-raio-cartao);
+    background: var(--app-claro);
+    border: 1px solid var(--app-borda);
+    overflow-wrap: anywhere;
+  }
+
+  .lead-mensagem[data-direcao="saida"] {
+    align-self: flex-end;
+    background: var(--app-realce);
+  }
+
+  .lead-mensagem-quem {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .lead-mensagem-corpo {
+    white-space: pre-wrap;
+  }
+
+  /* ------------------------------------------------------------------ excluir */
+
+  .lead-perigo {
+    border-color: var(--app-perigo);
+  }
+}

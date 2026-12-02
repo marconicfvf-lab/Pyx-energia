@@ -82,6 +82,8 @@ export const CampoTextoLongo = forwardRef<HTMLTextAreaElement, PropsDeTexto>(fun
 export interface Opcao {
   valor: string;
   rotulo: string;
+  /** Aparece na lista, mas não dá para escolher (diga o motivo no próprio rótulo). */
+  desabilitada?: boolean;
 }
 
 type PropsDeSelecao = Rotulagem &
@@ -103,7 +105,7 @@ export const CampoSelecao = forwardRef<HTMLSelectElement, PropsDeSelecao>(functi
         <select ref={ref} className={["app-controle", className].filter(Boolean).join(" ")} {...aria} {...resto}>
           {vazio !== undefined && <option value="">{vazio}</option>}
           {opcoes.map((o) => (
-            <option key={o.valor} value={o.valor}>
+            <option key={o.valor} value={o.valor} disabled={o.desabilitada}>
               {o.rotulo}
             </option>
           ))}

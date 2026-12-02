@@ -214,6 +214,30 @@
     color: var(--app-texto-secundario);
   }
 
+  .leads-cartao-caixa {
+    position: relative;
+    min-width: 0;
+  }
+
+  .leads-cartao-etapa {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    color: var(--app-sobre-fundo);
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+  }
+
+  .leads-cartao-titulos {
+    min-width: 0;
+  }
+
+  /* o botão de etapa ocupa o canto: o nome e o telefone não correm por baixo dele */
+  .leads-cartao-titulos[data-menu] {
+    padding-right: 44px;
+  }
+
   .leads-cartao {
     display: flex;
     flex-direction: column;

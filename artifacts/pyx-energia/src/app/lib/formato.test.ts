@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { data, dataHora, dinheiro, haQuantoTempo, percentual, telefone } from "./formato.ts";
+import { data, dataHora, dinheiro, haQuantoTempo, horaDoDia, percentual, telefone } from "./formato.ts";
 
 // O Intl separa "R$" do número com espaço não separável (não quebra a linha entre os dois).
 const comEspaco = (texto: string) => texto.replace(/ /g, " ");
@@ -43,6 +43,11 @@ describe("data e dataHora no fuso de Recife", () => {
 
   it("dataHora com hora local", () => {
     assert.equal(dataHora("2026-12-02T17:30:00Z"), "02/12/2026 14:30");
+  });
+
+  it("horaDoDia só com a hora, no fuso de Recife", () => {
+    assert.equal(horaDoDia("2026-12-02T17:30:00Z"), "14:30");
+    assert.equal(horaDoDia("nada"), "—");
   });
 
   it("data inválida vira travessão, não 'Invalid Date'", () => {
