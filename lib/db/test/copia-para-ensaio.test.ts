@@ -200,6 +200,9 @@ describe("copia-para-ensaio.sh", () => {
     expect(r.codigo).toBe(1);
     expect(r.tudo).toMatch(/pg_restore/);
     expect(r.tudo).toMatch(/erros na restauração: \d+/);
+    // O objeto que falhou aparece por tipo e nome, sem o dono.
+    expect(r.tudo).toMatch(/from TOC entry \d+; \d+ \d+ TABLE leads\b/);
+    expect(r.tudo).not.toMatch(/TABLE leads \S/);
     // Nem o texto do comando que falhou (pode ter valores) nem o do erro chegam à saída.
     expect(r.tudo).not.toMatch(/Command was|CREATE TABLE|COPY |duplicate key|DETAIL|CONTEXT/);
     expect(r.tudo).not.toContain("padrao-secreto-do-default");
@@ -207,6 +210,67 @@ describe("copia-para-ensaio.sh", () => {
     semPedacosDaConexao(r.tudo, [origem.url, destino.url]);
     expect(r.tudo).not.toContain("pyx_dono_teste");
     expect(r.sobrouNaTemporaria).toEqual([]);
+  });
+
+  it("lista só os objetos que falharam: o que restaurou bem não aparece como erro", async () => {
+    const origem = await banco("antigo");
+    const destino = await banco("vazio");
+    await destino.sql.query("create table public.opt_outs (id int)");
+    const r = await rodar({ ORIGEM_URL: origem.url, DESTINO_URL: destino.url });
+    if (!clienteDoServidor) return recusadaPorVersao(r);
+    expect(r.codigo).toBe(1);
+    expect(r.tudo).toMatch(/from TOC entry \d+; \d+ \d+ TABLE opt_outs\b/);
+    expect(r.tudo).not.toMatch(/TABLE (leads|messages|campaigns)\b/);
+    expect(r.tudo).not.toContain("pyx_dono_teste");
+    semDadosSensiveis(r.tudo);
+  });
+
+  it("aceita parâmetros de conexão que o libpq não conhece (como os da Vercel e do Supabase) sem os mostrar", async () => {
+    const origem = await banco("antigo");
+    const destino = await banco("vazio");
+    const r = await rodar({
+      ORIGEM_URL: `${origem.url}?sslmode=prefer&supa=base-pooler.x&uselibpqcompat=true`,
+      DESTINO_URL: `${destino.url}?pgbouncer=true`,
+    });
+    if (!clienteDoServidor) return recusadaPorVersao(r);
+    expect(r.codigo, r.tudo).toBe(0);
+    expect((await contagens(destino)).leads).toBe(3);
+    expect(r.tudo).toContain("supa");
+    expect(r.tudo).not.toContain("base-pooler.x");
+    semPedacosDaConexao(r.tudo, [origem.url, destino.url]);
+  });
+
+  describe("limpeza dos parâmetros da conexão", () => {
+    async function limpar(url: string) {
+      const script = await readFile(SCRIPT, "utf8");
+      const m = script.match(/# inicio: limpeza da url\n([\s\S]*?)# fim: limpeza da url/);
+      expect(m, "marcadores da limpeza não encontrados no script").not.toBeNull();
+      const rodar = (chamada: string) =>
+        execFileSync("bash", ["-c", `${m![1]}\n${chamada} "$1"`, "bash", url], { encoding: "utf8" });
+      return { url: rodar("url_para_libpq").trim(), chaves: rodar("chaves_descartadas").trim() };
+    }
+    const base = "postgres://u:p%40ss@host.exemplo:5432/banco";
+
+    it("sem parâmetros fica como está", async () => {
+      expect(await limpar(base)).toEqual({ url: base, chaves: "" });
+    });
+    it("só parâmetros conhecidos ficam como estão", async () => {
+      const url = `${base}?sslmode=require&connect_timeout=5&application_name=pyx`;
+      expect(await limpar(url)).toEqual({ url, chaves: "" });
+    });
+    it("tira o desconhecido do começo, do meio e do fim, e só ele", async () => {
+      expect((await limpar(`${base}?supa=x&sslmode=require`)).url).toBe(`${base}?sslmode=require`);
+      expect((await limpar(`${base}?sslmode=require&pgbouncer=true&connect_timeout=5`)).url).toBe(
+        `${base}?sslmode=require&connect_timeout=5`,
+      );
+      const fim = await limpar(`${base}?sslmode=require&uselibpqcompat=true`);
+      expect(fim).toEqual({ url: `${base}?sslmode=require`, chaves: "uselibpqcompat" });
+    });
+    it("sem nenhum conhecido some o ponto de interrogação e as chaves tiradas vêm sem os valores", async () => {
+      const r = await limpar(`${base}?supa=base-pooler.x&pgbouncer=true`);
+      expect(r.url).toBe(base);
+      expect(r.chaves).toBe("supa pgbouncer");
+    });
   });
 
   describe("versão das ferramentas de cliente", () => {

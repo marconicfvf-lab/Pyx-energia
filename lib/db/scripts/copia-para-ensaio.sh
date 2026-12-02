@@ -12,9 +12,62 @@
 # código, quantos erros a restauração teve e, destes, o tipo e o nome do objeto (linhas "from TOC entry"). Sem `set -x`.
 set -u
 
+# inicio: limpeza da url
+# As conexões coladas pelo dono vêm da Vercel e do Supabase e podem trazer parâmetros que o libpq
+# (psql, pg_dump, pg_restore) rejeita por inteiro ("invalid URI query parameter"): supa=...,
+# pgbouncer=true, uselibpqcompat=true. As ferramentas em Node as ignoram; aqui só ficam os parâmetros
+# de uma lista do libpq e o resto da URL não muda.
+PARAMETROS_DO_LIBPQ=" sslmode sslrootcert sslcert sslkey sslcrl sslsni connect_timeout application_name options target_session_attrs channel_binding gssencmode keepalives keepalives_idle keepalives_interval keepalives_count tcp_user_timeout "
+
+# $1: a URL. Escreve a URL só com os parâmetros conhecidos.
+url_para_libpq() {
+  local url="$1" base parametros parte chave mantidos=""
+  case "$url" in
+    *\?*) ;;
+    *) printf '%s\n' "$url"; return 0 ;;
+  esac
+  base="${url%%\?*}"
+  parametros="${url#*\?}"
+  local IFS='&'
+  for parte in $parametros; do
+    chave="${parte%%=*}"
+    case "$PARAMETROS_DO_LIBPQ" in
+      *" $chave "*) mantidos="${mantidos:+$mantidos&}$parte" ;;
+    esac
+  done
+  if [ -n "$mantidos" ]; then printf '%s?%s\n' "$base" "$mantidos"; else printf '%s\n' "$base"; fi
+}
+
+# $1: a URL. Escreve só os NOMES dos parâmetros que url_para_libpq tira, nunca os valores.
+chaves_descartadas() {
+  local url="$1" parametros parte chave tiradas=""
+  case "$url" in
+    *\?*) ;;
+    *) return 0 ;;
+  esac
+  parametros="${url#*\?}"
+  local IFS='&'
+  for parte in $parametros; do
+    chave="${parte%%=*}"
+    case "$PARAMETROS_DO_LIBPQ" in
+      *" $chave "*) ;;
+      *) case "$chave" in *[!A-Za-z0-9_]* | '') ;; *) tiradas="${tiradas:+$tiradas }$chave" ;; esac ;;
+    esac
+  done
+  printf '%s\n' "$tiradas"
+}
+# fim: limpeza da url
+
 if [ -z "${ORIGEM_URL:-}" ] || [ -z "${DESTINO_URL:-}" ]; then
   echo "Defina ORIGEM_URL (o banco a copiar, só leitura) e DESTINO_URL (um banco vazio e descartável)." >&2
   exit 2
+fi
+
+tiradas="$(chaves_descartadas "$ORIGEM_URL") $(chaves_descartadas "$DESTINO_URL")"
+ORIGEM_URL="$(url_para_libpq "$ORIGEM_URL")"
+DESTINO_URL="$(url_para_libpq "$DESTINO_URL")"
+if [ -n "${tiradas// /}" ]; then
+  echo "Parâmetros de conexão que o libpq não conhece foram ignorados (só os nomes): ${tiradas}"
 fi
 
 pasta="$(mktemp -d)" || {
@@ -79,18 +132,22 @@ grep -v -E '^[0-9]+; [0-9]+ [0-9]+ SCHEMA - public |^[0-9]+; [0-9]+ [0-9]+ COMME
   "$lista" >"$lista.sem-esquema" </dev/null
 mv "$lista.sem-esquema" "$lista"
 
-pg_restore --no-owner --no-privileges --use-list "$lista" --dbname "$DESTINO_URL" "$copia" \
+pg_restore --verbose --no-owner --no-privileges --use-list "$lista" --dbname "$DESTINO_URL" "$copia" \
   </dev/null >"$registro" 2>&1
 codigo=$?
 if [ "$codigo" -ne 0 ]; then
   erros="$(grep -c '^pg_restore: error:' "$registro")"
   echo "FALHOU: pg_restore (escreve o destino) terminou com o código $codigo; erros na restauração: $erros."
-  # Só as linhas "from TOC entry" (tipo e nome do objeto), sem o último campo, que é o dono. Nunca o
-  # texto do comando que falhou nem o do erro (DETAIL, CONTEXT): podem trazer valores de linhas.
-  # Sem essas linhas (versões novas do pg_restore não as imprimem), só a contagem acima.
-  if grep -q '^pg_restore: from TOC entry' "$registro"; then
+  # Só os objetos que falharam, por tipo e nome. Com --verbose o pg_restore escreve a linha
+  # "from TOC entry" do objeto logo antes do "pg_restore: error:" dele; guarda-se essa linha, sem o
+  # último campo (o dono). Nunca o texto do erro (DETAIL, CONTEXT) nem o do comando ("Command was:"):
+  # podem trazer valores de linhas.
+  awk '/^pg_restore: from TOC entry/ { toc = $0; next }
+       /^pg_restore: error:/ { if (toc != "") print toc; toc = ""; next }' "$registro" \
+    </dev/null | sed -E 's/ [^ ]+$//' >"$pasta/objetos.txt"
+  if [ -s "$pasta/objetos.txt" ]; then
     echo "Objetos com erro (os 50 primeiros):"
-    grep '^pg_restore: from TOC entry' "$registro" | sed -E 's/ [^ ]+$//' | head -n 50
+    head -n 50 "$pasta/objetos.txt"
   fi
   exit 1
 fi
