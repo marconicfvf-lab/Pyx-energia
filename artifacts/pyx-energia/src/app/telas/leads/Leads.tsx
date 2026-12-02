@@ -1,7 +1,9 @@
-import { useMemo, useState, useCallback, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 import {
+  getListLeadsQueryKey,
   useGetLeadsResumo,
   useListLeads,
   useListMembros,
@@ -10,6 +12,7 @@ import {
   type ListLeadsParams,
 } from "@workspace/api-client-react";
 import {
+  Aviso,
   Botao,
   BotaoFlutuante,
   BotaoLink,
@@ -26,7 +29,16 @@ import { useSessao } from "../../sessao/Sessao";
 import { AbasDeEtapa } from "./AbasDeEtapa";
 import { CartaoDeLead } from "./CartaoDeLead";
 import { BarraDeFiltros } from "./Filtros";
-import { escreverFiltros, FILTROS_PADRAO, lerFiltros, termoDeBusca, type Filtros } from "./filtros";
+import {
+  consultaComEtapa,
+  contarPorEtapa,
+  escreverFiltros,
+  etapaComResultado,
+  filtrando as temFiltro,
+  lerFiltros,
+  termoDeBusca,
+  type Filtros,
+} from "./filtros";
 import { Quadro, TAMANHO_DO_BLOCO } from "./Quadro";
 import { Resumo } from "./Resumo";
 import { FolhaDeEtapa } from "../lead/FolhaDeEtapa";
@@ -100,15 +112,35 @@ export default function Leads({ titulo }: { titulo: string }) {
   const mudar = (parcial: Partial<Filtros>) =>
     navegar(`/leads${escreverFiltros({ ...filtros, ...parcial })}`, { replace: true });
 
-  // No celular a lista é de uma etapa só; no computador o quadro precisa de todas.
-  const lista = useListLeads(parametrosDaConsulta(filtros, !grande));
+  // No celular sem filtro a lista é de uma etapa só; com filtro (e no quadro do computador) vêm
+  // todas as etapas, agrupadas aqui, e as contagens das abas saem da lista filtrada.
+  const filtrando = temFiltro(filtros);
+  const comEtapa = consultaComEtapa(filtros, grande);
+  const parametros = parametrosDaConsulta(filtros, comEtapa);
+  const lista = useListLeads(parametros, {
+    // Ao filtrar, a lista anterior fica na tela até a nova chegar (sem piscar o "Carregando").
+    query: { queryKey: getListLeadsQueryKey(parametros), placeholderData: keepPreviousData },
+  });
   const resumo = useGetLeadsResumo();
   const membros = useListMembros({ query: { queryKey: getListMembrosQueryKey(), enabled: administrador } });
 
   const agora = useMemo(() => new Date(), [lista.dataUpdatedAt]);
   const diasLeadParado = configuracoes.diasLeadParado;
-  const filtrando =
-    filtros.busca.trim() !== "" || filtros.responsavel !== FILTROS_PADRAO.responsavel || filtros.origem !== "";
+  const contagensFiltradas = useMemo(
+    () => (filtrando && !lista.isPlaceholderData && lista.data ? contarPorEtapa(lista.data) : undefined),
+    [filtrando, lista.isPlaceholderData, lista.data],
+  );
+
+  // O atalho "Sem responsável" pode cair numa aba vazia: assim que a lista filtrada chega, vai
+  // para a primeira etapa que tem resultado (só depois do atalho; a aba escolhida à mão fica).
+  const [irAoResultado, setIrAoResultado] = useState(false);
+  useEffect(() => {
+    if (!irAoResultado || !contagensFiltradas) return;
+    setIrAoResultado(false);
+    const destino = etapaComResultado(filtros.etapa, contagensFiltradas);
+    if (destino !== filtros.etapa) mudar({ etapa: destino });
+    // `mudar` e `filtros` são os deste render; só a chegada das contagens dispara.
+  }, [irAoResultado, contagensFiltradas]);
 
   const responsaveis = (membros.data ?? [])
     .filter((m) => m.ativo && (m.perfil === "administrador" || m.perfil === "vendedor"))
@@ -169,31 +201,52 @@ export default function Leads({ titulo }: { titulo: string }) {
     const contexto = { agora, diasLeadParado, administrador, aoMudarEtapa: podeMudarEtapa ? aoMudarEtapa : undefined };
     if (grande) {
       conteudo =
-        leads.length === 0 ? vazio(null) : <Quadro leads={leads} {...contexto} />;
+        leads.length === 0 ? (
+          vazio(null)
+        ) : (
+          <Quadro
+            leads={leads}
+            chaveDosFiltros={`${filtros.busca}|${filtros.responsavel}|${filtros.origem}`}
+            {...contexto}
+          />
+        );
     } else {
       const nomeDaEtapa = dadosDaEtapa(filtros.etapa).rotulo;
       const chave = `${filtros.etapa}|${filtros.busca}|${filtros.responsavel}|${filtros.origem}`;
+      // Com filtro a lista veio de todas as etapas: a aba mostra só a dela.
+      const daAba = comEtapa ? leads : leads.filter((l) => l.etapa === filtros.etapa);
       conteudo = (
         <div id="painel-leads" role="tabpanel" aria-labelledby={`aba-${filtros.etapa}`} className="app-pilha" style={{ gap: 12 }}>
-          {filtrando && leads.length > 0 && (
+          {filtrando && daAba.length > 0 && (
             <p className="leads-contagem" aria-live="polite">
-              {leads.length === 1 ? "1 lead encontrado" : `${leads.length} leads encontrados`} em {nomeDaEtapa}
+              {daAba.length === 1 ? "1 lead encontrado" : `${daAba.length} leads encontrados`} em {nomeDaEtapa}
             </p>
           )}
-          <ListaDeCartoes key={chave} leads={leads} vazio={vazio(nomeDaEtapa)} {...contexto} />
+          <ListaDeCartoes key={chave} leads={daAba} vazio={vazio(nomeDaEtapa)} {...contexto} />
         </div>
       );
     }
   }
 
   return (
-    <Pagina titulo={titulo} subtitulo={subtitulo} acoes={novoLead}>
+    <Pagina titulo={titulo} subtitulo={subtitulo} acoes={novoLead} larga={grande}>
       {resumo.data && (
         <Resumo
           resumo={resumo.data}
           administrador={administrador}
-          aoVerSemResponsavel={() => mudar({ responsavel: "sem" })}
+          aoVerSemResponsavel={() => {
+            setIrAoResultado(true);
+            mudar({ responsavel: "sem" });
+          }}
         />
+      )}
+      {resumo.isError && !resumo.data && (
+        <Aviso tom="ambar">
+          <span>Não deu para carregar os números do funil agora. A lista abaixo continua valendo.</span>{" "}
+          <Botao variante="discreto" onClick={() => void resumo.refetch()}>
+            Tentar de novo
+          </Botao>
+        </Aviso>
       )}
       <BarraDeFiltros
         filtros={filtros}
@@ -205,7 +258,7 @@ export default function Leads({ titulo }: { titulo: string }) {
       {!grande && (
         <AbasDeEtapa
           atual={filtros.etapa}
-          contagens={resumo.data?.porEtapa}
+          contagens={filtrando ? contagensFiltradas : resumo.data?.porEtapa}
           aoEscolher={(etapa) => mudar({ etapa })}
           fixa={!somenteLeitura}
         />

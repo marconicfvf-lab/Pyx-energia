@@ -320,6 +320,12 @@
 
   /* ------------------------------------------------------------------ quadro (computador) */
 
+  /* Mede o espaço do quadro (já sem o menu lateral), não a janela. */
+  .leads-quadro-caixa {
+    container: quadro / inline-size;
+    min-width: 0;
+  }
+
   .leads-quadro {
     display: grid;
     grid-auto-flow: column;
@@ -370,6 +376,75 @@
     text-align: center;
     font-size: 14px;
     color: var(--app-texto-secundario);
+  }
+
+  /* De 1040 px de quadro em diante (janela de 1366 px, com o menu), as seis etapas cabem lado a lado. */
+  @container quadro (min-width: 1040px) {
+    .leads-quadro {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      overflow-x: visible;
+    }
+
+    .leads-coluna {
+      padding: 6px;
+      gap: 8px;
+    }
+
+    .leads-coluna-corpo {
+      gap: 8px;
+    }
+  }
+
+  /* ------------------------------------------------------------------ cartão compacto (quadro) */
+
+  .leads-cartao-caixa[data-compacto] .leads-cartao {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .leads-cartao-caixa[data-compacto] .leads-cartao-nome {
+    font-size: 15px;
+  }
+
+  /* próxima ação em uma linha */
+  .leads-cartao-caixa[data-compacto] .leads-cartao-acao {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* telefone numa linha só (no cartão compacto cabe inteiro) */
+  .leads-cartao-caixa[data-compacto] .leads-cartao-sub {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* No computador com mouse, o botão de etapa do cartão compacto (36 px) aparece no canto ao passar
+     o mouse ou ao chegar pelo teclado (foco): fora disso o nome usa a largura toda do cartão. Na
+     tela de toque continua sempre à vista, com 44 px. */
+  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .leads-cartao-caixa[data-compacto] .leads-cartao-etapa {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      min-height: 36px;
+      top: 4px;
+      right: 4px;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+
+    .leads-cartao-caixa[data-compacto]:hover .leads-cartao-etapa,
+    .leads-cartao-caixa[data-compacto]:focus-within .leads-cartao-etapa {
+      opacity: 1;
+    }
+
+    .leads-cartao-caixa[data-compacto] .leads-cartao-titulos[data-menu] {
+      padding-right: 0;
+    }
   }
 
   /* ------------------------------------------------------------------ novo lead */

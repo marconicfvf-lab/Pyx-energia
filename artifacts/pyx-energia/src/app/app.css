@@ -732,6 +732,11 @@
     padding-bottom: calc(var(--app-altura-barra) + env(safe-area-inset-bottom) + 32px);
   }
 
+  /* Tela que pede mais largura (o quadro de leads): o conteúdo passa do limite de 1200 px. */
+  .app-conteudo:has(> .app-pagina[data-larga]) {
+    max-width: none;
+  }
+
   /* barra inferior */
 
   .app-barra {
@@ -831,6 +836,13 @@
     .app-conteudo,
     .app-moldura[data-com-barra] .app-conteudo {
       padding: 32px;
+    }
+  }
+
+  /* Entre 1024 e 1439 px o menu estreita um pouco: sobra espaço para as seis colunas do quadro. */
+  @media (min-width: 1024px) and (max-width: 1439px) {
+    .app-menu {
+      width: 216px;
     }
   }
 

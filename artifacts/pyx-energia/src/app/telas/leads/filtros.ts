@@ -73,3 +73,30 @@ export function termoDeBusca(busca: string): string | undefined {
   }
   return texto;
 }
+
+/** Algum filtro além da aba de etapa (busca, responsável ou origem). */
+export function filtrando(f: Filtros): boolean {
+  return f.busca.trim() !== "" || f.responsavel !== FILTROS_PADRAO.responsavel || f.origem !== "";
+}
+
+/**
+ * Se a lista vem só da etapa da aba. No celular sem filtro, sim (as contagens das abas vêm do
+ * resumo). Com qualquer filtro, ou no quadro do computador, não: vêm todas as etapas, agrupadas
+ * aqui, e as contagens das abas saem da lista filtrada.
+ */
+export function consultaComEtapa(f: Filtros, grande: boolean): boolean {
+  return !grande && !filtrando(f);
+}
+
+/** Quantos leads da lista há em cada etapa (zero nas que não têm). */
+export function contarPorEtapa(leads: readonly { etapa: LeadEtapa }[]): Record<LeadEtapa, number> {
+  const contagens = Object.fromEntries(ETAPAS.map((e) => [e.id, 0])) as Record<LeadEtapa, number>;
+  for (const lead of leads) if (lead.etapa in contagens) contagens[lead.etapa] += 1;
+  return contagens;
+}
+
+/** A aba atual, se tem resultado; senão a primeira etapa do funil que tem; senão a atual. */
+export function etapaComResultado(atual: LeadEtapa, contagens: Record<LeadEtapa, number>): LeadEtapa {
+  if ((contagens[atual] ?? 0) > 0) return atual;
+  return ETAPAS.find((e) => (contagens[e.id] ?? 0) > 0)?.id ?? atual;
+}

@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { escreverFiltros, FILTROS_PADRAO, lerFiltros, termoDeBusca, type Filtros } from "./filtros.ts";
+import {
+  consultaComEtapa,
+  contarPorEtapa,
+  escreverFiltros,
+  etapaComResultado,
+  FILTROS_PADRAO,
+  filtrando,
+  lerFiltros,
+  termoDeBusca,
+  type Filtros,
+} from "./filtros.ts";
 
 describe("lerFiltros", () => {
   it("sem nada na URL: etapa Novo lead e os demais filtros abertos", () => {
@@ -73,5 +83,59 @@ describe("termoDeBusca", () => {
 
   it("poucos dígitos soltos continuam como texto", () => {
     assert.equal(termoDeBusca("12"), "12");
+  });
+});
+
+describe("filtrando", () => {
+  it("só a etapa não é filtro; busca, responsável e origem são", () => {
+    assert.equal(filtrando(FILTROS_PADRAO), false);
+    assert.equal(filtrando({ ...FILTROS_PADRAO, etapa: "perdido" }), false);
+    assert.equal(filtrando({ ...FILTROS_PADRAO, busca: "ana" }), true);
+    assert.equal(filtrando({ ...FILTROS_PADRAO, busca: "   " }), false);
+    assert.equal(filtrando({ ...FILTROS_PADRAO, responsavel: "sem" }), true);
+    assert.equal(filtrando({ ...FILTROS_PADRAO, responsavel: 7 }), true);
+    assert.equal(filtrando({ ...FILTROS_PADRAO, origem: "site" }), true);
+  });
+});
+
+describe("consultaComEtapa (celular, quadro e filtros)", () => {
+  it("celular sem filtro: busca só a etapa da aba (como antes)", () => {
+    assert.equal(consultaComEtapa(FILTROS_PADRAO, false), true);
+  });
+
+  it("celular com qualquer filtro: busca todas as etapas, como o quadro", () => {
+    assert.equal(consultaComEtapa({ ...FILTROS_PADRAO, responsavel: "sem" }, false), false);
+    assert.equal(consultaComEtapa({ ...FILTROS_PADRAO, busca: "ana" }, false), false);
+  });
+
+  it("computador: sempre todas as etapas", () => {
+    assert.equal(consultaComEtapa(FILTROS_PADRAO, true), false);
+  });
+});
+
+describe("contarPorEtapa e etapaComResultado", () => {
+  const leads = [{ etapa: "fatura_recebida" }, { etapa: "assinatura" }, { etapa: "fatura_recebida" }] as const;
+
+  it("conta a lista filtrada por etapa, com zero nas etapas sem lead", () => {
+    assert.deepEqual(contarPorEtapa(leads), {
+      novo_lead: 0,
+      fatura_recebida: 2,
+      proposta_enviada: 0,
+      assinatura: 1,
+      cliente_ativo: 0,
+      perdido: 0,
+    });
+  });
+
+  it("a aba atual tem resultado: fica nela", () => {
+    assert.equal(etapaComResultado("assinatura", contarPorEtapa(leads)), "assinatura");
+  });
+
+  it("a aba atual está vazia: vai para a primeira etapa (na ordem do funil) que tem resultado", () => {
+    assert.equal(etapaComResultado("novo_lead", contarPorEtapa(leads)), "fatura_recebida");
+  });
+
+  it("nenhuma etapa tem resultado: fica onde está", () => {
+    assert.equal(etapaComResultado("perdido", contarPorEtapa([])), "perdido");
   });
 });

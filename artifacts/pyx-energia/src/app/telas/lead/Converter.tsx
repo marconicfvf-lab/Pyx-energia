@@ -174,7 +174,7 @@ export function FolhaDeConversao({ lead, aberta, aoFechar, aoConverter }: FolhaD
 
 /**
  * Seção "Cliente": o botão de converter (administrador, quando a etapa permite) ou o link para a
- * ficha do cliente. Quem não converte (vendedor) só vê o link, quando o lead já é cliente.
+ * ficha do cliente. Quem não converte (vendedor) só vê que o lead já é cliente, sem o link.
  */
 export function Converter({ lead }: { lead: LeadDetail }) {
   const { perfil, somenteLeitura } = useSessao();
@@ -192,9 +192,13 @@ export function Converter({ lead }: { lead: LeadDetail }) {
           </p>
         )}
         <p style={{ marginBottom: 4 }}>Este lead já é cliente.</p>
-        <Link href={`/clientes/${lead.clienteId}`} className="lead-link">
-          Abrir a ficha do cliente
-        </Link>
+        {/* O vendedor só abre a ficha de cliente da própria carteira, e a API não diz se este é:
+            o link fica só para o administrador (sem link que leve a "não encontrado"). */}
+        {administrador && (
+          <Link href={`/clientes/${lead.clienteId}`} className="lead-link">
+            Abrir a ficha do cliente
+          </Link>
+        )}
       </Cartao>
     );
   }

@@ -9,6 +9,8 @@ export const TAMANHO_DO_BLOCO = 50;
 
 interface QuadroProps {
   leads: Lead[];
+  /** Muda quando os filtros mudam: as colunas recomeçam (o "Mostrar mais" volta ao primeiro bloco). */
+  chaveDosFiltros?: string;
   agora: Date;
   diasLeadParado: number;
   administrador: boolean;
@@ -20,7 +22,7 @@ function Coluna({
   tom,
   leads,
   ...contexto
-}: Omit<QuadroProps, "leads"> & { rotulo: string; tom: Tom; leads: Lead[] }) {
+}: Omit<QuadroProps, "leads" | "chaveDosFiltros"> & { rotulo: string; tom: Tom; leads: Lead[] }) {
   const [limite, setLimite] = useState(TAMANHO_DO_BLOCO);
   const visiveis = leads.slice(0, limite);
   return (
@@ -32,7 +34,7 @@ function Coluna({
       <div className="leads-coluna-corpo">
         {leads.length === 0 && <p className="leads-coluna-vazia">Nenhum lead</p>}
         {visiveis.map((lead) => (
-          <CartaoDeLead key={lead.id} lead={lead} {...contexto} />
+          <CartaoDeLead key={lead.id} lead={lead} compacto {...contexto} />
         ))}
         {leads.length > limite && (
           <div className="leads-mais">
@@ -47,11 +49,13 @@ function Coluna({
 }
 
 /**
- * O quadro do computador: as seis etapas lado a lado, cada uma com a contagem e os cartões, na
- * ordem que a API devolve (parados primeiro). Sem arrastar: a etapa muda na ficha do lead.
- * Quando as colunas não cabem, rola dentro do próprio quadro, nunca a página.
+ * O quadro do computador: as seis etapas lado a lado, cada uma com a contagem e os cartões
+ * compactos, na ordem que a API devolve (parados primeiro). Sem arrastar: a etapa muda na ficha
+ * do lead ou pelo botão do cartão. A partir de 1040 px de largura do próprio quadro (janela de
+ * 1366 px com o menu) as seis colunas cabem sem rolagem; abaixo disso, rola dentro do quadro,
+ * nunca a página.
  */
-export function Quadro({ leads, ...contexto }: QuadroProps) {
+export function Quadro({ leads, chaveDosFiltros = "", ...contexto }: QuadroProps) {
   const porEtapa = useMemo(() => {
     const mapa = new Map<string, Lead[]>(ETAPAS.map((e) => [e.id, []]));
     for (const lead of leads) mapa.get(lead.etapa)?.push(lead);
@@ -59,10 +63,18 @@ export function Quadro({ leads, ...contexto }: QuadroProps) {
   }, [leads]);
 
   return (
-    <div className="leads-quadro" role="region" aria-label="Quadro de leads por etapa" tabIndex={0}>
-      {ETAPAS.map((e) => (
-        <Coluna key={e.id} rotulo={e.rotulo} tom={e.tom} leads={porEtapa.get(e.id) ?? []} {...contexto} />
-      ))}
+    <div className="leads-quadro-caixa">
+      <div className="leads-quadro" role="region" aria-label="Quadro de leads por etapa" tabIndex={0}>
+        {ETAPAS.map((e) => (
+          <Coluna
+            key={`${e.id}|${chaveDosFiltros}`}
+            rotulo={e.rotulo}
+            tom={e.tom}
+            leads={porEtapa.get(e.id) ?? []}
+            {...contexto}
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -7,13 +7,15 @@ interface PaginaProps {
   subtitulo?: ReactNode;
   /** Botões da tela; no celular descem para baixo do título. */
   acoes?: ReactNode;
+  /** Passa do limite de 1200 px em telas grandes (o quadro de leads, com seis colunas). */
+  larga?: boolean;
   children?: ReactNode;
 }
 
 /** Esqueleto de toda tela dentro da moldura: título, ações e conteúdo em coluna. */
-export function Pagina({ titulo, subtitulo, acoes, children }: PaginaProps) {
+export function Pagina({ titulo, subtitulo, acoes, larga, children }: PaginaProps) {
   return (
-    <div className="app-pagina">
+    <div className="app-pagina" data-larga={larga ? "" : undefined}>
       <header className="app-pagina-topo">
         <div className="app-pagina-titulos">
           <h1 className="app-pagina-titulo">{titulo}</h1>

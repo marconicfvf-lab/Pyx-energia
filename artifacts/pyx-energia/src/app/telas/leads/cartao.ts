@@ -3,6 +3,7 @@
 import type { Lead } from "@workspace/api-client-react";
 import type { Tom } from "../../componentes/Etiqueta.tsx";
 import { dinheiro, data, telefone } from "../../lib/formato.ts";
+import { situacaoDoPrazo } from "../lead/tarefas.ts";
 
 export type DadosDoCartao = Pick<
   Lead,
@@ -14,6 +15,11 @@ export interface ContextoDoCartao {
   diasLeadParado: number;
   /** Só o administrador vê "Sem responsável" (para o vendedor todo lead é dele). */
   administrador: boolean;
+  /**
+   * Cartão do quadro do computador (seis colunas lado a lado): só o telefone embaixo do nome e
+   * só as etiquetas "Parado" e "Sem responsável"; sem origem, valor da conta e rodapé.
+   */
+  compacto?: boolean;
 }
 
 export interface LinhasDoCartao {
@@ -21,15 +27,19 @@ export interface LinhasDoCartao {
   subtitulo: string;
   etiquetas: { texto: string; tom: Tom }[];
   proximaAcao: string | null;
+  /** Tom da borda do cartão parado (o mesmo da etiqueta), ou undefined se não está parado. */
+  parado: Tom | undefined;
 }
 
 const DIA_MS = 86_400_000;
 
+/** A mesma regra da ficha do lead (`situacaoDoPrazo`): passou da hora, mesmo hoje, é atrasada. */
 function quando(em: string, agora: Date): string | null {
   const dia = new Date(em);
   if (Number.isNaN(dia.getTime())) return null;
-  if (data(dia) === data(agora)) return "hoje";
-  if (dia.getTime() < agora.getTime()) return `atrasada (${data(dia)})`;
+  const situacao = situacaoDoPrazo(em, agora);
+  if (situacao === "atrasada") return `atrasada (${data(dia)})`;
+  if (situacao === "hoje") return "hoje";
   if (data(dia) === data(new Date(agora.getTime() + DIA_MS))) return "amanhã";
   return data(dia);
 }
@@ -37,18 +47,18 @@ function quando(em: string, agora: Date): string | null {
 export function linhasDoCartao(lead: DadosDoCartao, agora: Date, contexto: ContextoDoCartao): LinhasDoCartao {
   const etiquetas: LinhasDoCartao["etiquetas"] = [];
 
+  const compacto = contexto.compacto ?? false;
+  let parado: Tom | undefined;
   if (lead.diasParado !== null && lead.diasParado !== undefined) {
     const dias = lead.diasParado;
-    etiquetas.push({
-      texto: `Parado há ${dias} ${dias === 1 ? "dia" : "dias"}`,
-      tom: dias >= contexto.diasLeadParado * 2 ? "vermelho" : "ambar",
-    });
+    parado = dias >= contexto.diasLeadParado * 2 ? "vermelho" : "ambar";
+    etiquetas.push({ texto: `Parado há ${dias} ${dias === 1 ? "dia" : "dias"}`, tom: parado });
   }
-  if (lead.origem.trim()) etiquetas.push({ texto: lead.origem.trim(), tom: "neutro" });
+  if (!compacto && lead.origem.trim()) etiquetas.push({ texto: lead.origem.trim(), tom: "neutro" });
   if (contexto.administrador && lead.responsavelMembroId === null) {
     etiquetas.push({ texto: "Sem responsável", tom: "ambar" });
   }
-  if (lead.averageBill !== null && lead.averageBill !== undefined) {
+  if (!compacto && lead.averageBill !== null && lead.averageBill !== undefined) {
     etiquetas.push({ texto: `Conta ${dinheiro(lead.averageBill)}`, tom: "neutro" });
   }
 
@@ -62,8 +72,9 @@ export function linhasDoCartao(lead: DadosDoCartao, agora: Date, contexto: Conte
   const fone = telefone(lead.phone);
   return {
     titulo: lead.name,
-    subtitulo: empresa ? `${fone} · ${empresa}` : fone,
+    subtitulo: empresa && !compacto ? `${fone} · ${empresa}` : fone,
     etiquetas,
     proximaAcao,
+    parado,
   };
 }

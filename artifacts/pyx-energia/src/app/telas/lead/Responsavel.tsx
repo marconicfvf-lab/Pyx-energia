@@ -10,6 +10,7 @@ import { Botao, CampoSelecao, Cartao, Folha } from "../../componentes";
 import { mensagemDoErro } from "../../lib/erros";
 import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
+import { mudancaDeResponsavel, opcoesDeResponsavel } from "./responsavel";
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "../../lib/useFoco";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
@@ -33,7 +34,9 @@ function FolhaDeResponsavel({ lead, aberta, aoFechar }: { lead: LeadDetail; aber
     }
   }
 
-  const possiveis = (membros.data ?? []).filter((m) => m.ativo && (m.perfil === "administrador" || m.perfil === "vendedor"));
+  const opcoes = opcoesDeResponsavel(membros.data ?? [], { id: lead.responsavelMembroId, nome: lead.responsavelNome });
+  // Sem a lista de membros não dá para saber o que é válido: Salvar fica desligado, com a mensagem.
+  const semMembros = membros.isLoading || membros.isError;
 
   // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
   const envioUnico = useEnvioUnico(gravar);
@@ -46,8 +49,13 @@ function FolhaDeResponsavel({ lead, aberta, aoFechar }: { lead: LeadDetail; aber
 
   async function gravar() {
     setErro(null);
+    const mudanca = mudancaDeResponsavel(escolhido, lead.responsavelMembroId);
+    if (!mudanca) {
+      aoFechar();
+      return;
+    }
     try {
-      await definir.mutateAsync({ id: lead.id, data: { membroId: escolhido === "" ? null : Number(escolhido) } });
+      await definir.mutateAsync({ id: lead.id, data: mudanca });
       await aposGravar(lead.id);
       aoFechar();
     } catch (e) {
@@ -67,7 +75,7 @@ function FolhaDeResponsavel({ lead, aberta, aoFechar }: { lead: LeadDetail; aber
           <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form={`responsavel-lead-${lead.id}`} ocupado={ocupado} disabled={membros.isLoading}>
+          <Botao type="submit" form={`responsavel-lead-${lead.id}`} ocupado={ocupado} disabled={semMembros}>
             Salvar
           </Botao>
         </>
@@ -76,7 +84,7 @@ function FolhaDeResponsavel({ lead, aberta, aoFechar }: { lead: LeadDetail; aber
       <form id={`responsavel-lead-${lead.id}`} className="lead-formulario" onSubmit={enviar} noValidate>
         {membros.isError && (
           <p className="lead-aviso" data-tom="vermelho" role="alert">
-            {mensagemDoErro(membros.error)}
+            Não deu para carregar a equipe, então não dá para trocar o responsável agora. {mensagemDoErro(membros.error)}
           </p>
         )}
         <CampoSelecao
@@ -89,7 +97,7 @@ function FolhaDeResponsavel({ lead, aberta, aoFechar }: { lead: LeadDetail; aber
             setEscolhido(e.target.value);
             setErro(null);
           }}
-          opcoes={possiveis.map((m) => ({ valor: String(m.id), rotulo: m.nome ?? m.email }))}
+          opcoes={opcoes}
         />
       </form>
     </Folha>

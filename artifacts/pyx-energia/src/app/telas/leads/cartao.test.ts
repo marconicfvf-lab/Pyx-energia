@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { situacaoDoPrazo } from "../lead/tarefas.ts";
 import { linhasDoCartao, type DadosDoCartao } from "./cartao.ts";
 
 const AGORA = new Date("2026-12-02T15:00:00Z");
@@ -89,6 +90,31 @@ describe("linhasDoCartao", () => {
     assert.equal(acao("2026-12-03T14:00:00Z"), "Ligar · amanhã");
     assert.equal(acao("2026-12-10T14:00:00Z"), "Ligar · 10/12/2026");
     assert.equal(acao("2026-11-30T14:00:00Z"), "Ligar · atrasada (30/11/2026)");
+  });
+
+  it("hoje, mas já passou da hora: atrasada, a mesma regra da ficha do lead", () => {
+    const acao = (em: string) => linhasDoCartao(lead({ proximaAcao: { titulo: "Ligar", em } }), AGORA, ADMIN).proximaAcao;
+    // AGORA é 02/12 12:00 em Recife; 09:00 de hoje já passou.
+    assert.equal(acao("2026-12-02T12:00:00Z"), "Ligar · atrasada (02/12/2026)");
+    assert.equal(situacaoDoPrazo("2026-12-02T12:00:00Z", AGORA), "atrasada");
+  });
+
+  it("o tom de parado vem daqui (âmbar; vermelho a partir do dobro do prazo; sem parado, nenhum)", () => {
+    assert.equal(linhasDoCartao(lead({ diasParado: 3 }), AGORA, ADMIN).parado, "ambar");
+    assert.equal(linhasDoCartao(lead({ diasParado: 5 }), AGORA, ADMIN).parado, "ambar");
+    assert.equal(linhasDoCartao(lead({ diasParado: 6 }), AGORA, ADMIN).parado, "vermelho");
+    assert.equal(linhasDoCartao(lead({ diasParado: null }), AGORA, ADMIN).parado, undefined);
+  });
+
+  it("compacto (quadro do computador): só telefone, Parado e Sem responsável; sem origem nem conta", () => {
+    const l = linhasDoCartao(
+      lead({ company: "Boa Vista Ltda", diasParado: 4, responsavelMembroId: null, averageBill: 850 }),
+      AGORA,
+      { ...ADMIN, compacto: true },
+    );
+    assert.equal(l.subtitulo, "(81) 99999-0001");
+    assert.deepEqual(textos(l), ["Parado há 4 dias", "Sem responsável"]);
+    assert.equal(l.parado, "ambar");
   });
 
   it("data de próxima ação inválida não derruba o cartão", () => {

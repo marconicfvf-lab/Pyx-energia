@@ -18,6 +18,8 @@ interface CartaoDeLeadProps {
    * (useCallback/useMemo) para o `memo` do cartão valer.
    */
   aoMudarEtapa?: (lead: Lead) => void;
+  /** Variante do quadro do computador: nome numa linha, telefone, Parado/Sem responsável e a próxima ação. */
+  compacto?: boolean;
 }
 
 /** O cartão de um lead (lista do celular e coluna do quadro): inteiro é um link para a ficha. */
@@ -27,10 +29,9 @@ export const CartaoDeLead = memo(function CartaoDeLead({
   diasLeadParado,
   administrador,
   aoMudarEtapa,
+  compacto = false,
 }: CartaoDeLeadProps) {
-  const linhas = linhasDoCartao(lead, agora, { diasLeadParado, administrador });
-  const parado =
-    lead.diasParado === null ? undefined : lead.diasParado >= diasLeadParado * 2 ? "vermelho" : "ambar";
+  const linhas = linhasDoCartao(lead, agora, { diasLeadParado, administrador, compacto });
   const rodape = [
     administrador && lead.responsavelNome ? lead.responsavelNome : null,
     haQuantoTempo(lead.ultimaMovimentacaoEm, agora),
@@ -40,8 +41,8 @@ export const CartaoDeLead = memo(function CartaoDeLead({
 
   return (
     // O botão de etapa fica ao lado do link (não dentro): link e botão não se aninham.
-    <div className="leads-cartao-caixa">
-      <Link href={`/leads/${lead.id}`} className="leads-cartao" data-parado={parado}>
+    <div className="leads-cartao-caixa" data-compacto={compacto ? "" : undefined}>
+      <Link href={`/leads/${lead.id}`} className="leads-cartao" data-parado={linhas.parado}>
         <div className="leads-cartao-titulos" data-menu={aoMudarEtapa ? "" : undefined}>
           <h3 className="leads-cartao-nome" title={linhas.titulo}>
             {linhas.titulo}
@@ -58,7 +59,7 @@ export const CartaoDeLead = memo(function CartaoDeLead({
           </div>
         )}
         {linhas.proximaAcao && <p className="leads-cartao-acao">{linhas.proximaAcao}</p>}
-        <p className="leads-cartao-rodape">{rodape}</p>
+        {!compacto && <p className="leads-cartao-rodape">{rodape}</p>}
       </Link>
       {aoMudarEtapa && (
         <button
