@@ -161,7 +161,7 @@ export function confirmacaoDaAcao(tipo: TipoDeAcao | "disparar", campanha: strin
       const verbo = tipo === "retomar" ? "Retomar" : tipo === "reativar" ? "Reativar" : "Ativar";
       return {
         titulo: `${verbo} "${campanha}"?`,
-        texto: `O envio automático começa: uma mensagem por vez, para ${fila} na fila, sem precisar de novo clique. ${CAUTELAS}`,
+        texto: `O envio automático começa: uma mensagem por vez, para ${fila} na fila, sem precisar de novo clique.`,
         rotuloConfirmar: `${verbo} campanha`,
       };
     }

@@ -36,6 +36,7 @@ import {
   etapaComResultado,
   filtrando as temFiltro,
   lerFiltros,
+  leadsDaAba,
   termoDeBusca,
   type Filtros,
 } from "./filtros";
@@ -213,8 +214,9 @@ export default function Leads({ titulo }: { titulo: string }) {
     } else {
       const nomeDaEtapa = dadosDaEtapa(filtros.etapa).rotulo;
       const chave = `${filtros.etapa}|${filtros.busca}|${filtros.responsavel}|${filtros.origem}`;
-      // Com filtro a lista veio de todas as etapas: a aba mostra só a dela.
-      const daAba = comEtapa ? leads : leads.filter((l) => l.etapa === filtros.etapa);
+      // A aba mostra sempre só a etapa dela (com filtro a lista veio de todas; sem filtro, ao trocar
+      // de aba, a lista da etapa anterior fica até a nova chegar).
+      const daAba = leadsDaAba(leads, filtros.etapa);
       conteudo = (
         <div id="painel-leads" role="tabpanel" aria-labelledby={`aba-${filtros.etapa}`} className="app-pilha" style={{ gap: 12 }}>
           {filtrando && daAba.length > 0 && (
@@ -222,7 +224,11 @@ export default function Leads({ titulo }: { titulo: string }) {
               {daAba.length === 1 ? "1 lead encontrado" : `${daAba.length} leads encontrados`} em {nomeDaEtapa}
             </p>
           )}
-          <ListaDeCartoes key={chave} leads={daAba} vazio={vazio(nomeDaEtapa)} {...contexto} />
+          {lista.isPlaceholderData && daAba.length === 0 ? (
+            <Carregando rotulo="Carregando leads…" />
+          ) : (
+            <ListaDeCartoes key={chave} leads={daAba} vazio={vazio(nomeDaEtapa)} {...contexto} />
+          )}
         </div>
       );
     }

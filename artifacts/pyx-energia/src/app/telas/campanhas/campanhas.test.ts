@@ -122,6 +122,8 @@ describe("confirmacaoDaAcao", () => {
     assert.doesNotMatch(c.texto, /Sai 1 mensagem/);
     assert.match(c.texto, /12 contatos/);
     assert.match(c.texto, /horário/);
+    // No disparo o resultado volta na hora, com o motivo: ali a frase cabe.
+    assert.match(c.texto, /nada sai e o motivo aparece aqui/);
   });
   it("retomar e ativar dizem para quantos o envio automático vai", () => {
     for (const tipo of ["retomar", "ativar", "reativar"] as const) {
@@ -131,6 +133,14 @@ describe("confirmacaoDaAcao", () => {
     }
     assert.equal(confirmacaoDaAcao("retomar", "X", 1).rotuloConfirmar, "Retomar campanha");
     assert.match(confirmacaoDaAcao("ativar", "X", 1).texto, /1 contato /);
+  });
+  it("ativar, retomar e reativar não prometem 'o motivo aparece aqui': os envios são do agendador e o motivo não aparece nessa folha", () => {
+    for (const tipo of ["retomar", "ativar", "reativar"] as const) {
+      const c = confirmacaoDaAcao(tipo, "Farmácias", 12);
+      assert.doesNotMatch(c.texto, /nada sai/i, tipo);
+      assert.doesNotMatch(c.texto, /motivo/i, tipo);
+      assert.doesNotMatch(c.texto, /horário comercial/i, tipo);
+    }
   });
   it("pausar diz que a fila fica esperando", () => {
     const c = confirmacaoDaAcao("pausar", "Farmácias", 5);

@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { Botao, Carregando, ErroDeTela, EstadoVazio, Pagina, useTelaGrande } from "../../componentes";
 import { dataHora } from "../../lib/formato";
-import { LIMITE_DA_PAGINA, proximoCursor, quemFez } from "./auditoria";
+import { LIMITE_DA_PAGINA, opcoesDaConsultaDaPagina, proximoCursor, quemFez } from "./auditoria";
 import { descreverAuditoria, type OpcoesDaDescricao } from "./descricao";
 import "../administracao.css";
 import "./auditoria.css";
@@ -49,12 +49,9 @@ interface LoteProps {
 /** Uma página da auditoria: cada lote consulta a sua página; o botão fica no último. */
 function Lote({ antesDe, ultimo, opcoes, grande, aoCarregarMais }: LoteProps) {
   const parametros = { limite: LIMITE_DA_PAGINA, ...(antesDe !== undefined ? { antesDe } : {}) };
-  // As páginas seguintes dependem do cursor tirado da anterior: se a primeira se recarregasse
-  // sozinha (foco da janela) com entradas novas, as de baixo ficariam com cursores velhos e o
-  // histórico pularia entradas em silêncio. Cada página fica como foi carregada; entradas novas
-  // aparecem ao abrir a tela de novo.
+  // Como e por que cada página se recarrega (ou não): `opcoesDaConsultaDaPagina`.
   const consulta = useListAuditoria(parametros, {
-    query: { queryKey: getListAuditoriaQueryKey(parametros), refetchOnWindowFocus: false, staleTime: Infinity },
+    query: { queryKey: getListAuditoriaQueryKey(parametros), ...opcoesDaConsultaDaPagina(antesDe) },
   });
 
   if (consulta.isLoading) {

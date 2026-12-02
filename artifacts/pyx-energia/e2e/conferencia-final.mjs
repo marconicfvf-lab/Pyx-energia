@@ -196,9 +196,12 @@ try {
 
     // A folha "Mais" (barra inferior): troca de empresa, telas extras e sair.
     if (perfil.mais) {
+      // Erro de página e resposta 5xx (coletados por `erros`) enquanto a tela carrega e a folha
+      // abre contam para a linha "folha-mais", como nas demais páginas.
+      erros.length = 0;
       await pagina.goto(`${base}${perfil.rotas[1] ?? perfil.rotas[0]}`, { waitUntil: "networkidle" });
       const rotaDaFolha = perfil.rotas[1] ?? perfil.rotas[0];
-      const errosDaFolha = [];
+      const errosDaFolha = erros;
       const mais = pagina.getByRole("button", { name: "Mais", exact: true });
       if (await mais.count()) {
         await mais.first().click();

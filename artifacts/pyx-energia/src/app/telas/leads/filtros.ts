@@ -88,6 +88,15 @@ export function consultaComEtapa(f: Filtros, grande: boolean): boolean {
   return !grande && !filtrando(f);
 }
 
+/**
+ * Os leads que a aba mostra: sempre só os da etapa dela, venha a lista de uma etapa só ou de todas.
+ * Ao trocar de aba a lista da etapa anterior fica na tela até a nova chegar; sem este filtro os
+ * cartões dela apareceriam sob o nome da etapa nova.
+ */
+export function leadsDaAba<T extends { etapa: LeadEtapa }>(leads: readonly T[], etapa: LeadEtapa): T[] {
+  return leads.filter((l) => l.etapa === etapa);
+}
+
 /** Quantos leads da lista há em cada etapa (zero nas que não têm). */
 export function contarPorEtapa(leads: readonly { etapa: LeadEtapa }[]): Record<LeadEtapa, number> {
   const contagens = Object.fromEntries(ETAPAS.map((e) => [e.id, 0])) as Record<LeadEtapa, number>;

@@ -8,6 +8,7 @@ import {
   FILTROS_PADRAO,
   filtrando,
   lerFiltros,
+  leadsDaAba,
   termoDeBusca,
   type Filtros,
 } from "./filtros.ts";
@@ -137,5 +138,24 @@ describe("contarPorEtapa e etapaComResultado", () => {
 
   it("nenhuma etapa tem resultado: fica onde está", () => {
     assert.equal(etapaComResultado("perdido", contarPorEtapa([])), "perdido");
+  });
+});
+
+describe("leadsDaAba", () => {
+  const leads = [
+    { id: 1, etapa: "novo_lead" },
+    { id: 2, etapa: "assinatura" },
+    { id: 3, etapa: "novo_lead" },
+  ] as const;
+
+  it("só os leads da etapa da aba, na ordem recebida", () => {
+    assert.deepEqual(leadsDaAba(leads, "novo_lead").map((l) => l.id), [1, 3]);
+    assert.deepEqual(leadsDaAba(leads, "assinatura").map((l) => l.id), [2]);
+  });
+
+  it("sem filtro também: a lista da etapa anterior, que fica na tela até a nova chegar, não aparece sob o nome da etapa nova", () => {
+    // Acabou de trocar de aba, sem filtro: a lista ainda é a de "novo_lead".
+    assert.equal(consultaComEtapa(FILTROS_PADRAO, false), true);
+    assert.deepEqual(leadsDaAba(leads.filter((l) => l.etapa === "novo_lead"), "assinatura"), []);
   });
 });

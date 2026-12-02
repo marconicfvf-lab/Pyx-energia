@@ -6,6 +6,22 @@ import { ROTULO_DO_PERFIL } from "../../lib/permissoes.ts";
 export const LIMITE_DA_PAGINA = 30;
 
 /**
+ * Como cada página da auditoria é consultada. As páginas de baixo dependem do cursor tirado da de
+ * cima: se a primeira se recarregasse sozinha (foco da janela) com entradas novas, as de baixo
+ * ficariam com cursores velhos e o histórico pularia entradas em silêncio. Por isso nenhuma se
+ * recarrega com a tela aberta. A primeira, porém, não é guardada ao sair da tela (`gcTime: 0`):
+ * ao abrir de novo busca do zero, com as entradas novas, e não mostra a guardada nem por um
+ * instante (um "Carregar mais" ali sairia de um cursor velho). As mais antigas não mudam nunca.
+ */
+export function opcoesDaConsultaDaPagina(antesDe: number | undefined): {
+  refetchOnWindowFocus: false;
+  staleTime: number;
+  gcTime?: number;
+} {
+  return { refetchOnWindowFocus: false, staleTime: Infinity, ...(antesDe === undefined ? { gcTime: 0 } : {}) };
+}
+
+/**
  * O `antesDe` da próxima página: o id da última linha, se a página veio cheia. A lista vem da mais
  * nova para a mais antiga, então a última é a mais antiga. Página incompleta: acabou.
  */

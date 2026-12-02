@@ -379,6 +379,7 @@ Escolhas da onda final de correções da 1C (revisão final, 02/12/2026):
 65. No celular, com qualquer filtro (busca, responsável, origem), a lista de leads busca todas as etapas e as contagens das abas vêm da lista filtrada; o atalho "Sem responsável" leva à primeira etapa que tem resultado.
 66. Quadro de leads no computador: as seis etapas lado a lado a partir de 1366 px de janela (o quadro mede o próprio espaço: 1040 px ou mais), com cartão compacto (nome numa linha, telefone, "Parado" e "Sem responsável", próxima ação numa linha); abaixo disso, rolagem lateral dentro do quadro. Entre 1024 e 1439 px o menu lateral tem 216 px; com mouse, o botão de etapa do cartão compacto aparece ao passar o mouse ou com o foco do teclado.
 67. A guarda do `semear` ficou mais larga: além de lead que não é de exemplo, recusa usuário cujo identificador não começa com `dev_`, empresa que não seja `pyx` ou `demonstracao`, gerador ou cliente que não veio do próprio comando e a PYX num plano que não é o inicial (`Interno`) nem o de exemplo. Nada é gravado; rodar de novo sobre um banco já semeado continua valendo.
+68. O servidor mascara também o documento do lead para o vendedor (e para qualquer perfil que não seja administrador), pela mesma função do cliente (`documentoParaQuemLe`): `GET /leads`, `GET /leads/{id}` e toda rota que devolve o lead (cadastrar e alterar) o entregam como `***.456.789-**`. O ponto único é a leitura do lead no serviço (`lerLeads`). Na alteração, quando quem não é administrador devolve exatamente a máscara do documento guardado, o campo conta como não enviado e o documento fica; qualquer outro valor segue a validação de sempre. A busca de leads é só por nome e telefone, então não há busca por documento a preservar. A ficha não devolve a máscara: o campo intocado não vai no pedido, e uma máscara mexida pela metade é recusada na tela. A conversão em cliente segue a mesma regra: com o documento do lead mascarado e intocado, o pedido vai sem `cpfCnpj` e o servidor usa o documento guardado no lead.
 
 ## 8. O que o dono do projeto precisa fazer ou informar
 
@@ -443,12 +444,7 @@ Fica para a 1D (publicação) ou depois:
 - Mover para `lib/`: máscara de telefone, `clientes/documento`, `mudarUf`, `nomeDaDistribuidora`; a casca ainda importa de `telas/avisos`.
 - Rótulos de 12–13 px na barra inferior e no menu; abas sem Home/End e sem `aria-controls`.
 - Sem testes de componente React (só lógica pura e capturas).
-- Achados da reconferência da onda final (02/12/2026), todos menores, deixados para a 1D porque a fase tem uma onda só de correções:
-  - **`GET /leads/{id}` ainda devolve o CPF/CNPJ do lead inteiro ao vendedor.** Num lead convertido é o mesmo documento que `/clientes` agora mascara; a máscara do servidor (item 61) precisa cobrir também o lead. Primeiro item de privacidade da 1D.
-  - Auditoria: com `staleTime: Infinity` e o descarte padrão de 5 minutos, quem sai da tela e volta em menos de 5 minutos vê a primeira página guardada, sem as entradas novas. Acerto: buscar de novo a primeira página ao abrir a tela.
-  - Leads no celular, sem filtro: ao trocar de aba, os cartões da etapa anterior aparecem por um instante sob o nome da etapa nova, até a busca voltar. Acerto: filtrar sempre a lista pela etapa da aba.
-  - Campanhas: a frase "fora disso, nada sai e o motivo aparece aqui" também aparece na confirmação de ativar e de retomar, onde os envios são do agendador e o motivo não aparece ali.
-  - `conferencia-final.mjs`: erro de página ou resposta 5xx enquanto a folha "Mais" abre não conta para a linha "folha-mais".
+- Achados da reconferência da onda final (02/12/2026), todos menores; os defeitos foram corrigidos na tarefa 1 da 1D (a decisão do documento do lead é o item 68 da seção 7) e ficam só os dois que não são defeito:
   - Valor em reais: "0.5" e "0.50" (ponto como decimal, abaixo de 1) passaram a ser recusados com mensagem em português, por coerência com a regra "0.500 não é 500". Escolha, não defeito.
   - O item 62 diz nove chamadas de `sendWhatsApp`; são dez (sete em `services/conversations.ts`), e `sendWhatsAppDocument` (duas chamadas) também escolhe o provedor. A conclusão não muda.
 
