@@ -5,8 +5,11 @@
 // Para cada rota de cada perfil: abre a tela, confere que a página não tem rolagem horizontal
 // (scrollWidth <= clientWidth), mede a altura de todo botão principal visível (mínimo 44 px) e grava
 // a captura da página inteira em e2e/capturas/final-<perfil>-<rota>-390.png. No fim imprime a tabela
-// e grava e2e/capturas/final-resultado.json. Sai com código 1 se alguma página rolar na horizontal
-// ou tiver botão principal abaixo de 44 px.
+// e grava e2e/capturas/final-resultado.json. Sai com código 1 se: alguma página rolar na horizontal ou
+// tiver botão principal abaixo de 44 px; o caminho final não for o esperado (por exemplo, caiu na tela
+// de entrar); a tela não terminar de carregar (sem título); uma página que deve ter botão principal
+// vier sem nenhum; houver erro de página ou resposta 5xx; ou nenhuma página for conferida (perfil
+// desconhecido no filtro, por exemplo).
 // Usa o Playwright instalado no ambiente; ele não é dependência do projeto.
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -54,13 +57,48 @@ const ROTAS_DA_DEMONSTRACAO = [
   "/painel/auditoria",
 ];
 
+// Para onde cada rota leva quando não é ela mesma.
+const DESTINO = { "/painel": "/painel/leads" };
+
+// Rotas em que tem de haver pelo menos um botão principal (formulários, ficha, empresa, avisos…).
 const PERFIS = [
-  { nome: "dev_admin", rotulo: "administrador", rotas: ROTAS_DA_EMPRESA_PADRAO, mais: true },
-  { nome: "dev_vendedor1", rotulo: "vendedor", rotas: ROTAS_DA_EMPRESA_PADRAO, mais: true },
-  { nome: "dev_duas_empresas", rotulo: "administrador (Demonstração)", rotas: ROTAS_DA_DEMONSTRACAO, empresaId: 2 },
-  { nome: "dev_super", rotulo: "super administrador", rotas: ["/painel/plataforma"], mais: true },
-  { nome: "dev_sem_vinculo", rotulo: "sem vínculo", rotas: ["/painel/leads"] },
+  {
+    nome: "dev_admin",
+    rotulo: "administrador",
+    rotas: ROTAS_DA_EMPRESA_PADRAO,
+    mais: true,
+    comPrimario: ["/painel/leads/novo", "/painel/leads/1", "/painel/leads/3", "/painel/conversas/1", "/painel/empresa", "/painel/avisos"],
+  },
+  {
+    nome: "dev_vendedor1",
+    rotulo: "vendedor",
+    rotas: ROTAS_DA_EMPRESA_PADRAO,
+    mais: true,
+    comPrimario: ["/painel/leads/novo", "/painel/leads/1"],
+  },
+  {
+    nome: "dev_duas_empresas",
+    rotulo: "administrador (Demonstração)",
+    rotas: ROTAS_DA_DEMONSTRACAO,
+    empresaId: 2,
+    comPrimario: ["/painel/leads/novo", "/painel/empresa"],
+  },
+  { nome: "dev_super", rotulo: "super administrador", rotas: ["/painel/plataforma"], mais: true, comPrimario: ["/painel/plataforma"] },
+  { nome: "dev_sem_vinculo", rotulo: "sem vínculo", rotas: ["/painel/leads"], comPrimario: ["/painel/leads"] },
 ];
+
+/** Espera a tela terminar: sem indicador de carregamento e com um título (h1) na página. */
+async function esperarATela(pagina, erros) {
+  try {
+    await pagina.waitForFunction(
+      () => !document.querySelector(".app-carregando") && Boolean(document.querySelector("h1")?.textContent?.trim()),
+      undefined,
+      { timeout: 15_000 },
+    );
+  } catch {
+    erros.push("a tela não terminou de carregar (sem h1 depois de 15 s)");
+  }
+}
 
 async function carregarPlaywright() {
   try {
@@ -99,7 +137,7 @@ function medir() {
   };
 }
 
-async function registrar(pagina, perfil, rota, erros) {
+async function registrar(pagina, perfil, rota, erros, esperado) {
   const medida = await pagina.evaluate(medir);
   const arquivo = path.join(pasta, `final-${perfil.nome}-${slugDaRota(rota)}-${LARGURA}.png`);
   await pagina.screenshot({ path: arquivo, fullPage: true });
@@ -108,6 +146,8 @@ async function registrar(pagina, perfil, rota, erros) {
     usuario: perfil.nome,
     rota,
     caminhoFinal: new URL(pagina.url()).pathname,
+    caminhoEsperado: esperado.caminho,
+    deveTerPrimario: esperado.primario,
     titulo: medida.titulo,
     semRolagem: medida.scrollWidth <= medida.clientWidth,
     scrollWidth: medida.scrollWidth,
@@ -149,19 +189,29 @@ try {
     for (const rota of perfil.rotas) {
       erros.length = 0;
       await pagina.goto(`${base}${rota}`, { waitUntil: "networkidle" });
-      await pagina.waitForTimeout(500);
-      resultados.push(await registrar(pagina, perfil, rota, erros));
+      await esperarATela(pagina, erros);
+      const esperado = { caminho: DESTINO[rota] ?? rota, primario: (perfil.comPrimario ?? []).includes(rota) };
+      resultados.push(await registrar(pagina, perfil, rota, erros, esperado));
     }
 
     // A folha "Mais" (barra inferior): troca de empresa, telas extras e sair.
     if (perfil.mais) {
       await pagina.goto(`${base}${perfil.rotas[1] ?? perfil.rotas[0]}`, { waitUntil: "networkidle" });
+      const rotaDaFolha = perfil.rotas[1] ?? perfil.rotas[0];
+      const errosDaFolha = [];
       const mais = pagina.getByRole("button", { name: "Mais", exact: true });
       if (await mais.count()) {
         await mais.first().click();
-        await pagina.waitForTimeout(500);
-        resultados.push(await registrar(pagina, perfil, "folha-mais", []));
+        await pagina.locator(".app-folha").waitFor({ state: "visible", timeout: 10_000 }).catch(() => {
+          errosDaFolha.push("a folha Mais não abriu");
+        });
+        // A folha termina de subir (animação) antes da captura.
+        await pagina.waitForFunction(() => document.querySelector(".app-folha")?.getAnimations().length === 0).catch(() => {});
+      } else {
+        errosDaFolha.push("sem o botão Mais na barra");
       }
+      const esperado = { caminho: DESTINO[rotaDaFolha] ?? rotaDaFolha, primario: false };
+      resultados.push(await registrar(pagina, perfil, "folha-mais", errosDaFolha, esperado));
     }
     await contexto.close();
   }
@@ -171,18 +221,36 @@ try {
 
 await writeFile(path.join(pasta, "final-resultado.json"), JSON.stringify(resultados, null, 2));
 
-console.log("| perfil | rota | vai para | rolagem ok | primários | menor primário (px) | menor botão (px) | manifesto | erros |");
+/** O que reprova a página (vazio = aprovada). */
+function motivos(r) {
+  const lista = [];
+  if (!r.semRolagem) lista.push("rolagem horizontal");
+  if (r.menorPrimario !== null && r.menorPrimario < MINIMO_DO_BOTAO) lista.push(`botão principal abaixo de ${MINIMO_DO_BOTAO} px`);
+  if (r.caminhoFinal !== r.caminhoEsperado) lista.push(`foi para ${r.caminhoFinal}, esperado ${r.caminhoEsperado}`);
+  if (r.deveTerPrimario && r.primarios === 0) lista.push("sem botão principal");
+  if (!r.titulo) lista.push("sem título (h1)");
+  if (r.erros.length) lista.push(...r.erros);
+  return lista;
+}
+
+console.log("| perfil | rota | vai para | rolagem ok | primários | menor primário (px) | menor botão (px) | manifesto | resultado |");
 console.log("|---|---|---|---|---|---|---|---|---|");
 for (const r of resultados) {
   const rolagem = r.semRolagem ? "sim" : `NÃO (${r.scrollWidth}>${r.clientWidth})`;
   console.log(
-    `| ${r.perfil} | ${r.rota} | ${r.caminhoFinal === r.rota ? "=" : r.caminhoFinal} | ${rolagem} | ${r.primarios} | ${r.menorPrimario ?? "—"} | ${r.menorBotao ?? "—"} | ${r.manifesto ?? "—"} | ${r.erros.length ? r.erros.join("; ") : "—"} |`,
+    `| ${r.perfil} | ${r.rota} | ${r.caminhoFinal === r.rota ? "=" : r.caminhoFinal} | ${rolagem} | ${r.primarios} | ${r.menorPrimario ?? "—"} | ${r.menorBotao ?? "—"} | ${r.manifesto ?? "—"} | ${motivos(r).length ? `REPROVADA: ${motivos(r).join("; ")}` : "ok"} |`,
   );
 }
 
-const reprovadas = resultados.filter((r) => !r.semRolagem || (r.menorPrimario !== null && r.menorPrimario < MINIMO_DO_BOTAO));
-if (reprovadas.length > 0) {
-  console.error(`\n${reprovadas.length} página(s) reprovada(s): rolagem horizontal ou botão principal abaixo de ${MINIMO_DO_BOTAO} px.`);
+if (resultados.length === 0) {
+  console.error(`\nNenhuma página conferida${filtro ? ` (perfil "${filtro}" desconhecido?)` : ""}: a conferência não passa no vazio.`);
   process.exit(1);
 }
-console.log(`\n${resultados.length} páginas conferidas: nenhuma rola na horizontal e nenhum botão principal tem menos de ${MINIMO_DO_BOTAO} px.`);
+const reprovadas = resultados.filter((r) => motivos(r).length > 0);
+if (reprovadas.length > 0) {
+  console.error(`\n${reprovadas.length} página(s) reprovada(s) (veja a última coluna).`);
+  process.exit(1);
+}
+console.log(
+  `\n${resultados.length} páginas conferidas: todas no caminho esperado, com título, sem erro de página nem 5xx, sem rolagem horizontal, com botão principal onde deve haver e nenhum abaixo de ${MINIMO_DO_BOTAO} px.`,
+);
