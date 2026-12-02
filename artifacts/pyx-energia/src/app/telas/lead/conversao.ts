@@ -38,21 +38,30 @@ export interface ResultadoDaConversao {
 
 const FORMA_DE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validarConversao(campos: CamposDaConversao): ResultadoDaConversao {
+/**
+ * `documentoDoLead` é o que a ficha recebeu do servidor: para o vendedor vem mascarado
+ * (`***.456.789-**`). Mascarado e intocado, o campo não é um valor novo: não conta como erro e não
+ * vai no pedido, e o servidor usa o documento guardado no lead ("o que fica de fora vem do lead").
+ */
+export function validarConversao(campos: CamposDaConversao, documentoDoLead?: string | null): ResultadoDaConversao {
   const erros: ErrosDaConversao = {};
   const nome = campos.nome.trim();
   const cpfCnpj = campos.cpfCnpj.trim();
   const email = campos.email.trim();
   const digitos = cpfCnpj.replace(/\D/g, "");
+  const doLead = (documentoDoLead ?? "").trim();
+  const mascaraIntocada = doLead.includes("*") && cpfCnpj === doLead;
 
   if (nome.length < 2) erros.nome = "O nome precisa de pelo menos 2 letras.";
   else if (nome.length > 120) erros.nome = "O nome pode ter até 120 letras.";
-  if (digitos.length !== 11 && digitos.length !== 14) erros.cpfCnpj = "Informe o CPF (11 dígitos) ou o CNPJ (14 dígitos).";
+  if (mascaraIntocada) {
+    // Sem erro: o documento do lead segue como está.
+  } else if (digitos.length !== 11 && digitos.length !== 14) erros.cpfCnpj = "Informe o CPF (11 dígitos) ou o CNPJ (14 dígitos).";
   else if (cpfCnpj.length > 30) erros.cpfCnpj = "Confira o CPF ou o CNPJ.";
   if (email && (email.length > 254 || !FORMA_DE_EMAIL.test(email))) erros.email = "Confira o e-mail (nome@empresa.com.br).";
 
   if (Object.keys(erros).length > 0) return { erros };
-  const dados: ConversaoInput = { nome, cpfCnpj };
+  const dados: ConversaoInput = mascaraIntocada ? { nome } : { nome, cpfCnpj };
   if (email) dados.email = email;
   if (campos.entidadeId) dados.entidadeFaturadoraId = Number(campos.entidadeId);
   return { erros, dados };

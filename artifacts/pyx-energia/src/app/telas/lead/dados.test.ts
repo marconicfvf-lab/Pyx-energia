@@ -103,3 +103,32 @@ describe("documentoParaExibir", () => {
     assert.equal(documentoParaExibir({ cpfCnpj: "  " }), null);
   });
 });
+
+describe("documento mascarado (o vendedor lê o documento do lead com asteriscos)", () => {
+  const MASCARADO: LeadParaEdicao = { ...LEAD, cpfCnpj: "***.456.789-**" };
+
+  it("campo do documento intocado: a máscara não vai de volta, mesmo com outra mudança junto", () => {
+    const campos = { ...camposDoLead(MASCARADO), cidade: "Olinda" };
+    assert.equal(campos.documento, "***.456.789-**");
+    const r = validarEdicao(campos, MASCARADO, CONTEXTO);
+    assert.deepEqual(r.erros, {});
+    assert.deepEqual(r.dados, { city: "Olinda" });
+  });
+
+  it("documento novo digitado por cima da máscara vai como valor novo", () => {
+    const campos = { ...camposDoLead(MASCARADO), documento: "52998224725" };
+    assert.deepEqual(validarEdicao(campos, MASCARADO, CONTEXTO).dados, { cpfCnpj: "52998224725" });
+  });
+
+  it("campo apagado limpa o documento (null)", () => {
+    const campos = { ...camposDoLead(MASCARADO), documento: "" };
+    assert.deepEqual(validarEdicao(campos, MASCARADO, CONTEXTO).dados, { cpfCnpj: null });
+  });
+
+  it("máscara mexida pela metade não vai: pede o documento inteiro ou o campo como estava", () => {
+    const campos = { ...camposDoLead(MASCARADO), documento: "***.456.789-*" };
+    const r = validarEdicao(campos, MASCARADO, CONTEXTO);
+    assert.equal(r.dados, undefined);
+    assert.match(r.erros.documento ?? "", /inteiro/);
+  });
+});

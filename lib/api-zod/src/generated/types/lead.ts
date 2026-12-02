@@ -17,7 +17,10 @@ export interface Lead {
   name: string;
   phone: string;
   customerType?: CustomerType | null;
-  /** @nullable */
+  /**
+     * As typed for administrators. For any other profile (the salesperson) every route that returns a lead (`GET /leads`, `GET /leads/{id}`, `POST /leads/cadastrar`, `PATCH /leads/{id}`) returns it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ). `PATCH /leads/{id}` from a non-administrator ignores `cpfCnpj` when it is the mask of the stored document; any other value is saved.
+     * @nullable
+     */
   cpfCnpj?: string | null;
   /** @nullable */
   company?: string | null;

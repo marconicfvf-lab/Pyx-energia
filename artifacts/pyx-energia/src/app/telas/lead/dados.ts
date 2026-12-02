@@ -46,6 +46,11 @@ export function documentoParaExibir(lead: Pick<Lead, "cpfCnpj">): string | null 
   return lead.cpfCnpj?.trim() || null;
 }
 
+/** O servidor devolve o documento mascarado (`***.456.789-**`) a quem não é administrador. */
+function estaMascarado(documento: string): boolean {
+  return documento.includes("*");
+}
+
 export interface ResultadoDaEdicao {
   erros: ErrosDoLead;
   /** Presente só quando não há erro; só traz o que mudou (vazio = nada mudou). */
@@ -85,7 +90,13 @@ export function validarEdicao(
 
   if (!entre(nome, 2, 200)) erros.nome = "O nome precisa de pelo menos 2 letras.";
   if (telefone.length < 10) erros.telefone = "Informe o telefone com DDD, por exemplo (81) 99999-0001.";
-  if (documento && !entre(documento, 5, 30)) erros.documento = "Confira o CPF ou o CNPJ.";
+  // Documento mascarado só passa como está (intocado, e então nem é enviado): a máscara nunca vira valor novo.
+  const mascaraIntocada = estaMascarado(documento) && documento === (original.cpfCnpj ?? "").trim();
+  if (estaMascarado(documento) && !mascaraIntocada) {
+    erros.documento = "Digite o CPF ou o CNPJ inteiro, ou deixe o campo como está.";
+  } else if (documento && !entre(documento, 5, 30)) {
+    erros.documento = "Confira o CPF ou o CNPJ.";
+  }
   if (empresa && !entre(empresa, 2, 200)) erros.empresa = "O nome da empresa precisa de pelo menos 2 letras.";
   if (uf && !contexto.ufsValidas.includes(uf)) erros.uf = "UF inválida. Use a sigla do estado, por exemplo PE.";
   if (cidade && !entre(cidade, 2, 120)) erros.cidade = "A cidade precisa de pelo menos 2 letras.";
@@ -100,7 +111,7 @@ export function validarEdicao(
   if (telefone !== telefoneParaEnviar(original.phone)) dados.phone = telefone;
   const tipo = campos.tipo === "CPF" || campos.tipo === "CNPJ" ? campos.tipo : null;
   if (tipo !== (original.customerType ?? null)) dados.customerType = tipo;
-  opcional(dados, "cpfCnpj", documento, original.cpfCnpj);
+  if (!mascaraIntocada) opcional(dados, "cpfCnpj", documento, original.cpfCnpj);
   opcional(dados, "company", empresa, original.company);
   const ufNova = (uf || null) as BrazilState | null;
   if (ufNova !== (original.state ?? null)) dados.state = ufNova;

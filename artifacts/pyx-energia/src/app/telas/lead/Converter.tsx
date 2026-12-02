@@ -79,7 +79,7 @@ export function FolhaDeConversao({ lead, aberta, aoFechar, aoConverter }: FolhaD
 
   async function gravar() {
     setGeral(null);
-    const { erros: novos, dados } = validarConversao(campos);
+    const { erros: novos, dados } = validarConversao(campos, lead.cpfCnpj);
     setErros(novos);
     if (!dados) {
       const primeiro = (Object.keys(novos) as (keyof CamposDaConversao)[])[0];

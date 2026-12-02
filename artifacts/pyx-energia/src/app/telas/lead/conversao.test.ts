@@ -94,6 +94,25 @@ describe("validarConversao", () => {
     assert.equal(validarConversao({ ...campos, email: "dono-sem-arroba" }).erros.email, "Confira o e-mail (nome@empresa.com.br).");
   });
 
+  it("documento do lead mascarado (vendedor) e intocado: não é erro e não vai no pedido, o servidor usa o guardado no lead", () => {
+    const mascarado = "***.456.789-**";
+    const r = validarConversao({ ...campos, cpfCnpj: mascarado }, mascarado);
+    assert.deepEqual(r.erros, {});
+    assert.deepEqual(r.dados, { nome: "Clínica Vida" });
+  });
+
+  it("documento mascarado do lead mas digitado outro por cima: vai o digitado; máscara mexida continua erro", () => {
+    const mascarado = "***.456.789-**";
+    assert.deepEqual(validarConversao({ ...campos, cpfCnpj: "123.456.789-09" }, mascarado).dados, {
+      nome: "Clínica Vida",
+      cpfCnpj: "123.456.789-09",
+    });
+    assert.equal(
+      validarConversao({ ...campos, cpfCnpj: "***.456.789-*" }, mascarado).erros.cpfCnpj,
+      "Informe o CPF (11 dígitos) ou o CNPJ (14 dígitos).",
+    );
+  });
+
   it("com erro, não há dados para enviar", () => {
     assert.equal(validarConversao({ ...campos, nome: "" }).dados, undefined);
   });

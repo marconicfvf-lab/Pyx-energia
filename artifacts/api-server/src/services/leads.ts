@@ -15,6 +15,7 @@ import {
   type Tx,
 } from "@workspace/db";
 import { mudarEtapa, diasParado as calcularDiasParado, type MudancaDeEtapa } from "./funil";
+import { documentoParaQuemLe } from "./documento";
 import { travarLimite } from "./limiteDeClientes";
 import { normalizePhone } from "./phone";
 
@@ -124,6 +125,9 @@ async function lerLeads(
   const proximaDoLead = new Map(proximas.map((p) => [p.leadId, { titulo: p.titulo, em: p.em }]));
   return linhas.map(({ lead, responsavelNome, clienteId }) => ({
     ...lead,
+    // Único ponto por onde um lead sai para a API (lista, ficha e toda rota que o devolve):
+    // o documento inteiro é só do administrador, a mesma regra do cliente.
+    cpfCnpj: documentoParaQuemLe(lead.cpfCnpj, acesso.perfil),
     origemDetalhe: lead.source,
     responsavelNome,
     diasParado: calcularDiasParado(lead.ultimaMovimentacaoEm, lead.etapa, dias, agora),
@@ -392,6 +396,12 @@ export async function alterarLead(
       for (const campo of CAMPOS_DE_DADOS) {
         const enviado = campo === "phone" ? telefone : alteracao[campo];
         if (enviado === undefined) continue;
+        // Quem não é administrador lê o documento mascarado e a ficha o devolve ao gravar: a máscara
+        // do documento guardado não é um valor novo, o documento fica como está. (Para o
+        // administrador, documentoParaQuemLe é o próprio documento e o `igual` abaixo já o pula.)
+        if (campo === "cpfCnpj" && atual.cpfCnpj !== null && enviado === documentoParaQuemLe(atual.cpfCnpj, acesso.perfil)) {
+          continue;
+        }
         const valorAtual = atual[campo];
         const igual =
           enviado instanceof Date && valorAtual instanceof Date
