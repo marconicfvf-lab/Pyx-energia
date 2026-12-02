@@ -443,6 +443,14 @@ Fica para a 1D (publicação) ou depois:
 - Mover para `lib/`: máscara de telefone, `clientes/documento`, `mudarUf`, `nomeDaDistribuidora`; a casca ainda importa de `telas/avisos`.
 - Rótulos de 12–13 px na barra inferior e no menu; abas sem Home/End e sem `aria-controls`.
 - Sem testes de componente React (só lógica pura e capturas).
+- Achados da reconferência da onda final (02/12/2026), todos menores, deixados para a 1D porque a fase tem uma onda só de correções:
+  - **`GET /leads/{id}` ainda devolve o CPF/CNPJ do lead inteiro ao vendedor.** Num lead convertido é o mesmo documento que `/clientes` agora mascara; a máscara do servidor (item 61) precisa cobrir também o lead. Primeiro item de privacidade da 1D.
+  - Auditoria: com `staleTime: Infinity` e o descarte padrão de 5 minutos, quem sai da tela e volta em menos de 5 minutos vê a primeira página guardada, sem as entradas novas. Acerto: buscar de novo a primeira página ao abrir a tela.
+  - Leads no celular, sem filtro: ao trocar de aba, os cartões da etapa anterior aparecem por um instante sob o nome da etapa nova, até a busca voltar. Acerto: filtrar sempre a lista pela etapa da aba.
+  - Campanhas: a frase "fora disso, nada sai e o motivo aparece aqui" também aparece na confirmação de ativar e de retomar, onde os envios são do agendador e o motivo não aparece ali.
+  - `conferencia-final.mjs`: erro de página ou resposta 5xx enquanto a folha "Mais" abre não conta para a linha "folha-mais".
+  - Valor em reais: "0.5" e "0.50" (ponto como decimal, abaixo de 1) passaram a ser recusados com mensagem em português, por coerência com a regra "0.500 não é 500". Escolha, não defeito.
+  - O item 62 diz nove chamadas de `sendWhatsApp`; são dez (sete em `services/conversations.ts`), e `sendWhatsAppDocument` (duas chamadas) também escolhe o provedor. A conclusão não muda.
 
 Contração do banco, depois de o código novo estar no ar:
 
