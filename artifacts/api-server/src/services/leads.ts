@@ -107,7 +107,7 @@ async function lerLeads(
 ): Promise<LeadDaApi[]> {
   const dias = diasJaLidos ?? (await diasLeadParado(acesso, tx));
   const linhas = await selecionarLeads(tx)
-    .where(onde)
+    .where(and(eq(leadsTable.empresaId, acesso.empresaId), onde))
     .orderBy(...ordem);
   const ids = linhas.map((linha) => linha.lead.id);
   const proximas = ids.length
@@ -186,13 +186,15 @@ export function resumoDosLeads(acesso: Acesso, agora: Date = new Date()): Promis
     const porEtapaLinhas = await tx
       .select({ etapa: leadsTable.etapa, n: sql<string>`count(*)` })
       .from(leadsTable)
+      .where(eq(leadsTable.empresaId, acesso.empresaId))
       .groupBy(leadsTable.etapa);
     const [totais] = await tx
       .select({
         parados: sql<string>`count(*) filter (where ${paradoSql(dias, agora)})`,
         semResponsavel: sql<string>`count(*) filter (where ${leadsTable.responsavelMembroId} is null)`,
       })
-      .from(leadsTable);
+      .from(leadsTable)
+      .where(eq(leadsTable.empresaId, acesso.empresaId));
     const porEtapa = Object.fromEntries(ETAPAS.map((etapa) => [etapa, 0])) as Record<Etapa, number>;
     for (const linha of porEtapaLinhas) porEtapa[linha.etapa] = Number(linha.n);
     return {
