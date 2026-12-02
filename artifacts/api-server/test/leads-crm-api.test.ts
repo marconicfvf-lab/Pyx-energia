@@ -98,6 +98,19 @@ describe("POST /api/leads/:id/etapa", () => {
     expect(reaberto.body).toMatchObject({ etapa: "novo_lead", motivoPerda: null, observacaoPerda: null });
   });
 
+  it("observação da perda: 500 caracteres passam; 501 é 400 corpo_invalido e não grava nada", async () => {
+    const id = await inserirLead(empresaA, "Etapa Observacao", "5581990000999");
+
+    const longa = await admin().post(`/api/leads/${id}/etapa`).send({ etapa: "perdido", motivoPerda: "Preço", observacaoPerda: "a".repeat(501) });
+    expect(longa.status).toBe(400);
+    expect(longa.body.erro).toBe("corpo_invalido");
+    expect((await consultar("select etapa from leads where id = $1", [id]))[0]!.etapa).toBe("novo_lead");
+
+    const limite = await admin().post(`/api/leads/${id}/etapa`).send({ etapa: "perdido", motivoPerda: "Preço", observacaoPerda: "a".repeat(500) });
+    expect(limite.status).toBe(200);
+    expect(limite.body.observacaoPerda).toHaveLength(500);
+  });
+
   it("motivo fora da lista da empresa responde 400 motivo_invalido", async () => {
     const id = await inserirLead(empresaA, "Etapa Motivo", "5581990000002");
 

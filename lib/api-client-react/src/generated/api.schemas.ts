@@ -306,7 +306,7 @@ export interface EtapaInput {
   etapa: LeadEtapa;
   /** @maxLength 80 */
   motivoPerda?: string;
-  /** @maxLength 2000 */
+  /** @maxLength 500 */
   observacaoPerda?: string;
 }
 

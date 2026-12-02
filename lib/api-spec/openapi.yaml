@@ -1525,7 +1525,7 @@ components:
       properties:
         etapa: { $ref: "#/components/schemas/LeadEtapa" }
         motivoPerda: { type: string, maxLength: 80 }
-        observacaoPerda: { type: string, maxLength: 2000 }
+        observacaoPerda: { type: string, maxLength: 500 }
     ResponsavelInput:
       type: object
       required: [membroId]

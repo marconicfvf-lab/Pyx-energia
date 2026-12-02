@@ -445,7 +445,7 @@ export const MudarEtapaDoLeadParams = zod.object({
 
 export const mudarEtapaDoLeadBodyMotivoPerdaMax = 80;
 
-export const mudarEtapaDoLeadBodyObservacaoPerdaMax = 2000;
+export const mudarEtapaDoLeadBodyObservacaoPerdaMax = 500;
 
 
 
