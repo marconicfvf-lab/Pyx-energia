@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { urlDeFerramenta } from "./ferramentas-do-banco";
+import { ErroDeMigracao, textoDeErroDaMigracao, urlDeFerramenta } from "./ferramentas-do-banco";
 
 const PASTA_PADRAO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -177,8 +177,11 @@ export async function aplicarMigracoes(
                 "Tente de novo em um momento mais calmo ou aumente MIGRAR_LOCK_TIMEOUT.",
             );
           }
-          throw new Error(
+          // O erro do driver vai em `cause`: a linha de comando não imprime a mensagem dele.
+          throw new ErroDeMigracao(
+            tag,
             `Falha ao aplicar ${tag}: ${erro instanceof Error ? erro.message : String(erro)}`,
+            erro,
           );
         }
         aplicadas.push(tag);
@@ -239,6 +242,12 @@ async function cli(argv: string[]): Promise<void> {
     console.log(`${TAG_BASE} marcada como aplicada (nada foi executado).`);
     return;
   }
+  // Para o fluxo do GitHub: a primeira vez em um banco antigo marca a base; as seguintes (inclusive a
+  // repetição depois de uma trava) só migram, sem tentar marcar de novo.
+  if (argv.includes("--marcar-base-se-sem-historico") && (await migracoesAplicadas(url)).length === 0) {
+    await marcarBase(url);
+    console.log(`${TAG_BASE} marcada como aplicada (nada foi executado).`);
+  }
   const i = argv.indexOf("--ate");
   const ate = i >= 0 ? argv[i + 1] : undefined;
   if (i >= 0 && !ate) throw new Error("--ate exige uma tag");
@@ -250,7 +259,7 @@ async function cli(argv: string[]): Promise<void> {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   cli(process.argv.slice(2)).catch((erro) => {
-    console.error(erro instanceof Error ? erro.message : erro);
+    console.error(textoDeErroDaMigracao(erro));
     process.exit(1);
   });
 }

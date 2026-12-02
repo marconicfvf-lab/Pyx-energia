@@ -37,6 +37,78 @@ export function mensagemSegura(erro: unknown): string {
   return "Erro inesperado; os detalhes foram omitidos porque o log é público.";
 }
 
+/**
+ * Uma migração que o banco recusou. A mensagem é a de sempre (`Falha ao aplicar <tag>: ...`) e o
+ * erro do driver fica em `cause`: o texto do driver pode trazer valores de linhas. Quem imprime
+ * usa `textoDeErroDaMigracao`.
+ */
+export class ErroDeMigracao extends Error {
+  override name = "ErroDeMigracao";
+  readonly tag: string;
+  constructor(tag: string, mensagem: string, causa: unknown) {
+    super(mensagem, { cause: causa });
+    this.tag = tag;
+  }
+}
+
+// Os campos do erro do driver que são NOMES de objetos (nunca valores de linhas).
+const CAMPOS_DE_NOME = [
+  ["schema", "esquema"],
+  ["table", "tabela"],
+  ["column", "coluna"],
+  ["constraint", "restrição"],
+  ["dataType", "tipo"],
+] as const;
+const PADRAO_DE_NOME = /^[\p{L}\p{N}_$.()]{1,128}$/u;
+
+function codigoDe(erro: unknown): string | undefined {
+  const codigo = (erro as { code?: unknown } | null)?.code;
+  return typeof codigo === "string" && /^[A-Za-z0-9_]{1,40}$/.test(codigo) ? codigo : undefined;
+}
+
+function nomesDo(erro: unknown): string[] {
+  const partes: string[] = [];
+  for (const [campo, rotulo] of CAMPOS_DE_NOME) {
+    const valor = (erro as Record<string, unknown> | null)?.[campo];
+    if (typeof valor === "string" && PADRAO_DE_NOME.test(valor)) partes.push(`${rotulo}=${valor}`);
+  }
+  return partes;
+}
+
+/**
+ * O que a linha de comando das migrações imprime sobre um erro. O log do GitHub Actions é público e a
+ * mensagem do driver pode trazer valores de linhas, usuário ou endereço. Por isso:
+ *  - uma migração recusada pelo banco: a tag, o código SQLSTATE e os nomes de esquema, tabela, coluna,
+ *    restrição e tipo; nunca `message`, `detail`, `where` nem `hint`;
+ *  - um erro de conexão ou de servidor sem estar numa migração: só o código;
+ *  - os erros escritos por nós (trava, dono das tabelas, tag desconhecida): como são.
+ * `MIGRAR_ERRO_COMPLETO=1` devolve a mensagem inteira, só para depurar numa máquina local.
+ */
+export function textoDeErroDaMigracao(
+  erro: unknown,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const mensagem = erro instanceof Error ? erro.message : String(erro);
+  if (env.MIGRAR_ERRO_COMPLETO === "1") return mensagem;
+  if (erro instanceof ErroDaFerramenta) return erro.message;
+  if (erro instanceof ErroDeMigracao) {
+    const causa = erro.cause;
+    const codigo = codigoDe(causa);
+    const nomes = nomesDo(causa);
+    return (
+      `Falha ao aplicar ${erro.tag}: o banco recusou a migração` +
+      (codigo ? ` (código ${codigo})` : "") +
+      (nomes.length > 0 ? `; ${nomes.join(", ")}` : "") +
+      ". Os detalhes foram omitidos porque o log é público. Nada desta migração foi aplicado."
+    );
+  }
+  const codigo = codigoDe(erro);
+  if (codigo) {
+    return `Erro do banco de dados (código ${codigo}); os detalhes foram omitidos porque o log é público.`;
+  }
+  return mensagem;
+}
+
 export type ArgumentosDeConferencia = { url: string; referenciaUrl: string; leadDeTeste?: string };
 
 /**
@@ -72,4 +144,37 @@ export function lerArgumentosDeConferencia(
     }
   }
   return { url: urlDeFerramenta(url), referenciaUrl: urlDeFerramenta(referenciaUrl), leadDeTeste };
+}
+
+export type ArgumentosDeEnsaio = { url: string };
+
+/**
+ * Os argumentos de `ensaiar-banco`: `DATABASE_URL` é uma CÓPIA DESCARTÁVEL dos dados (nunca o banco
+ * de produção: a ferramenta aplica as migrações nela) e `--copia-descartavel` torna essa intenção
+ * explícita; sem a bandeira, a ferramenta recusa.
+ */
+export function lerArgumentosDeEnsaio(
+  argv: string[],
+  env: Record<string, string | undefined> = process.env,
+): ArgumentosDeEnsaio {
+  const args = argv.filter((a) => a !== "--");
+  let copiaDescartavel = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--copia-descartavel") {
+      copiaDescartavel = true;
+    } else {
+      // Não repete o argumento: um erro de digitação poderia ser a cadeia de conexão, e o log é público.
+      throw new ErroDaFerramenta(
+        `Argumento desconhecido na posição ${i + 1} (não é repetido aqui). Só se aceita: --copia-descartavel. A conexão vai em DATABASE_URL.`,
+      );
+    }
+  }
+  if (!copiaDescartavel) {
+    throw new ErroDaFerramenta(
+      "Esta ferramenta aplica as migrações no banco de DATABASE_URL. Só use com uma cópia descartável dos dados e confirme com --copia-descartavel. Nada foi feito.",
+    );
+  }
+  const url = env.DATABASE_URL;
+  if (!url) throw new ErroDaFerramenta("Defina DATABASE_URL com a conexão da cópia descartável.");
+  return { url: urlDeFerramenta(url) };
 }
