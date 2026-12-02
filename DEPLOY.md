@@ -129,6 +129,26 @@ atrás dela. Rode em horário de pouco movimento e, se estourar, rode de novo.
 Migrações em produção são manuais e só com autorização do dono do projeto. O
 deploy e o `post-merge` não rodam migração.
 
+### Imprimir uma migração como SQL
+
+Quando o banco só é alcançável por uma ferramenta que executa texto SQL (sem
+conexão direta da máquina de quem migra), `--imprimir` escreve na saída padrão o
+SQL que aplica exatamente uma migração como o executor a aplicaria: cria
+`migracoes_aplicadas` se faltar e, numa transação, ajusta o `lock_timeout`, roda
+as instruções do arquivo e registra a tag. Não abre conexão nem precisa de
+`DATABASE_URL`; tag desconhecida é erro.
+
+```bash
+pnpm --silent --filter @workspace/db run migrar -- --imprimir 0003_empresa_nas_tabelas_de_negocio
+```
+
+O texto vale para `psql -v ON_ERROR_STOP=1 -f` e para a consulta de protocolo
+simples de um driver (um único texto, sem comandos do psql). Aplique uma tag por
+vez, na ordem, e confira `migracoes_aplicadas` depois de cada uma; pare no
+primeiro erro. Aplicar de novo uma tag já registrada falha e não deixa nada. Um
+teste garante que aplicar assim as nove migrações deixa o esquema (`pg_dump
+--schema-only`) igual ao de um banco migrado pelo executor.
+
 ## Antes de publicar a fase 1
 
 A fase 1 muda o banco (empresas, usuários, vínculos, convites, auditoria e
@@ -201,6 +221,53 @@ canal e contato, descadastro por telefone), um mesmo telefone não pode estar em
 duas empresas: a segunda recebe "contato em atendimento" e não consegue
 cadastrar, o que também revela que o número existe em outra empresa. Não criar
 uma segunda empresa de verdade antes da migração de contração.
+
+## Homologação (prévia do branch)
+
+A homologação é um banco separado do de produção, com a API da prévia de um
+branch ligada a ele. Nada nela toca produção e nenhuma mensagem real de WhatsApp
+sai.
+
+**Como montar**
+
+1. Esquema: aplique as migrações no banco de homologação como SQL impresso por
+   `--imprimir` (seção Migrações), uma por vez, com o papel que será dono das
+   tabelas.
+2. Papel da API: a API não se conecta como dono das tabelas, e sim como um papel
+   próprio, criado por `lib/db/src/usuario-da-api.ts`. Gere uma senha na hora e
+   renderize o SQL (a saída contém a senha: encaminhe direto ao banco e não a
+   guarde nem a registre):
+
+   ```bash
+   PYX_API_SENHA='<senha gerada na hora>' \
+     pnpm --silent --filter @workspace/db run usuario-da-api [nome-do-papel]
+   ```
+
+   O nome padrão é `pyx_api`. Execute o SQL com o mesmo papel que roda as
+   migrações (ele precisa criar papéis, administrar `app_pyx` e `plataforma_pyx`
+   e ser dono de `migracoes_aplicadas`). O papel nasce com login, sem herança e
+   sem superusuário; só pode assumir `app_pyx` e `plataforma_pyx` (`set local
+   role`, dentro de cada transação), lê `migracoes_aplicadas` para a conferência
+   de esquema e não lê nem grava nenhuma outra tabela sem assumir um deles.
+   Ficam gravados no papel: `statement_timeout` de 30 s, `lock_timeout` de 5 s e
+   `idle_in_transaction_session_timeout` de 30 s (constantes em
+   `LIMITES_DO_USUARIO_DA_API`). A falha deixa tudo como estava; para trocar a
+   senha de um papel que já existe, use `alter role` direto no banco.
+3. Variáveis na hospedagem, só para a prévia do branch (nunca para produção):
+   `DATABASE_URL` (marcada como sensível; endereço do pooler do banco de
+   homologação, com o papel da API e a senha dele), `WHATSAPP_PROVIDER=log`,
+   `EMPRESA_PADRAO_SLUG=pyx`, `APP_URL` (endereço da prévia) e
+   `SUPER_ADMIN_EMAILS` (e-mails dos administradores da plataforma, definidos
+   pelo dono).
+4. Gere uma nova prévia e confira: `/api/healthz` responde 200,
+   `/api/manifesto?empresa=pyx` devolve a marca e `/painel/entrar` mostra o login.
+
+**Como desmontar**
+
+1. Apague, na hospedagem, as variáveis do branch (as cinco acima).
+2. Apague o papel, com o papel dono das tabelas, no banco de homologação:
+   `drop owned by pyx_api; drop role pyx_api;` (ou o nome que usou).
+3. Se não for mais usar, apague o banco de homologação no provedor.
 
 ## Testes com Postgres local
 

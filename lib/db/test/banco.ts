@@ -16,6 +16,13 @@ export type BancoDeTeste = {
   destruir(): Promise<void>;
 };
 
+/** Uma conexão avulsa já aberta; quem chama a encerra. */
+export async function conectar(url: string): Promise<pg.Client> {
+  const c = new pg.Client({ connectionString: url });
+  await c.connect();
+  return c;
+}
+
 /** O servidor de administração dos testes; recusa host remoto sem PERMITIR_BANCO_DE_TESTE_REMOTO=1. */
 export function urlDeAdministracao(
   valor: string | undefined = process.env.DATABASE_URL_TESTE,

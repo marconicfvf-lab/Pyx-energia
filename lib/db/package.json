@@ -7,11 +7,13 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
     "./teste": "./test/banco.ts",
-    "./migrar": "./src/migrar.ts"
+    "./migrar": "./src/migrar.ts",
+    "./usuario-da-api": "./src/usuario-da-api.ts"
   },
   "scripts": {
     "migrar": "tsx ./src/migrar.ts",
     "semear": "tsx ./scripts/semear.ts",
+    "usuario-da-api": "tsx ./scripts/usuario-da-api.ts",
     "pg-teste": "bash ./scripts/pg-teste.sh",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.test.json",

@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 import request from "supertest";
-import { criarBancoDeTeste, type BancoDeTeste } from "@workspace/db/teste";
+import { randomBytes } from "node:crypto";
+import { conectar, criarBancoDeTeste, urlDeAdministracao, type BancoDeTeste } from "@workspace/db/teste";
+import { sqlDoUsuarioDaApi } from "@workspace/db/usuario-da-api";
 import type { Dependencias } from "../src/dependencias";
 
 export type { BancoDeTeste };
@@ -107,6 +109,44 @@ export async function vincularUsuario(
     [empresaId, usuarioId, perfil],
   );
   return { usuarioId, membroId: membros[0].id as number };
+}
+
+export interface UsuarioDaApiDeTeste {
+  nome: string;
+  /** Conecta como o papel criado pelo script, o mesmo que a API usa na homologação. */
+  url: string;
+  /** Apaga o papel; só depois de destruir o banco, porque ele tem privilégios nele. */
+  remover(): Promise<void>;
+}
+
+/**
+ * Cria o papel da API com o script de verdade, conectado como o dono do banco (o mesmo papel
+ * que roda as migrações), e devolve a cadeia de conexão dele. A senha só existe em memória.
+ */
+export async function criarUsuarioDaApi(banco: BancoDeTeste): Promise<UsuarioDaApiDeTeste> {
+  const nome = `pyx_api_t_${randomBytes(5).toString("hex")}`;
+  const senha = randomBytes(24).toString("base64url");
+  const dono = await conectar(banco.url);
+  try {
+    await dono.query(sqlDoUsuarioDaApi(nome, senha));
+  } finally {
+    await dono.end();
+  }
+  const url = new URL(banco.url);
+  url.username = nome;
+  url.password = senha;
+  return {
+    nome,
+    url: url.toString(),
+    async remover() {
+      const adm = await conectar(urlDeAdministracao().toString());
+      try {
+        await adm.query(`drop role if exists "${nome}"`);
+      } finally {
+        await adm.end();
+      }
+    },
+  };
 }
 
 export async function iniciarApp(
