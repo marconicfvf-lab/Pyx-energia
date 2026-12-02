@@ -16,6 +16,7 @@
     "usuario-da-api": "tsx ./scripts/usuario-da-api.ts",
     "conferir-banco": "tsx ./scripts/conferir-banco.ts",
     "copiar-banco": "tsx ./scripts/copiar-banco.ts",
+    "ensaiar-banco": "tsx ./scripts/ensaiar-banco.ts",
     "pg-teste": "bash ./scripts/pg-teste.sh",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.test.json",
