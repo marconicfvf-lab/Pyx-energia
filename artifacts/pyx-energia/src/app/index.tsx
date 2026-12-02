@@ -26,6 +26,7 @@ import Lead from "./telas/lead/Lead";
 import Leads from "./telas/leads/Leads";
 import NovoLead from "./telas/leads/NovoLead";
 import Plataforma from "./telas/plataforma/Plataforma";
+import { ManifestoDoApp } from "./tema/ManifestoDoApp";
 import { Tema } from "./tema/Tema";
 import { MARCA_PADRAO } from "./tema/tema";
 import "./app.css";
@@ -137,6 +138,11 @@ function Rotas() {
   );
 }
 
+/** Com a sessão pronta (só dentro de <SessaoPronta>), liga o manifesto da empresa ativa. */
+function ManifestoComEmpresa() {
+  return <ManifestoDoApp slug={useSessao().empresa.slug} />;
+}
+
 /** Tudo o que exige login: a sessão, os estados de acesso e, pronta, a moldura com as rotas. */
 function Protegido() {
   const { estado } = useAutenticacao();
@@ -151,6 +157,7 @@ function Protegido() {
           </MolduraDaPlataforma>
         }
       >
+        <ManifestoComEmpresa />
         <Moldura>
           <Rotas />
         </Moldura>

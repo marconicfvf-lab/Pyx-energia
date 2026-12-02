@@ -72,3 +72,19 @@ node e2e/capturar.mjs dev_admin /painel/leads 390
 - Largura padrão 390 (celular), altura 844, escala 2. `e2e/capturas/` não vai para o git.
 - Usa o Playwright já instalado no ambiente; ele não é dependência do projeto.
 - O parâmetro `?usuario=` (login de desenvolvimento no front) é tratado pelo front, não pelo script.
+
+## Conferência final (todas as telas)
+
+```bash
+node e2e/conferencia-final.mjs            # todos os perfis, a partir de artifacts/pyx-energia
+node e2e/conferencia-final.mjs dev_admin  # só um perfil
+```
+
+- Percorre as rotas do app a 390 px como `dev_admin`, `dev_vendedor1`, `dev_duas_empresas` (na
+  Demonstração), `dev_super` (plataforma) e `dev_sem_vinculo`, mais a folha "Mais".
+- Para cada página confere `scrollWidth <= clientWidth` (sem rolagem horizontal), mede o menor botão
+  principal e o menor botão do app (mínimo 44 px) e grava `e2e/capturas/final-<usuario>-<rota>-390.png`.
+- Imprime a tabela, grava `e2e/capturas/final-resultado.json` e sai com 1 se alguma página reprova.
+- Os ids das rotas (lead 1, lead 3, cliente 1, gerador 1…) vêm dos dados de exemplo sem `--muitos`.
+- As capturas de página inteira mostram a barra inferior e o botão flutuante no meio da imagem: é
+  efeito da captura (elementos fixos na altura da janela), não da tela.

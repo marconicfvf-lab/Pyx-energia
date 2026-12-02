@@ -344,6 +344,32 @@ Escolhas feitas durante a construção da fase 1B (cadastros e CRM no servidor):
 36. O migrador desiste depois de 5 segundos esperando uma trava do banco (configurável), sem aplicar nada, para não enfileirar o sistema no ar.
 37. Os acertos de banco da revisão final entraram numa migração própria (`0007`), sem reescrever as anteriores.
 
+Escolhas feitas durante a construção da fase 1C (telas), registradas ao fim da execução em 02/12/2026:
+
+38. A fase 1 ganhou uma parte 1C (telas, conferidas com dados de exemplo) separada da 1D (publicação).
+39. Visual da maquete com disposição pensada para o celular: barra inferior (Leads, Clientes, Conversas, Mais) até 1023 px, menu lateral a partir de 1024 px.
+40. A etapa do lead muda por botão: seletor de passos na ficha e botão no cartão da lista (só administrador). Sem arrastar.
+41. Entrada do app em `/painel/entrar`; `/sign-in` e `/sign-up` redirecionam; `/painel/criar-conta` fica para o convite.
+42. Entrada de desenvolvimento (`Authorization: Bearer dev:<usuario>`), só no servidor de desenvolvimento; não entra no pacote de produção (conferido no build).
+43. Dados de exemplo por comando (`semear`), que se recusa sem `PERMITIR_DADOS_DE_EXEMPLO=1` e onde houver lead que não seja de exemplo.
+44. Conferência visual por roteiro de capturas (`e2e/`), fora da verificação automática do GitHub; o GitHub confere tipos, lógica, servidor, o build do front e o pacote do site.
+45. As cores do app vêm da marca da empresa como variáveis CSS no contêiner `.app`; a cor do texto sobre cada cor da marca é calculada para dar contraste de pelo menos 4,5:1, inclusive os textos "suaves".
+46. O arquivo principal do site público não carrega código do app: o cliente gerado é dividido por etiqueta (orval `tags-split`), a operação pública tem etiqueta própria (`publico`), e o comando `conferir-pacote` acusa se uma rota só do app aparecer no pacote do site ou se o arquivo passar do limite. Medida: 496.064 B antes do plano, 480.137 B no fim.
+47. Documento do cliente: mascarado na lista para todos; na ficha, inteiro só para o administrador e mascarado para o vendedor (a máscara é só na tela; ver seção 10).
+48. A lista de clientes traz a quantidade de unidades (`ClienteDaLista.quantidadeDeUnidades`), numa consulta só.
+49. `GET /eu` devolve o identificador (`slug`) da empresa ativa.
+50. Modelos sugeridos de campanha sem percentual e sem persona fixa (percentuais são configuração, nunca texto no código).
+51. Todo botão de gravar passa por uma trava contra envio duplo (`useEnvioUnico`), depois que um duplo toque em "enviar mensagem" mandou a mensagem duas vezes num teste.
+52. O selo de avisos no menu não consulta o servidor periodicamente: atualiza ao abrir, ao voltar para a aba e ao resolver um aviso.
+53. O disparo, a pausa e a retomada de campanha pedem confirmação dizendo quantos contatos estão na fila.
+54. No desenvolvimento, o envio de WhatsApp é sempre o provedor que só registra (`log`), mesmo que o ambiente nomeie outro.
+55. Decisão do dono (02/12/2026): a margem própria da usina nunca passa da margem do gerador ("limite da Altis até 40, Joa e Conecta 30; o que eu vender por menos que isso é da PYX"). Migração `0008_teto_da_margem_da_usina` (tarefa 8b).
+56. O super administrador sempre alcança a plataforma: com a empresa dele suspensa ou sem vínculo, a tela de bloqueio mostra "Abrir a plataforma" e `/painel/plataforma` abre numa moldura mínima, sem empresa ativa.
+57. Decisão do dono (02/12/2026): quadro de leads no computador "do jeito que fique mais fácil e organizado": as seis etapas lado a lado em notebooks comuns (a partir de 1366 px), com cartão compacto; rolagem lateral só abaixo disso.
+58. O banco de testes combinado com o dono é o projeto do Supabase que se chamava `betpyx` (esvaziado em 02/12/2026; o dono preferiu manter o nome). Só será usado na 1D, quando houver a cadeia de conexão.
+59. Manifesto do app por empresa em `GET /api/manifesto?empresa=<identificador>`, público e só de leitura: devolve apenas nome e cores (que já aparecem na tela de entrar) e os ícones padrão. Empresa inexistente, suspensa, identificador malformado e parâmetro ausente dão o mesmo 404; cache de 5 minutos, então a mudança de marca aparece em minutos. O app aponta o manifesto quando a sessão está pronta e devolve o que havia ao sair; a página do app não carrega o manifesto do site.
+60. O painel antigo (`Dashboard.tsx`, `ConversationsPanel.tsx`, `CampaignsPanel.tsx`, `auth-shell.tsx`) foi removido; o build do front e o `conferir-pacote` passam a rodar na verificação automática do GitHub.
+
 ## 8. O que o dono do projeto precisa fazer ou informar
 
 Nada disto impede começar a construir; tudo é necessário antes de publicar.
@@ -374,6 +400,27 @@ Feito. Os três acertos herdados da 1A e os cinco pontos desta lista foram resol
 
 ### Para a 1C (telas e publicação)
 
+Resolvido na 1C (itens 38 a 60 da seção 7):
+
+- Telas do administrador e do vendedor: leads (lista, quadro, filtros, cadastro), ficha do lead, clientes e unidades, geradores e usinas, conversas, campanhas, equipe, empresa (marca, configurações, entidades faturadoras), avisos, auditoria; plataforma para o super administrador.
+- Estados de acesso: sem vínculo, empresa suspensa, assinatura vencida (somente leitura), escolha entre empresas, sessão expirada.
+- Contrato: documentos do lead (`listLeadDocuments`, `downloadDocument`; os endereços errados do painel antigo deixaram de existir), `ClienteDaLista`, `slug` em `/eu`, manifesto público por empresa.
+- Conferência das telas em navegador na largura de celular (390 px), em todos os perfis, sem rolagem horizontal e com botões principais de pelo menos 44 px.
+- O painel antigo foi removido.
+
+Fica para a 1D (publicação) ou depois:
+
+- Login de verdade (Clerk) nunca foi exercitado aqui (sem chaves): entrar, criar conta por convite, sair (volta a `/painel/entrar`), sessão expirada, link real do convite. Conferir numa prévia, junto com adicionar o app à tela inicial do celular (manifesto da empresa).
+- Campo de mensagem com o teclado do celular aberto: conferir num aparelho.
+- A API devolve o documento inteiro do cliente ao vendedor; a máscara hoje é só na tela. Decidir se o servidor passa a mascarar.
+- `GET /conversations` sem filtro por lead: a ficha do lead baixa a lista inteira para achar a conversa. Acrescentar `leadId` ao contrato.
+- A lista de conversas não tem prévia da última mensagem nem "não lida"; e a conversa não se atualiza sozinha (como no painel antigo).
+- Não há campo que diga se a empresa tem canal de WhatsApp; o aviso aparece depois da primeira recusa `canal_nao_configurado`.
+- A aba Distribuidoras da plataforma usa a rota de cadastros (precisa de vínculo ativo); uma rota de plataforma para a lista resolveria.
+- O servidor permite suspender a empresa padrão (formulário do site e WhatsApp param); a tela só avisa de forma condicional porque o front não sabe qual é a empresa padrão.
+- Mensagem de `valores_invalidos` única para margem/piso, teto da usina e energia livre maior que a geração.
+- Fase 2: o robô oferece até 40% na Altis; pela especificação, margem 40 menos piso 5 dá no máximo 35%. Continua aguardando decisão do dono.
+
 Contração do banco, depois de o código novo estar no ar:
 
 - Remover os índices únicos antigos (telefone do lead, conversa por canal e contato, descadastro por telefone). Enquanto existem, o mesmo telefone não pode estar em duas empresas: na segunda empresa a conversa falha e o lead e o descadastro deixam de ser gravados sem aviso. **Fazer antes de existir uma segunda empresa de verdade.**
@@ -400,18 +447,14 @@ Vindos da 1B:
 - Conferir a UF da usina e da unidade consumidora contra a UF da distribuidora.
 - O histórico do lead mostra ao vendedor o nome do responsável anterior ("Responsável alterado de ... para ...") e o identificador de quem escreveu cada nota; decidir o que o vendedor vê.
 - A classificação da origem usa as seis origens do sistema; se a empresa renomear uma origem na configuração, o filtro por origem não casa com os leads do robô e do site.
-- Telas novas: avisos de contato repetido, auditoria, responsável inativo em destaque na lista de leads.
+- Responsável inativo em destaque na lista de leads (as telas de avisos e de auditoria foram feitas na 1C).
 - Menores, anotados nas revisões: curingas `%` e `_` na busca de leads e de clientes; telefone do cliente sem normalização; mensagem de "margem e piso" quando o erro é energia livre maior que a geração; alteração sem mudança ainda grava auditoria; CNPJ da entidade faturadora sem unicidade; validação do responsável sem trava da linha do membro; `services/leads.ts` grande (separar leitura de comandos); lógica de atividades, tarefas e documentos ainda nas rotas; ajudante de teste `comoApp` repetido em três arquivos.
 - Aviso do Node nos testes da API ("client.query() already executing"): achar a origem.
 
-Telas e comportamento:
+Telas e comportamento que continuam:
 
-- Seletor de empresa (quem tem vínculo com duas empresas recebe erro até existir).
-- Telas para "empresa suspensa" e "empresa inválida", além de "sem acesso".
-- Corrigir os endereços de documentos do lead no painel (hoje apontam para um caminho que não existe, e por isso os documentos nunca apareceram).
 - Chat do site em empresa suspensa: hoje promete um consultor e ainda cria lead.
 - Empresa com assinatura vencida não consegue desativar membro nem revogar convite; decidir se ações de segurança ficam liberadas no modo somente leitura.
-- Conferir as telas em navegador, na largura de celular.
 
 Outros:
 
@@ -428,7 +471,7 @@ Presos em teste como estão hoje; nenhum foi corrigido, salvo indicação:
 1. Mensagem do WhatsApp entregue duas vezes pelo provedor é gravada e respondida duas vezes.
 2. O limite diário das campanhas conta o dia pelo fuso do servidor; a janela de horário usa o de Recife.
 3. Campanha com janela até as 24h pode não disparar à meia-noite.
-4. O painel busca os documentos do lead num endereço que não existe (corrigir na 1C).
+4. O painel busca os documentos do lead num endereço que não existe (**corrigido** na 1C: o painel antigo saiu).
 5. O formulário público devolvia dados internos de lead existente (**corrigido** nesta fase; ver escolha 20).
 6. Arquivo SVG de cliente abria dentro do painel (**corrigido** nesta fase; ver escolha 21).
 7. O robô não lê o nome de um representante quando vem junto com a cidade na mesma frase.

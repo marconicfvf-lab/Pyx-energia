@@ -5,6 +5,47 @@
  * PYX Energia CRM API
  * OpenAPI spec version: 0.1.0
  */
+export type ManifestoStartUrl = typeof ManifestoStartUrl[keyof typeof ManifestoStartUrl];
+
+
+export const ManifestoStartUrl = {
+  '/painel': '/painel',
+} as const;
+
+export type ManifestoScope = typeof ManifestoScope[keyof typeof ManifestoScope];
+
+
+export const ManifestoScope = {
+  '/painel': '/painel',
+} as const;
+
+export type ManifestoDisplay = typeof ManifestoDisplay[keyof typeof ManifestoDisplay];
+
+
+export const ManifestoDisplay = {
+  standalone: 'standalone',
+} as const;
+
+export type ManifestoIconsItem = {
+  src: string;
+  sizes: string;
+  type: string;
+  purpose: string;
+};
+
+export interface Manifesto {
+  name: string;
+  short_name: string;
+  start_url: ManifestoStartUrl;
+  scope: ManifestoScope;
+  display: ManifestoDisplay;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  background_color: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  theme_color: string;
+  icons: ManifestoIconsItem[];
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -1587,6 +1628,16 @@ export type ForbiddenResponse = Error;
  * Conflict with the current state
  */
 export type ConflictResponse = Error;
+
+export type GetManifestoParams = {
+/**
+ * The company's short identifier (`slug`).
+ * @minLength 1
+ * @maxLength 63
+ * @pattern ^[a-z0-9]+(-[a-z0-9]+)*$
+ */
+empresa: string;
+};
 
 export type ListLeadsParams = {
 search?: string;

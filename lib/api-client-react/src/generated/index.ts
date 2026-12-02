@@ -11,6 +11,7 @@ export * from './follow-ups/follow-ups';
 export * from './health/health';
 export * from './identidade/identidade';
 export * from './leads/leads';
+export * from './manifesto/manifesto';
 export * from './plataforma/plataforma';
 export * from './publico/publico';
 export * from './webhooks/webhooks';

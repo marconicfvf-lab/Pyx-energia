@@ -17,6 +17,41 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * Public. The browser fetches it through `<link rel="manifest">`, so no hook is used; it has its own tag to stay out of the public site's bundle. Returns only the display name and the colours (already visible on the sign-in screen) plus fixed `start_url`/`scope`/`display` and the default icons. An unknown, malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes.
+ * @summary Web app manifest of a company's installed app
+ */
+export const getManifestoQueryEmpresaMax = 63;
+
+
+export const getManifestoQueryEmpresaRegExp = new RegExp('^[a-z0-9]+(-[a-z0-9]+)*$');
+
+
+export const GetManifestoQueryParams = zod.object({
+  "empresa": zod.coerce.string().min(1).max(getManifestoQueryEmpresaMax).regex(getManifestoQueryEmpresaRegExp).describe('The company\'s short identifier (`slug`).')
+})
+
+export const getManifestoResponseBackgroundColorRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+export const getManifestoResponseThemeColorRegExp = new RegExp('^#[0-9A-Fa-f]{6}$');
+
+
+export const GetManifestoResponse = zod.object({
+  "name": zod.string(),
+  "short_name": zod.string(),
+  "start_url": zod.enum(['/painel']),
+  "scope": zod.enum(['/painel']),
+  "display": zod.enum(['standalone']),
+  "background_color": zod.string().regex(getManifestoResponseBackgroundColorRegExp),
+  "theme_color": zod.string().regex(getManifestoResponseThemeColorRegExp),
+  "icons": zod.array(zod.object({
+  "src": zod.string(),
+  "sizes": zod.string(),
+  "type": zod.string(),
+  "purpose": zod.string()
+}))
+})
+
+
+/**
  * Public endpoint used before opening WhatsApp. Requires explicit LGPD consent.
  * @summary Capture a calculator lead
  */

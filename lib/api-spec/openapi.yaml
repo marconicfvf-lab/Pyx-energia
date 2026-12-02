@@ -23,6 +23,7 @@ tags:
   - name: clientes
   - name: avisos
   - name: auditoria
+  - name: manifesto
 paths:
   /healthz:
     get:
@@ -36,6 +37,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /manifesto:
+    get:
+      operationId: getManifesto
+      tags: [manifesto]
+      summary: Web app manifest of a company's installed app
+      description: >-
+        Public. The browser fetches it through `<link rel="manifest">`, so no hook is used; it has its own tag
+        to stay out of the public site's bundle. Returns only the display name and the colours (already visible
+        on the sign-in screen) plus fixed `start_url`/`scope`/`display` and the default icons. An unknown,
+        malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes.
+      parameters:
+        - name: empresa
+          in: query
+          required: true
+          description: The company's short identifier (`slug`).
+          schema: { type: string, minLength: 1, maxLength: 63, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" }
+      responses:
+        "200":
+          description: Web app manifest
+          content:
+            application/manifest+json:
+              schema:
+                $ref: "#/components/schemas/Manifesto"
+        "404": { $ref: "#/components/responses/NotFound" }
   /leads:
     post:
       operationId: createLead
@@ -1367,6 +1392,27 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Manifesto:
+      type: object
+      required: [name, short_name, start_url, scope, display, background_color, theme_color, icons]
+      properties:
+        name: { type: string }
+        short_name: { type: string }
+        start_url: { type: string, enum: [/painel] }
+        scope: { type: string, enum: [/painel] }
+        display: { type: string, enum: [standalone] }
+        background_color: { type: string, pattern: "^#[0-9A-Fa-f]{6}$" }
+        theme_color: { type: string, pattern: "^#[0-9A-Fa-f]{6}$" }
+        icons:
+          type: array
+          items:
+            type: object
+            required: [src, sizes, type, purpose]
+            properties:
+              src: { type: string }
+              sizes: { type: string }
+              type: { type: string }
+              purpose: { type: string }
     HealthStatus:
       type: object
       required: [status]

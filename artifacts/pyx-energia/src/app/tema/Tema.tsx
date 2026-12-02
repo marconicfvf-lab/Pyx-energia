@@ -10,7 +10,7 @@ const ContainerDoApp = createContext<HTMLElement | null>(null);
  */
 export function Tema({ marca, children }: { marca: Marca; children: ReactNode }) {
   const [elemento, setElemento] = useState<HTMLDivElement | null>(null);
-  useCorDoNavegador(marca.corFundo);
+  useCorDoNavegador(marca.corPrimaria);
 
   return (
     <div ref={setElemento} className="app" style={variaveisDaMarca(marca) as CSSProperties}>
@@ -24,7 +24,7 @@ export function useContainerDoApp(): HTMLElement | null {
   return useContext(ContainerDoApp);
 }
 
-/** A barra do navegador no celular acompanha o fundo do app enquanto ele está aberto. */
+/** A barra do navegador no celular acompanha a cor primária da marca (a mesma `theme_color` do manifesto) enquanto o app está aberto. */
 function useCorDoNavegador(cor: string) {
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

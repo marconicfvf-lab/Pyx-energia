@@ -50,11 +50,6 @@ export default function Campanhas({ titulo: _titulo }: { titulo: string }) {
         icone={<Megaphone size={26} />}
         titulo="Nenhuma campanha ainda"
         texto="Crie uma campanha com um modelo pronto, importe os contatos e dispare com calma: uma mensagem por vez, no ritmo do servidor."
-        acao={
-          <Botao onClick={abrirNova} disabled={somenteLeitura} title={dica}>
-            Nova campanha
-          </Botao>
-        }
       />
     );
   } else {

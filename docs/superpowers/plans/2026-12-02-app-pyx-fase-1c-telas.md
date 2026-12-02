@@ -12,6 +12,25 @@
 
 Este plano cobre as telas. A publicação (migrar o banco de produção, contração, usuário de banco próprio da API, remoção do campo antigo de etapa) é o plano seguinte, **1D**, escrito quando este terminar.
 
+## Situação: executado
+
+As tarefas 1 a 10 foram implementadas e revisadas uma a uma, com duas tarefas acrescentadas durante a execução (4b e 8b). As decisões novas e o que ficou para a 1D estão no desenho (seção 7, itens 38 a 60, e seção 10).
+
+| Tarefa | O que foi feito |
+|---|---|
+| 1 | Base para desenvolver e conferir as telas: dados de exemplo, entrada de desenvolvimento e capturas. |
+| 2 | Casca do app: sessão, tema, navegação e estados de acesso. |
+| 3 | Leads: lista, quadro, filtros e cadastro. |
+| 4 | Lead: ficha. |
+| 4b | Ganchos do app fora do pacote do site (cliente gerado dividido por etiqueta e guarda `conferir-pacote`). |
+| 5 | Clientes e unidades consumidoras. |
+| 6 | Geradores e usinas. |
+| 7 | Conversas e campanhas na nova navegação. |
+| 8 | Equipe, empresa, avisos e auditoria. |
+| 8b | A margem própria da usina não passa da margem do gerador (migração `0008`). |
+| 9 | Plataforma (super administrador). |
+| 10 | Marca instalada (manifesto por empresa), remoção do painel antigo, roteiro da fase 1, conferência final e desenho atualizado. |
+
 ## Decisões deste plano
 
 O dono pode rever qualquer uma.
