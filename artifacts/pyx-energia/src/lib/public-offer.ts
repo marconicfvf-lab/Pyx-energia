@@ -46,7 +46,7 @@ export const STEPS = [
   {
     step: "03",
     title: "Economia no caixa",
-    desc: "Você passa a receber duas faturas unificadas na mesma plataforma, e o desconto vai de 25% a 40%, conforme o tempo de contrato escolhido, e incide sobre a energia compensada.",
+    desc: "Você passa a receber duas faturas unificadas na mesma plataforma, e o desconto vai de 20% a 40%, conforme o tempo de contrato escolhido, e incide sobre a energia compensada.",
   },
 ];
 
@@ -65,7 +65,7 @@ export const TIERS: {
 
 /** Texto já publicado na home e no simulador, reunido para as páginas locais. */
 export const DISCOUNT_RULES =
-  "O desconto vai de 25% a 40% conforme o tempo de contrato: 25% para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% acima de 3 anos. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.";
+  "O desconto vai de 20% a 40% conforme o tempo de contrato: 20% sem fidelidade, 25% para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% acima de 3 anos. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.";
 
 export const FAQS = [
   {
