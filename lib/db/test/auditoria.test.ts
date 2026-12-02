@@ -61,6 +61,7 @@ const COM_VALOR = [
   "botEnabled", "bot_enabled", "expiraEm", "expira_em", "aceitoEm", "aceito_em", "revogadoEm", "revogado_em",
   "limiteUsuarios", "limite_usuarios", "limiteClientes", "limite_clientes",
   "limiteMensagensMes", "limite_mensagens_mes",
+  "margemPadrao", "margem_padrao", "pisoSpreadPadrao", "piso_spread_padrao", "margemMaxima", "margem_maxima", "pisoSpread", "piso_spread", "modalidade", "tipo", "tipoPessoa", "tipo_pessoa", "geradorId", "gerador_id", "distribuidoraId", "distribuidora_id", "entidadeFaturadoraId", "entidade_faturadora_id", "clienteId", "cliente_id", "uf", "capacidadeKwp", "capacidade_kwp", "geracaoPrevistaKwhMes", "geracao_prevista_kwh_mes", "energiaLivreKwhMes", "energia_livre_kwh_mes",
 ];
 
 const SEM_VALOR = [
@@ -167,6 +168,19 @@ describe("diferença de auditoria (função pura)", () => {
     expect(m.diferencaParaAuditoria({ stage: "novo" }, { stage: "novo", notes: "algo", status: "ok" })).toEqual({
       antes: {},
       depois: { notes: "informado", status: "ok" },
+    });
+  });
+
+  it("cadastros: a margem padrão guarda o valor e o CPF/CNPJ e o nome ficam como 'alterado'", () => {
+    expect(m.diferencaParaAuditoria({ margemPadrao: 30 }, { margemPadrao: 25 })).toEqual({
+      antes: { margemPadrao: 30 },
+      depois: { margemPadrao: 25 },
+    });
+    expect(
+      m.diferencaParaAuditoria({ cpfCnpj: "00000000001", nome: "Ana" }, { cpfCnpj: "00000000002", nome: "Bia" }),
+    ).toEqual({
+      antes: { cpfCnpj: "alterado", nome: "alterado" },
+      depois: { cpfCnpj: "alterado", nome: "alterado" },
     });
   });
 

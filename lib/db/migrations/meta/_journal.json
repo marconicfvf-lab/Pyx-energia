@@ -36,6 +36,13 @@
       "when": 1796155163396,
       "tag": "0004_acessos_e_politicas",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796181324177,
+      "tag": "0005_cadastros",
+      "breakpoints": true
     }
   ]
 }

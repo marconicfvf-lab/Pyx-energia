@@ -13,11 +13,22 @@ const NEGOCIO = [
   "contacts",
   "opt_outs",
 ] as const;
-type Tabela = (typeof NEGOCIO)[number];
+// Cadastros da fase 1B: o código novo só grava com contexto de administrador, e o perfil
+// sistema não lê geradores, usinas nem entidades faturadoras.
+const CADASTROS = [
+  "entidades_faturadoras",
+  "geradores",
+  "usinas",
+  "clientes",
+  "unidades_consumidoras",
+] as const;
+const TODAS = [...NEGOCIO, ...CADASTROS] as const;
+type Tabela = (typeof TODAS)[number];
+const ehCadastro = (t: string) => (CADASTROS as readonly string[]).includes(t);
 
 const IDENTIDADE = ["planos", "empresas", "usuarios", "membros", "convites", "auditoria"] as const;
 
-type Pais = { lead: number; conversa: number; campanha: number };
+type Pais = { lead: number; conversa: number; campanha: number; entidade: number; gerador: number; cliente: number };
 type Contexto = {
   empresa?: number | string;
   usuario?: number | string;
@@ -38,6 +49,9 @@ const usuario: Record<string, number> = {};
 let sequencia = 0;
 
 const telefone = () => `+5581${String(++sequencia).padStart(9, "0")}`;
+// Documento de teste gerado, de 11 dígitos, sem relação com pessoa real.
+const documento = () => String(20_000_000_000 + ++sequencia * 7);
+let distribuidoraId: number;
 
 function insercao(t: Tabela, empresa: number | null, p: Pais) {
   const linhas: Record<Tabela, Record<string, unknown>> = {
@@ -50,6 +64,25 @@ function insercao(t: Tabela, empresa: number | null, p: Pais) {
     campaigns: { name: "Campanha", message_template: "Olá {{nome}}" },
     contacts: { campaign_id: p.campanha, lead_id: p.lead, name: "Contato", phone: telefone() },
     opt_outs: { phone: telefone() },
+    entidades_faturadoras: { nome: "Entidade", tipo: "cooperativa" },
+    geradores: { nome: "Gerador", margem_padrao: 30, piso_spread_padrao: 3 },
+    usinas: {
+      gerador_id: p.gerador,
+      nome: "Usina",
+      distribuidora_id: distribuidoraId,
+      uf: "PE",
+      capacidade_kwp: 100,
+      geracao_prevista_kwh_mes: 1000,
+      energia_livre_kwh_mes: 500,
+    },
+    clientes: { tipo_pessoa: "fisica", nome: "Cliente", cpf_cnpj: documento(), entidade_faturadora_id: p.entidade },
+    unidades_consumidoras: {
+      cliente_id: p.cliente,
+      numero: `uc-${++sequencia}`,
+      distribuidora_id: distribuidoraId,
+      uf: "PE",
+      cidade: "Recife",
+    },
   };
   const colunas = { ...(empresa === null ? {} : { empresa_id: empresa }), ...linhas[t] };
   const nomes = Object.keys(colunas);
@@ -105,8 +138,23 @@ async function semearEmpresa(empresa: number) {
     "insert into campaigns (empresa_id, name, message_template) values ($1, 'Campanha', 'Olá') returning id",
     [empresa],
   )).id;
-  pais[empresa] = { lead, conversa, campanha };
-  for (const t of ["activities", "follow_up_tasks", "lead_documents", "messages", "contacts", "opt_outs"] as const) {
+  // A migração já criou a entidade própria da PYX; as demais empresas ganham a delas aqui.
+  const entidade =
+    (await b.sql.query("select id from entidades_faturadoras where empresa_id = $1", [empresa])).rows[0]?.id ??
+    (await um<{ id: number }>(
+      "insert into entidades_faturadoras (empresa_id, nome, tipo) values ($1, 'Própria', 'propria') returning id",
+      [empresa],
+    )).id;
+  const gerador = (await um<{ id: number }>(
+    "insert into geradores (empresa_id, nome, margem_padrao, piso_spread_padrao) values ($1, 'Gerador', 30, 3) returning id",
+    [empresa],
+  )).id;
+  const cliente = (await um<{ id: number }>(
+    "insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id) values ($1, 'fisica', 'Cliente', $2, $3) returning id",
+    [empresa, documento(), entidade],
+  )).id;
+  pais[empresa] = { lead, conversa, campanha, entidade, gerador, cliente };
+  for (const t of ["activities", "follow_up_tasks", "lead_documents", "messages", "contacts", "opt_outs", "usinas", "unidades_consumidoras"] as const) {
     await b.sql.query(insercao(t, empresa, pais[empresa]));
   }
 }
@@ -130,6 +178,7 @@ async function vincular(chave: string, empresa: number, nomeUsuario: string, per
 
 beforeAll(async () => {
   b = await criarBancoDeTeste();
+  distribuidoraId = (await um<{ id: number }>("select id from distribuidoras where nome = 'Neoenergia Pernambuco'")).id;
   pyx = (await um<{ id: number }>("select id from empresas where slug = 'pyx'")).id;
   const plano = (await um<{ id: number }>(
     "insert into planos (nome, limite_usuarios) values ('Básico', 5) returning id",
@@ -168,7 +217,7 @@ afterAll(async () => {
 const adminPyx = () => ({ empresa: pyx, membro: membro.adminPyx, perfil: "administrador" });
 
 describe("tabelas de negócio", () => {
-  it.each(NEGOCIO)("%s: administrador só enxerga a própria empresa", async (t) => {
+  it.each(TODAS)("%s: administrador só enxerga a própria empresa", async (t) => {
     const n = await comoApp(adminPyx(), (c) =>
       c.query(`select count(*)::int n, count(*) filter (where empresa_id <> $1)::int fora from ${t}`, [pyx]),
     );
@@ -182,17 +231,17 @@ describe("tabelas de negócio", () => {
     expect(n.rows[0]).toEqual({ n: 1, fora: 0 });
   });
 
-  it.each(NEGOCIO)("%s: sem contexto nenhuma linha aparece", async (t) => {
+  it.each(TODAS)("%s: sem contexto nenhuma linha aparece", async (t) => {
     const n = await comoApp({}, (c) => c.query(`select count(*)::int n from ${t}`));
     expect(n.rows[0].n).toBe(0);
   });
 
-  it.each(NEGOCIO)("%s: empresa sem perfil não lê", async (t) => {
+  it.each(TODAS)("%s: empresa sem perfil não lê", async (t) => {
     const n = await comoApp({ empresa: pyx }, (c) => c.query(`select count(*)::int n from ${t}`));
     expect(n.rows[0].n).toBe(0);
   });
 
-  it.each(NEGOCIO)("%s: vendedor, gerador e cliente não leem", async (t) => {
+  it.each(TODAS)("%s: vendedor, gerador e cliente não leem", async (t) => {
     for (const perfil of ["vendedor", "gerador", "cliente"]) {
       const n = await comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil }, (c) =>
         c.query(`select count(*)::int n from ${t}`),
@@ -201,7 +250,7 @@ describe("tabelas de negócio", () => {
     }
   });
 
-  it.each(NEGOCIO)("%s: vendedor não inclui", async (t) => {
+  it.each(TODAS)("%s: vendedor não inclui", async (t) => {
     await expect(
       comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" }, (c) =>
         c.query(insercao(t, pyx, pais[pyx])),
@@ -209,7 +258,7 @@ describe("tabelas de negócio", () => {
     ).rejects.toThrow(ERRO_POLITICA);
   });
 
-  it.each(NEGOCIO)("%s: não altera nem apaga linha de outra empresa", async (t) => {
+  it.each(TODAS)("%s: não altera nem apaga linha de outra empresa", async (t) => {
     const r = await comoApp(adminPyx(), async (c) => {
       const alterou = await c.query(`update ${t} set empresa_id = empresa_id where empresa_id = $1`, [outra]);
       const apagou = await c.query(`delete from ${t} where empresa_id = $1`, [outra]);
@@ -220,19 +269,19 @@ describe("tabelas de negócio", () => {
     expect(ainda.n).toBe(1);
   });
 
-  it.each(NEGOCIO)("%s: não move linha própria para outra empresa", async (t) => {
+  it.each(TODAS)("%s: não move linha própria para outra empresa", async (t) => {
     await expect(
       comoApp(adminPyx(), (c) => c.query(`update ${t} set empresa_id = $1 where empresa_id = $2`, [outra, pyx])),
     ).rejects.toThrow(ERRO_POLITICA);
   });
 
-  it.each(NEGOCIO)("%s: não inclui linha com empresa_id de outra empresa", async (t) => {
+  it.each(TODAS)("%s: não inclui linha com empresa_id de outra empresa", async (t) => {
     await expect(
       comoApp(adminPyx(), (c) => c.query(insercao(t, outra, pais[outra]))),
     ).rejects.toThrow(ERRO_POLITICA);
   });
 
-  it.each(NEGOCIO)("%s: administrador inclui, altera e apaga na própria empresa", async (t) => {
+  it.each(TODAS)("%s: administrador inclui, altera e apaga na própria empresa", async (t) => {
     const r = await comoApp(adminPyx(), async (c) => {
       const nova = await c.query(insercao(t, pyx, pais[pyx]));
       const id = nova.rows[0].id;
@@ -243,7 +292,7 @@ describe("tabelas de negócio", () => {
     expect(r).toEqual([1, 1, 1]);
   });
 
-  it.each(NEGOCIO)("%s: com app.somente_leitura = 1 lê mas não grava", async (t) => {
+  it.each(TODAS)("%s: com app.somente_leitura = 1 lê mas não grava", async (t) => {
     const ctx = { ...adminPyx(), somenteLeitura: "1" };
     const lidas = await comoApp(ctx, (c) => c.query(`select count(*)::int n from ${t}`));
     expect(lidas.rows[0].n).toBe(1);
@@ -258,10 +307,11 @@ describe("tabelas de negócio", () => {
     expect(grava.rowCount).toBe(1);
   });
 
-  it.each(NEGOCIO)("%s: inclusão sem empresa_id usa a empresa do contexto", async (t) => {
-    const r = await comoApp({ empresa: outra, perfil: "sistema" }, (c) =>
-      c.query(insercao(t, null, pais[outra])),
-    );
+  it.each(TODAS)("%s: inclusão sem empresa_id usa a empresa do contexto", async (t) => {
+    const ctx = ehCadastro(t)
+      ? { empresa: outra, membro: membro.adminOutra, perfil: "administrador" }
+      : { empresa: outra, perfil: "sistema" };
+    const r = await comoApp(ctx, (c) => c.query(insercao(t, null, pais[outra])));
     expect(r.rows[0].empresa_id).toBe(outra);
   });
 
@@ -277,9 +327,9 @@ describe("tabelas de negócio", () => {
     const r = await b.sql.query(
       `select relname, relrowsecurity, relforcerowsecurity from pg_class
        where relnamespace = 'public'::regnamespace and relkind = 'r' and relname = any($1) order by relname`,
-      [[...NEGOCIO, ...IDENTIDADE]],
+      [[...TODAS, ...IDENTIDADE, "distribuidoras"]],
     );
-    expect(r.rows).toHaveLength(NEGOCIO.length + IDENTIDADE.length);
+    expect(r.rows).toHaveLength(TODAS.length + IDENTIDADE.length + 1);
     for (const linha of r.rows) {
       expect(linha, linha.relname).toMatchObject({ relrowsecurity: true, relforcerowsecurity: false });
     }
@@ -712,7 +762,7 @@ describe("auditoria", () => {
 
 describe("plataforma_pyx", () => {
   it("plataforma_pyx não lê leads nem mensagens", async () => {
-    for (const t of NEGOCIO) {
+    for (const t of TODAS) {
       await expect(comoPlataforma((c) => c.query(`select count(*) from ${t}`)), t).rejects.toThrow(ERRO_PERMISSAO);
       await expect(comoPlataforma((c) => c.query(insercao(t, pyx, pais[pyx]))), t).rejects.toThrow(
         ERRO_PERMISSAO,
