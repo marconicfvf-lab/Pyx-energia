@@ -12,7 +12,7 @@
 
 ## Decisões deste plano
 
-Tomadas ao escrever o plano, onde o desenho deixava em aberto. O dono pode rever qualquer uma.
+Tomadas ao escrever o plano, onde o desenho deixava em aberto. O dono confirmou em 02/12/2026 as decisões 7 (envio de arquivo adiado) e as regras do funil da tarefa 4, e pediu o catálogo de distribuidoras do Brasil inteiro (decisão 11). As demais ele pode rever.
 
 1. **Etapa nova ao lado da antiga, sincronizada pelo banco.** `leads.etapa` (6 valores) convive com `leads.stage` (9 valores) até a contração. Um gatilho mantém as duas coerentes, de modo que o código que está hoje no ar continua funcionando sobre o banco migrado, e voltar à versão anterior não perde movimentações. O código novo só grava `etapa`.
 2. **Origem classificada pelo banco.** `leads.origem` é preenchida por uma função SQL a partir de `leads.source`, que continua guardando o valor original (o "detalhe" do desenho). Uma regra só, usada na conversão dos leads atuais e nos leads novos.
@@ -24,6 +24,7 @@ Tomadas ao escrever o plano, onde o desenho deixava em aberto. O dono pode rever
 8. **Geradores e usinas só para o administrador.** Nem o contexto de sistema (robô) lê margem e piso na fase 1; a fase 2 abre o que a proposta precisar.
 9. **Entidade faturadora com tipo `propria` ou `cooperativa`** (em vez de "PYX"), para não fixar o nome de uma empresa no esquema.
 10. **O campo antigo `stage` continua no contrato da API até a 1C**, só para as telas atuais compilarem. As telas novas usam `etapa`.
+11. **Catálogo de distribuidoras do Brasil inteiro, só concessionárias.** A carga traz as 52 concessionárias de distribuição (57 linhas, porque algumas atendem mais de um estado). Os nomes vêm do quadro "Empresas de energia do Brasil" da Wikipédia em português, lido em 02/12/2026; a ANEEL não respondeu a partir do ambiente de construção. As UFs de cada uma não estão nesse quadro e foram preenchidas de conhecimento geral: conferir com a ANEEL antes de publicar (pendência da 1C). As cerca de 50 cooperativas permissionárias não entram na carga; o super administrador inclui e corrige distribuidoras pela plataforma (tarefa 7).
 
 ## Global Constraints
 
@@ -138,7 +139,13 @@ docs/superpowers/specs/2026-12-01-app-pyx-fase-1-design.md   altera seções 7 e
 - [ ] **Step 2: Completar a migração à mão** (no mesmo arquivo, depois do SQL gerado):
   - Restrições: `geradores` — `margem_padrao BETWEEN 0 AND 100`, `piso_spread_padrao >= 0`, `piso_spread_padrao <= margem_padrao`. `usinas` — `margem_maxima BETWEEN 0 AND 100`, `piso_spread >= 0`, `piso_spread <= margem_maxima` quando os dois existem, `capacidade_kwp > 0`, `geracao_prevista_kwh_mes >= 0`, `energia_livre_kwh_mes BETWEEN 0 AND geracao_prevista_kwh_mes`. `clientes.cpf_cnpj ~ '^([0-9]{11}|[0-9]{14})$'`.
   - Margem e piso efetivos: função `app.confere_margem_efetiva()` e gatilhos `usinas_margem_efetiva` (BEFORE INSERT OR UPDATE em `usinas`) e `geradores_margem_efetiva` (BEFORE UPDATE em `geradores`), que recusam (`RAISE EXCEPTION ... USING ERRCODE = '23514'`) quando `coalesce(usina.piso_spread, gerador.piso_spread_padrao) > coalesce(usina.margem_maxima, gerador.margem_padrao)` para a usina gravada ou para qualquer usina do gerador alterado.
-  - Carga de `distribuidoras` (nomes já usados no site e no robô): Equatorial Alagoas/AL, Neoenergia Coelba/BA, Enel Ceará/CE, Equatorial Goiás/GO, Equatorial Pará/PA, Neoenergia Pernambuco/PE, Equatorial Piauí/PI, Neoenergia Cosern/RN.
+  - Carga de `distribuidoras`, 57 linhas (as oito primeiras com o nome exato já usado no site e no robô):
+    - AL Equatorial Alagoas; BA Neoenergia Coelba; CE Enel Ceará; GO Equatorial Goiás; PA Equatorial Pará; PE Neoenergia Pernambuco; PI Equatorial Piauí; RN Neoenergia Cosern.
+    - Norte: AC Energisa Acre; AM Âmbar Energia Amazonas; AP CEA Equatorial; RO Energisa Rondônia; RR Âmbar Energia Roraima; TO Energisa Tocantins.
+    - Nordeste: MA Equatorial Maranhão; PB Energisa Paraíba; SE Energisa Sergipe; SE Sulgipe.
+    - Centro-Oeste: DF Neoenergia Brasília; GO Chesp; MT Energisa Mato Grosso; MS Energisa Mato Grosso do Sul; MS Neoenergia Elektro.
+    - Sudeste: ES EDP Espírito Santo; ES Santa Maria; MG Cemig; MG CPFL Santa Cruz; MG DMED; MG Energisa Minas Rio; MG Energisa Sul-Sudeste; RJ Enel Rio; RJ Energisa Minas Rio; RJ Light; SP CPFL Paulista; SP CPFL Piratininga; SP CPFL Santa Cruz; SP EDP São Paulo; SP Enel São Paulo; SP Energisa Sul-Sudeste; SP Neoenergia Elektro.
+    - Sul: PR Cocel; PR Copel; PR CPFL Santa Cruz; PR Energisa Sul-Sudeste; PR Pacto Energia PR; RS CEEE Equatorial; RS Demei; RS Eletrocar; RS Hidropan; RS Mux Energia; RS Nova Palma Energia; RS RGE; SC Celesc; SC Cooperaliança; SC DCELT Energia; SC EFLUL; SC João Cesa.
   - Uma entidade faturadora `propria` por empresa existente, com o nome da empresa (`INSERT ... SELECT id, nome, 'propria' FROM empresas`).
   - Concessões e políticas, só para `app_pyx` (e `plataforma_pyx` com tudo em `distribuidoras`):
 
@@ -160,7 +167,7 @@ docs/superpowers/specs/2026-12-01-app-pyx-fase-1-design.md   altera seções 7 e
   - vendedor lê só os clientes em que é responsável e as unidades deles; não lê `geradores`, `usinas` nem `entidades_faturadoras`; não grava em `clientes`.
   - gerador e cliente (perfis) não leem nenhuma tabela nova, inclusive `distribuidoras`.
   - `sistema` não lê `geradores` nem `usinas`.
-  - dados iniciais: 8 distribuidoras; a empresa PYX tem uma entidade `propria` com o nome dela.
+  - dados iniciais: 57 distribuidoras, nas 27 UFs (toda UF tem ao menos uma); as oito de nome exato acima existem; `CPFL Santa Cruz` aparece em SP, MG e PR; a empresa PYX tem uma entidade `propria` com o nome dela.
   Em `isolamento.test.ts`: incluir as tabelas novas nas listas dos testes genéricos (administrador só enxerga a própria empresa, sem contexto nenhuma linha, toda tabela com `empresa_id` tem política).
 - [ ] **Step 4: Rodar** `pnpm --filter @workspace/db test`. Corrigir a migração até passar.
 - [ ] **Step 5: Auditoria.** Acrescentar a `CAMPOS_COM_VALOR` (nas formas camelCase e snake_case): `margemPadrao`, `pisoSpreadPadrao`, `margemMaxima`, `pisoSpread`, `modalidade`, `tipo`, `tipoPessoa`, `geradorId`, `distribuidoraId`, `entidadeFaturadoraId`, `clienteId`, `uf`, `capacidadeKwp`, `geracaoPrevistaKwhMes`, `energiaLivreKwhMes`. Teste em `auditoria.test.ts`: alterar `margemPadrao` de 30 para 25 grava `antes: { margemPadrao: 30 }`, `depois: { margemPadrao: 25 }`; alterar `cpfCnpj` e `nome` grava `"alterado"`.
@@ -431,6 +438,7 @@ docs/superpowers/specs/2026-12-01-app-pyx-fase-1-design.md   altera seções 7 e
 - Violação de restrição do banco (`23514`) → `400 valores_invalidos` ("Margem e piso inválidos: o piso não pode ser negativo nem maior que a margem, e a margem não pode passar de 100%"). CNPJ inválido → `400 documento_invalido`. CNPJ repetido (`23505`) → `409 documento_em_uso`. `distribuidoraId` inexistente → `400 corpo_invalido`.
 - Auditoria: `gerador.criar`, `gerador.alterar`, `usina.criar`, `usina.alterar`, `entidade_faturadora.criar`, `entidade_faturadora.alterar`.
 - Plataforma: `criarEmpresa` passa a criar também a entidade faturadora `propria` da empresa nova, na mesma transação; `GET /plataforma/empresas` devolve `uso.clientes`.
+- Plataforma, catálogo (só super administrador, pela porta `plataforma`): `POST /plataforma/distribuidoras` `{ nome, uf }` (`createPlataformaDistribuidora`) e `PATCH /plataforma/distribuidoras/{id}` `{ nome?, uf? }` (`updatePlataformaDistribuidora`). Par repetido → `409 distribuidora_em_uso`. Sem exclusão (usinas e unidades apontam para o catálogo). Auditoria `distribuidora.criar` e `distribuidora.alterar` com perfil `super_admin`.
 
 - [ ] **Step 1: OpenAPI** e codegen.
 - [ ] **Step 2: Testes que falham.** `documento.test.ts`: um CPF e um CNPJ válidos gerados no teste por função que calcula os dígitos verificadores → aceitos, com e sem pontuação; último dígito trocado → `null`; `"11111111111"` → `null`; 10 dígitos → `null`.
@@ -441,10 +449,11 @@ docs/superpowers/specs/2026-12-01-app-pyx-fase-1-design.md   altera seções 7 e
   - usina sem margem própria num gerador 40/5 → `margemEfetiva = 40`, `pisoEfetivo = 5`; com `margemMaxima: 35` → `35`.
   - **Review Focus 4** pela API: usina com `pisoSpread: 20` e `PATCH` do gerador para margem 15 → `400 valores_invalidos`, e o gerador continua com 30.
   - CNPJ inválido → `400 documento_invalido`; repetido → `409 documento_em_uso`.
-  - vendedor: `GET /distribuidoras` → `200` com as 8; `GET /geradores`, `GET /entidades-faturadoras` → `403`. Gerador (perfil): `GET /distribuidoras` → `403`.
+  - vendedor: `GET /distribuidoras` → `200` com as 57, e `?uf=PE` → só `Neoenergia Pernambuco`; `GET /geradores`, `GET /entidades-faturadoras` → `403`. Gerador (perfil): `GET /distribuidoras` → `403`.
   - administrador de outra empresa não vê os geradores desta; `PATCH /usinas/{id}` de outra empresa → `404`.
   - `GET /entidades-faturadoras` de uma empresa recém-criada pela plataforma traz a `propria`.
   - `GET /plataforma/empresas` traz `uso.clientes`.
+  - super administrador cria a distribuidora `Cooperativa Exemplo`/`SC` → `201` e ela aparece em `GET /distribuidoras?uf=SC`; repetir → `409 distribuidora_em_uso`; renomear → `200`; administrador comum em `POST /plataforma/distribuidoras` → `403`.
 - [ ] **Step 3:** rodar e ver falhar; implementar; rodar e ver passar.
 - [ ] **Step 4:** `pnpm run typecheck && pnpm test`. **Commit** — "Cadastros na API: distribuidoras, geradores, usinas e entidades faturadoras".
 
@@ -513,6 +522,6 @@ docs/superpowers/specs/2026-12-01-app-pyx-fase-1-design.md   altera seções 7 e
 - Modify: `docs/superpowers/specs/2026-12-01-app-pyx-fase-1-design.md`, `DEPLOY.md`, `.env.example` (só se alguma variável nova tiver surgido), este plano (tabela "Situação: executado")
 
 - [ ] **Step 1: Fumaça de ponta a ponta** pela API de desenvolvimento (`src/dev.ts`, autenticação falsa, banco de teste): como administrador, criar gerador e usina, cadastrar lead, atribuir a um vendedor, mover até `proposta_enviada`, converter em cliente, criar unidade, mover para `cliente_ativo`; como o vendedor, listar a carteira e conferir que geradores respondem `403`. Registrar no relatório os comandos e as respostas resumidas.
-- [ ] **Step 2: Desenho.** Seção 7: acrescentar as decisões deste plano (lista "Decisões deste plano" e as que surgirem na execução). Seção 10: riscar o que a 1B resolveu; acrescentar à 1C o que ficou (remover `stage` do contrato e a coluna e os gatilhos de sincronia na contração; rota de envio de arquivo na fase 2/3; telas de avisos e de auditoria; responsável inativo em destaque na lista).
+- [ ] **Step 2: Desenho.** Seção 7: acrescentar as decisões deste plano (lista "Decisões deste plano" e as que surgirem na execução). Seção 10: riscar o que a 1B resolveu; acrescentar à 1C o que ficou (conferir as UFs e os nomes do catálogo de distribuidoras com a ANEEL e decidir sobre as permissionárias; remover `stage` do contrato e a coluna e os gatilhos de sincronia na contração; rota de envio de arquivo na fase 2/3; telas de avisos e de auditoria; responsável inativo em destaque na lista).
 - [ ] **Step 3: `DEPLOY.md`.** A tag exigida passa a ser `0006_funil_e_carteira`; registrar que as migrações `0005` e `0006` também são de expansão e rodam junto com as da 1A, antes de publicar o código.
 - [ ] **Step 4:** `pnpm run typecheck && pnpm test` e conferência da verificação `testes` no GitHub. **Commit** — "Fase 1B: desenho e publicação atualizados".
