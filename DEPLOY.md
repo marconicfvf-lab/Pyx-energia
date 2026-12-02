@@ -113,6 +113,10 @@ DATABASE_URL=... pnpm --filter @workspace/db run migrar -- --ate 0001_exemplo
 # banco que já tem o esquema atual (criado com o antigo `push`): registra
 # 0000_base como aplicada sem executá-la
 DATABASE_URL=... pnpm --filter @workspace/db run migrar -- --marcar-base
+
+# o mesmo, mas só se o banco ainda não tem histórico (é o que o fluxo `Banco` usa):
+# repetir depois de uma trava continua de onde parou, sem marcar a base de novo
+DATABASE_URL=... pnpm --filter @workspace/db run migrar -- --marcar-base-se-sem-historico
 ```
 
 Cada arquivo roda em uma transação: se uma instrução falha, nada daquele arquivo
@@ -127,7 +131,14 @@ esperando trava deixaria todas as requisições do sistema no ar enfileiradas
 atrás dela. Rode em horário de pouco movimento e, se estourar, rode de novo.
 
 Migrações em produção são manuais e só com autorização do dono do projeto. O
-deploy e o `post-merge` não rodam migração.
+deploy e o `post-merge` não rodam migração. O dono as roda pelo fluxo `Banco` do
+GitHub (seção "Fluxo manual do banco", abaixo).
+
+Quando o banco recusa uma migração, a linha de comando imprime só a migração, o
+código do erro (SQLSTATE) e os nomes de esquema, tabela, coluna, restrição e tipo
+envolvidos: a mensagem do driver pode trazer o valor de uma linha, e o log do
+GitHub é público. Para depurar numa máquina local, `MIGRAR_ERRO_COMPLETO=1`
+imprime a mensagem inteira (nunca defina isso no fluxo).
 
 ### Imprimir uma migração como SQL
 
@@ -155,7 +166,8 @@ A fase 1 muda o banco (empresas, usuários, vínculos, convites, auditoria e
 segurança por linha) e a API passa a exigir esse esquema. Na ordem:
 
 1. **PostgreSQL 16 ou mais novo.** As migrações usam `GRANT ... WITH SET`.
-2. **Cópia de segurança** do banco antes de qualquer migração.
+2. **Cópia de segurança** do banco antes de qualquer migração (operação `copiar`
+   do fluxo `Banco`).
 3. **Conferir que o esquema de produção é igual a `0000_base`** antes de
    `--marcar-base`: a marcação não executa nada, só registra que a base já
    existe. Diferenças precisam ser resolvidas antes.
@@ -222,6 +234,114 @@ duas empresas: a segunda recebe "contato em atendimento" e não consegue
 cadastrar, o que também revela que o número existe em outra empresa. Não criar
 uma segunda empresa de verdade antes da migração de contração.
 
+## Fluxo manual do banco (GitHub)
+
+O dono mexe no banco de produção só por um fluxo do GitHub chamado **Banco**. Ele
+só roda quando você o dispara, e cada passo de produção é uma execução separada:
+nada acontece sem o seu "pode" para aquele passo.
+
+O repositório e o registro (log) das execuções são **públicos**. Por isso as
+ferramentas imprimem só contagens e nomes de tabelas e colunas: nunca o conteúdo de
+uma linha (nome, telefone, documento) nem o endereço do banco. A conexão fica
+guardada num segredo do GitHub, que o GitHub esconde dos registros.
+
+### Preparar (uma vez só)
+
+Faça tudo no navegador do celular, pedindo a "versão para computador" do GitHub
+(o aplicativo do GitHub não mostra estas telas).
+
+**1. Criar os dois ambientes**
+
+1. Abra o repositório no GitHub e toque em **Settings**.
+2. No menu, toque em **Environments** e depois em **New environment**.
+3. Nome: `producao` (sem acento). Toque em **Configure environment**.
+4. Recomendado: marque **Required reviewers**, escolha o seu usuário e toque em
+   **Save protection rules**. Assim o GitHub pede o seu "aprovar" antes de cada
+   execução em produção.
+5. Repita com o nome `homologacao`.
+
+**2. Copiar a conexão direta do banco na Vercel**
+
+1. Abra a Vercel, entre no projeto e toque em **Storage**.
+2. Toque no banco (o Supabase) e procure as variáveis de ambiente do banco.
+3. Copie o valor de **`POSTGRES_URL_NON_POOLING`** (toque em mostrar e depois em
+   copiar). É a conexão direta. Ela termina em `:5432/postgres` (ou em
+   `:5432/postgres?sslmode=require`).
+4. **Nunca** use `POSTGRES_URL` nem `POSTGRES_PRISMA_URL`: usam a porta `6543`
+   (pooler em modo transação), que não serve para migrar.
+
+**3. Colar no GitHub (e só lá)**
+
+1. No GitHub: **Settings**, **Environments**, toque em `producao`.
+2. Em **Environment secrets**, toque em **Add environment secret**.
+3. **Name:** `DATABASE_URL_DONO`. **Value:** cole o que copiou. Toque em
+   **Add secret**.
+4. Para a `homologacao`, repita com a conexão direta do banco de homologação.
+
+Cole essa conexão somente nesse campo do GitHub: nunca numa conversa, num
+e-mail, num comentário do GitHub nem num arquivo. Ela é a chave do banco. O
+usuário dessa conexão precisa ser o dono das tabelas (o mesmo que a API usa).
+
+### Rodar uma operação
+
+1. No GitHub, toque em **Actions** e, na lista, em **Banco**.
+2. Toque em **Run workflow** e preencha:
+   - **Use workflow from:** `main`.
+   - **ambiente:** `producao` (ou `homologacao`).
+   - **operacao:** uma das cinco abaixo.
+   - **ref:** o ramo com as migrações. Deixe vazio para usar o do próprio fluxo.
+   - **lead_de_teste:** o nome de um lead que o próprio site criou nas últimas 24
+     horas. Para ter um, preencha a calculadora do site com um nome inconfundível
+     (por exemplo `Teste Banco 0412`) e use exatamente esse nome aqui. É a prova
+     de que a conexão guardada é mesmo a do banco do site. Obrigatório para
+     `copiar` e, em `producao`, para `migrar`; nos demais pode ficar vazio.
+3. Toque em **Run workflow**. Se pediu aprovação, toque em **Review deployments**,
+   marque `producao` e **Approve and deploy**.
+4. Abra a execução. Marca verde: passou. X vermelho: abra o passo vermelho e leia a
+   mensagem; ela diz o que falhou. Para repetir, rode de novo com os mesmos campos.
+
+### A ordem, e o que cada operação muda em produção
+
+Rode uma de cada vez, na ordem, e só passe para a seguinte quando a anterior der
+verde.
+
+| Ordem | Operação | Muda algo em produção? | O que faz |
+| --- | --- | --- | --- |
+| 1 | `conferir` | **Não** (só lê) | Compara o banco com o esquema esperado pelas migrações e confere o lead de teste. |
+| 2 | `ensaiar` | **Não** | Faz o `conferir`, copia os dados para um Postgres temporário do próprio GitHub, aplica todas as migrações nessa cópia e mostra, por tabela, as linhas antes e depois, a conversão das etapas dos leads e quantas linhas não converteram. Aprova só se as contagens forem iguais e nenhuma linha ficar sem converter. |
+| 3 | `copiar` | **Sim, só acrescenta**: cria o esquema `copia_AAAAMMDD` no banco | Cópia de segurança. Faz o `conferir` antes e recusa sem o lead de teste. Confere as contagens da cópia. |
+| 4 | `migrar` | **Sim** | Faz o `conferir` antes (na mesma execução). Se o banco ainda não tem histórico, registra a base e aplica as migrações `0001` a `0008`. Todas são de expansão. |
+| só na homologação | `semear` | Sim, na homologação | Carrega dados de exemplo. O fluxo **recusa** fora da `homologacao`, além das recusas do próprio comando. |
+
+Se `migrar` parar por causa de uma trava ("uma tabela está em uso"), nada daquela
+migração ficou no banco: rode `migrar` de novo, de preferência com pouco movimento.
+Ele continua de onde parou. Depois de migrar, rode `conferir` outra vez para ver
+que está tudo certo e **só então** publique o código novo (seção "Antes de publicar
+a fase 1").
+
+### O que você precisa saber sobre segurança e privacidade
+
+- **Os registros são públicos.** Se aparecer neles qualquer nome, telefone,
+  e-mail, documento ou parte do endereço do banco, avise na hora e apague a
+  execução (**Actions**, a execução, menu `...`, **Delete workflow run**). As
+  ferramentas foram feitas e testadas para não imprimir isso, mas a regra é
+  conferir.
+- **Nenhuma cópia dos dados vira arquivo para baixar.** O `ensaiar` copia os dados
+  para o disco de um Postgres temporário do executor do GitHub, que é apagado ao
+  fim da execução. O fluxo não usa `upload-artifact` nem guarda dados em cache.
+- **O banco de referência fica no executor.** A conferência monta o esquema
+  esperado num Postgres 17 temporário, vazio a cada execução, que existe só
+  enquanto a execução roda. Nada é montado em produção.
+- **`sslmode=require` na conexão** é tratado como o `psql` trata: a conexão é
+  criptografada, mas a cadeia de certificados não é verificada (é o que o
+  Supabase exige aqui). Isso protege contra quem escuta a rede, não contra quem
+  se faz passar pelo servidor.
+- **O código que roda é o do `ref`**, com acesso ao segredo. Use `ref` só de
+  ramos que você conhece, mantenha poucas pessoas com permissão de escrita no
+  repositório e use **Required reviewers** em `producao`.
+- Uma operação por vez em cada ambiente: se você disparar duas, a segunda espera a
+  primeira terminar.
+
 ## Homologação (prévia do branch)
 
 A homologação é um banco separado do de produção, com a API da prévia de um
@@ -230,17 +350,20 @@ sai.
 
 **Como montar**
 
-1. Esquema: aplique as migrações no banco de homologação como SQL impresso por
-   `--imprimir` (seção Migrações), uma por vez, com o papel que será dono das
-   tabelas.
+1. Esquema: rode `migrar` no ambiente `homologacao` do fluxo `Banco` (seção
+   acima) ou, se o banco só for alcançável por uma ferramenta que executa SQL,
+   aplique as migrações como SQL impresso por `--imprimir` (seção Migrações), uma
+   por vez, com o papel que será dono das tabelas.
 2. Papel da API: a API não se conecta como dono das tabelas, e sim como um papel
    próprio, criado por `lib/db/src/usuario-da-api.ts`. Gere uma senha na hora e
    renderize o SQL (a saída contém a senha: encaminhe direto ao banco e não a
    guarde nem a registre):
 
    ```bash
-   PYX_API_SENHA='<senha gerada na hora>' \
-     pnpm --silent --filter @workspace/db run usuario-da-api [nome-do-papel]
+   # lê a senha sem mostrá-la e sem gravá-la no histórico do terminal
+   read -rs -p 'Senha do papel da API: ' PYX_API_SENHA && export PYX_API_SENHA
+   pnpm --silent --filter @workspace/db run usuario-da-api [nome-do-papel]
+   unset PYX_API_SENHA
    ```
 
    O nome padrão é `pyx_api`. Execute o SQL com o mesmo papel que roda as
