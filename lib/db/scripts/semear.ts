@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { mensagemSegura, urlDeFerramenta } from "../src/ferramentas-do-banco";
 import {
   CONFIGURACOES_PADRAO,
   type ConfiguracoesEmpresa,
@@ -803,8 +804,9 @@ export async function semear(url: string, opcoes: OpcoesDeSemeadura = {}): Promi
 
 async function cli(argv: string[]): Promise<void> {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("Defina DATABASE_URL com o endereço do banco de desenvolvimento.");
-  const resumo = await semear(url, {
+  if (!url) throw new ErroDeSemeadura("Defina DATABASE_URL com o endereço do banco de desenvolvimento.");
+  // Só na linha de comando: criptografa como o psql (ver urlDeFerramenta).
+  const resumo = await semear(urlDeFerramenta(url), {
     permitir: process.env.PERMITIR_DADOS_DE_EXEMPLO,
     muitos: argv.includes("--muitos"),
   });
@@ -816,7 +818,9 @@ async function cli(argv: string[]): Promise<void> {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   cli(process.argv.slice(2)).catch((erro) => {
-    console.error(erro instanceof Error ? erro.message : erro);
+    // O fluxo "Banco" do GitHub roda este comando e o log é público: um erro do driver pode trazer
+    // endereço, usuário ou valores de linhas. As recusas escritas aqui saem como estão.
+    console.error(erro instanceof ErroDeSemeadura ? erro.message : mensagemSegura(erro));
     process.exit(1);
   });
 }
