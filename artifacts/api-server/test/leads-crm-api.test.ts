@@ -675,6 +675,7 @@ describe("empresa com assinatura vencida", () => {
     expect(etapa.status).toBe(403);
     expect(etapa.body.erro).toBe("assinatura_vencida");
     expect(cadastro.status).toBe(403);
+    expect(cadastro.body.erro).toBe("assinatura_vencida");
     const [lead] = await consultar("select etapa from leads where id = $1", [id]);
     expect(lead.etapa).toBe("novo_lead");
   });

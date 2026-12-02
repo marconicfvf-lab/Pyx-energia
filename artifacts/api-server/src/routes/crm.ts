@@ -64,7 +64,6 @@ export const leadsDoSiteRouter: IRouter = Router();
 export const rotasDoCrmDaCarteira: IRouter = Router();
 /** Rotas só do administrador. */
 export const rotasDoCrmDoAdministrador: IRouter = Router();
-const router = rotasDoCrmDaCarteira;
 
 function parseId(req: Request, schema: typeof GetLeadParams): number | null {
   const parsed = schema.safeParse(req.params);
@@ -185,7 +184,7 @@ leadsDoSiteRouter.post("/leads", async (req, res): Promise<void> => {
 });
 
 
-router.get("/leads", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.get("/leads", async (req, res): Promise<void> => {
   const query = ListLeadsQueryParams.safeParse(req.query);
   if (!query.success) {
     corpoInvalido(res);
@@ -196,7 +195,7 @@ router.get("/leads", async (req, res): Promise<void> => {
 });
 
 // Antes de /leads/:id, para "resumo" e "cadastrar" não serem lidos como id.
-router.get("/leads/resumo", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.get("/leads/resumo", async (req, res): Promise<void> => {
   res.json(GetLeadsResumoResponse.parse(await resumoDosLeads(acessoDe(req))));
 });
 
@@ -214,7 +213,7 @@ const CAMPOS_DO_CADASTRO = [
   "notes",
 ] as const;
 
-router.post("/leads/cadastrar", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.post("/leads/cadastrar", async (req, res): Promise<void> => {
   const corpo = lerCorpo(CadastrarLeadBody, req.body, CAMPOS_DO_CADASTRO);
   if (!corpo) {
     corpoInvalido(res);
@@ -238,7 +237,7 @@ router.post("/leads/cadastrar", async (req, res): Promise<void> => {
   }
 });
 
-router.get("/leads/:id", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.get("/leads/:id", async (req, res): Promise<void> => {
   const id = parseId(req, GetLeadParams);
   if (!id) {
     corpoInvalido(res);
@@ -267,7 +266,7 @@ const CAMPOS_DA_ALTERACAO = [
   "notes",
 ] as const;
 
-router.patch("/leads/:id", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.patch("/leads/:id", async (req, res): Promise<void> => {
   const id = parseId(req, UpdateLeadParams);
   const corpo = lerCorpo(UpdateLeadBody, req.body, CAMPOS_DA_ALTERACAO);
   if (!id || !corpo) {
@@ -356,7 +355,7 @@ rotasDoCrmDoAdministrador.delete("/leads/:id", async (req, res): Promise<void> =
   res.status(204).end();
 });
 
-router.get("/leads/:id/activities", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.get("/leads/:id/activities", async (req, res): Promise<void> => {
   const id = parseId(req, ListLeadActivitiesParams);
   if (!id) {
     corpoInvalido(res);
@@ -377,7 +376,7 @@ router.get("/leads/:id/activities", async (req, res): Promise<void> => {
   res.json(ListLeadActivitiesResponse.parse(activities));
 });
 
-router.post("/leads/:id/activities", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.post("/leads/:id/activities", async (req, res): Promise<void> => {
   const id = parseId(req, CreateLeadActivityParams);
   if (!id) {
     corpoInvalido(res);
@@ -411,7 +410,7 @@ router.post("/leads/:id/activities", async (req, res): Promise<void> => {
   res.status(201).json(CreateLeadActivityResponse.parse(resultado.activity));
 });
 
-router.get("/leads/:id/tasks", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.get("/leads/:id/tasks", async (req, res): Promise<void> => {
   const id = parseId(req, ListLeadTasksParams);
   if (!id) {
     corpoInvalido(res);
@@ -432,7 +431,7 @@ router.get("/leads/:id/tasks", async (req, res): Promise<void> => {
   res.json(ListLeadTasksResponse.parse(tasks));
 });
 
-router.post("/leads/:id/tasks", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.post("/leads/:id/tasks", async (req, res): Promise<void> => {
   const id = parseId(req, CreateLeadTaskParams);
   if (!id) {
     corpoInvalido(res);
@@ -460,7 +459,7 @@ router.post("/leads/:id/tasks", async (req, res): Promise<void> => {
   res.status(201).json(CreateLeadTaskResponse.parse(resultado.task));
 });
 
-router.patch("/tasks/:id", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.patch("/tasks/:id", async (req, res): Promise<void> => {
   const params = UpdateFollowUpTaskParams.safeParse(req.params);
   const parsed = UpdateFollowUpTaskBody.safeParse(req.body);
   if (!params.success || !parsed.success) {
@@ -486,7 +485,7 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
 
 // Bills and documents the customer sends on WhatsApp: metadata in the list,
 // bytes only on download, so the lead payload never carries megabytes.
-router.get("/leads/:id/documents", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.get("/leads/:id/documents", async (req, res): Promise<void> => {
   const id = parseId(req, GetLeadParams);
   const documents =
     id &&
@@ -514,7 +513,7 @@ router.get("/leads/:id/documents", async (req, res): Promise<void> => {
 
 const MIME_INLINE = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]);
 
-router.get("/documents/:id/download", async (req, res): Promise<void> => {
+rotasDoCrmDaCarteira.get("/documents/:id/download", async (req, res): Promise<void> => {
   const parsed = GetLeadParams.safeParse(req.params);
   if (!parsed.success) {
     corpoInvalido(res);

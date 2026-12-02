@@ -57,8 +57,6 @@ const ETAPAS: readonly Etapa[] = [
   "perdido",
 ];
 
-const MS_POR_HORA = 3_600_000;
-
 async function diasLeadParado(acesso: Acesso, tx: Tx): Promise<number> {
   const [empresa] = await tx
     .select({ configuracoes: empresasTable.configuracoes })
@@ -103,8 +101,9 @@ async function lerLeads(
   agora: Date,
   onde: SQL | undefined,
   ordem: SQL[],
+  diasJaLidos?: number,
 ): Promise<LeadDaApi[]> {
-  const dias = await diasLeadParado(acesso, tx);
+  const dias = diasJaLidos ?? (await diasLeadParado(acesso, tx));
   const linhas = await selecionarLeads(tx)
     .where(onde)
     .orderBy(...ordem);
@@ -175,7 +174,7 @@ export function listarLeads(
       desc(leadsTable.createdAt),
       desc(leadsTable.id),
     ];
-    return lerLeads(acesso, tx, agora, and(...condicoes), ordem);
+    return lerLeads(acesso, tx, agora, and(...condicoes), ordem, dias);
   });
 }
 
@@ -420,8 +419,6 @@ export async function alterarLead(
     // O telefone já existe em um lead fora do alcance do chamador: nada dele é revelado.
     const codigo = codigoDoBanco(erro);
     if (codigo === "23505") return { ok: false, erro: "contato_em_atendimento" };
-    // O gatilho do banco recusou uma alteração só do administrador.
-    if (codigo === "42501") return { ok: false, erro: "perfil_sem_permissao" };
     throw erro;
   }
 }

@@ -383,6 +383,58 @@ describe("carteira do vendedor: o lead dele", () => {
   });
 });
 
+describe("carteira do vendedor: telefone no PATCH", () => {
+  it("V1 troca para o telefone de um lead de V2: 409 contato_em_atendimento só com erro e error, nada muda", async () => {
+    const id = await inserirLead("Quer Trocar Telefone", "5581991110040", membroV1);
+
+    const res = await v1().patch(`/api/leads/${id}`).send({ phone: "(81) 99111-0002" });
+
+    expect(res.status).toBe(409);
+    expect(Object.keys(res.body).sort()).toEqual(["erro", "error"]);
+    expect(res.body.erro).toBe("contato_em_atendimento");
+    const [meu] = await consultar("select phone, name from leads where id = $1", [id]);
+    expect(meu).toEqual({ phone: "5581991110040", name: "Quer Trocar Telefone" });
+    const [dele] = await consultar("select phone, name, responsavel_membro_id from leads where id = $1", [leadV2]);
+    expect(dele).toEqual({ phone: TELEFONE_V2, name: NOME_V2, responsavel_membro_id: membroV2 });
+  });
+});
+
+describe("isolamento entre empresas e documentos fora da carteira", () => {
+  it("o administrador de outra empresa não vê nem conta os leads desta", async () => {
+    const outro = app.comoUsuario("admin_outra");
+    const lista = await outro.get("/api/leads");
+    const resumo = await outro.get("/api/leads/resumo");
+    const detalhe = await outro.get(`/api/leads/${leadV1}`);
+
+    expect(lista.status).toBe(200);
+    expect(lista.body).toEqual([]);
+    expect(resumo.body).toEqual({
+      porEtapa: { novo_lead: 0, fatura_recebida: 0, proposta_enviada: 0, assinatura: 0, cliente_ativo: 0, perdido: 0 },
+      parados: 0,
+      semResponsavel: 0,
+    });
+    expect(detalhe.status).toBe(404);
+  });
+
+  it("V1 recebe 404 ao baixar documento de lead de V2 ou de lead sem responsável; o do próprio lead baixa", async () => {
+    const documento = async (lead: number) => {
+      const [d] = await consultar(
+        `insert into lead_documents (empresa_id, lead_id, kind, mime_type, file_name, content)
+         values ($1, $2, 'fatura', 'application/pdf', 'f.pdf', '\\x255044462d'::bytea) returning id`,
+        [empresa, lead],
+      );
+      return d.id as number;
+    };
+    const deV2 = await documento(leadV2);
+    const semDono = await documento(leadSemDono);
+    const proprio = await documento(leadV1);
+
+    expect((await v1().get(`/api/documents/${deV2}/download`)).status).toBe(404);
+    expect((await v1().get(`/api/documents/${semDono}/download`)).status).toBe(404);
+    expect((await v1().get(`/api/documents/${proprio}/download`)).status).toBe(200);
+  });
+});
+
 describe("perfil gerador", () => {
   it("GET /leads, GET /leads/resumo, GET /conversations e POST /leads/cadastrar respondem 403", async () => {
     const gerador = app.comoUsuario("gerador_c");
