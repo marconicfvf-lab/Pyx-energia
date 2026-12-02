@@ -3,7 +3,7 @@ import { useCreatePlataformaPlano, useUpdatePlataformaPlano, type Plano } from "
 import { Botao, Campo, Folha } from "../../componentes";
 import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import {
   alvoDaRecusaDoPlano,
   camposDoPlano,

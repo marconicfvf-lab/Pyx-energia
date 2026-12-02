@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,7 +8,8 @@ import {
   useCadastrarLead,
 } from "@workspace/api-client-react";
 import { Botao, BotaoLink, Campo, CampoSelecao, CampoTextoLongo, Pagina } from "../../componentes";
-import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
+import { codigoDoErro, idDoLeadExistente, mensagemDoErro } from "../../lib/erros";
+import { pode } from "../../lib/permissoes";
 import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
 import {
@@ -19,6 +20,7 @@ import {
 } from "./formulario";
 import "./leads.css";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
+import { useFoco } from "../../lib/useFoco";
 
 const VAZIO: CamposDoCadastro = {
   nome: "",
@@ -39,16 +41,11 @@ const TEXTO_CONTATO_EM_ATENDIMENTO = "Este contato já está em atendimento na e
 
 type Alvo = keyof CamposDoCadastro | "aviso";
 
-/** O `leadId` que a API manda junto da recusa `lead_ja_existe`, se vier. */
-function idDoLeadExistente(erro: unknown): number | null {
-  const corpo = erro && typeof erro === "object" && "data" in erro ? (erro as { data: unknown }).data : null;
-  const id = corpo && typeof corpo === "object" ? (corpo as { leadId?: unknown }).leadId : null;
-  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
-}
-
 export default function NovoLead({ titulo }: { titulo: string }) {
   const { perfil, somenteLeitura, configuracoes } = useSessao();
-  const administrador = perfil === "administrador";
+  // Lead cadastrado pelo vendedor já nasce dele, com a origem dele (o servidor decide): só quem
+  // escolhe o responsável escolhe também a origem.
+  const administrador = pode(perfil, "lead.responsavel");
   const [, navegar] = useLocation();
   const cliente = useQueryClient();
   const cadastrar = useCadastrarLead();
@@ -57,20 +54,10 @@ export default function NovoLead({ titulo }: { titulo: string }) {
   const [erros, setErros] = useState<ErrosDoCadastro>({});
   const [aviso, setAviso] = useState<{ tom: "ambar" | "vermelho"; texto: string } | null>(null);
   const [leadExistente, setLeadExistente] = useState<number | null>(null);
-  const [foco, setFoco] = useState<{ alvo: Alvo } | null>(null);
-  const elementos = useRef<Partial<Record<Alvo, HTMLElement | null>>>({});
+  const { guardar, focar } = useFoco<Alvo>();
 
   const ufsDaEmpresa = configuracoes.estadosAtendidos;
   const ufsValidas = ufsDaEmpresa && ufsDaEmpresa.length > 0 ? ufsDaEmpresa : TODAS_AS_UFS;
-
-  // Depois de uma recusa, o foco vai para o campo (ou para o aviso do topo) já com a mensagem.
-  useEffect(() => {
-    if (foco) elementos.current[foco.alvo]?.focus();
-  }, [foco]);
-
-  const guardar = (alvo: Alvo) => (elemento: HTMLElement | null) => {
-    elementos.current[alvo] = elemento;
-  };
 
   const mudar = (campo: keyof CamposDoCadastro, valor: string) => {
     setCampos((atual) => ({ ...atual, [campo]: valor }));
@@ -101,7 +88,7 @@ export default function NovoLead({ titulo }: { titulo: string }) {
     if (!dados) {
       setErros(conferidos);
       const ordem: Alvo[] = ["nome", "telefone", "origem", "tipo", "documento", "empresa", "uf", "cidade", "valorDaConta", "observacao"];
-      setFoco({ alvo: ordem.find((c) => c !== "aviso" && conferidos[c]) ?? "nome" });
+      focar(ordem.find((c) => c !== "aviso" && conferidos[c]) ?? "nome");
       return;
     }
     setErros({});
@@ -118,20 +105,20 @@ export default function NovoLead({ titulo }: { titulo: string }) {
       const codigo = codigoDoErro(erro);
       if (codigo === "telefone_invalido") {
         setErros({ telefone: mensagemDoErro(erro) });
-        setFoco({ alvo: "telefone" });
+        focar("telefone");
       } else if (codigo === "origem_invalida") {
         setErros({ origem: mensagemDoErro(erro) });
-        setFoco({ alvo: "origem" });
+        focar("origem");
       } else if (codigo === "lead_ja_existe") {
         setErros({ telefone: mensagemDoErro(erro) });
         setLeadExistente(idDoLeadExistente(erro));
-        setFoco({ alvo: "telefone" });
+        focar("telefone");
       } else if (codigo === "contato_em_atendimento") {
         setAviso({ tom: "ambar", texto: TEXTO_CONTATO_EM_ATENDIMENTO });
-        setFoco({ alvo: "aviso" });
+        focar("aviso");
       } else {
         setAviso({ tom: "vermelho", texto: mensagemDoErro(erro) });
-        setFoco({ alvo: "aviso" });
+        focar("aviso");
       }
     }
   }

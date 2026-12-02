@@ -1,20 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Drawer } from "vaul";
 import { useContainerDoApp } from "../tema/Tema";
-
-const TELA_GRANDE = "(min-width: 1024px)";
-
-function useTelaGrande(): boolean {
-  const [grande, setGrande] = useState(() => window.matchMedia(TELA_GRANDE).matches);
-  useEffect(() => {
-    const consulta = window.matchMedia(TELA_GRANDE);
-    const mudar = () => setGrande(consulta.matches);
-    consulta.addEventListener("change", mudar);
-    return () => consulta.removeEventListener("change", mudar);
-  }, []);
-  return grande;
-}
+import { useTelaGrande } from "./useTelaGrande";
 
 interface FolhaProps {
   aberta: boolean;
@@ -38,7 +26,13 @@ export function Folha({ aberta, aoMudar, titulo, descricao, rodape, children }: 
     <Drawer.Root open={aberta} onOpenChange={aoMudar} direction={grande ? "right" : "bottom"} container={container}>
       <Drawer.Portal container={container}>
         <Drawer.Overlay className="app-folha-fundo" />
-        <Drawer.Content className="app-folha" data-lado={grande ? "direita" : "baixo"} aria-describedby={undefined}>
+        {/* Sem descrição, tira o aviso do Radix; com ela, o Radix liga o aria-describedby à descrição
+            (o "Não dá para desfazer" das confirmações é lido pelo leitor de tela). */}
+        <Drawer.Content
+          className="app-folha"
+          data-lado={grande ? "direita" : "baixo"}
+          {...(descricao ? {} : { "aria-describedby": undefined })}
+        >
           {!grande && <div className="app-folha-alca" aria-hidden="true" />}
           <div className="app-folha-topo">
             <div>

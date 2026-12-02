@@ -6,7 +6,7 @@ import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 import { useSessao } from "../../sessao/Sessao";
 import { variaveisDaMarca } from "../../tema/tema";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import {
   avisosDeContraste,
   camposDaMarca,

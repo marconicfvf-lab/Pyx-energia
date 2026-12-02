@@ -128,6 +128,7 @@ export function TelaDoEstado({ estado }: { estado: Exclude<EstadoDaSessao, { tip
 export function SemPermissao() {
   return (
     <EstadoVazio
+      nivel={1}
       icone={<Lock size={26} />}
       titulo="Sem permissão"
       texto="Seu perfil não tem acesso a esta tela. Se precisar dela, fale com o administrador da empresa."
@@ -143,6 +144,7 @@ export function SemPermissao() {
 export function NaoEncontrada() {
   return (
     <EstadoVazio
+      nivel={1}
       icone={<Compass size={26} />}
       titulo="Página não encontrada"
       texto="O endereço não existe ou mudou."

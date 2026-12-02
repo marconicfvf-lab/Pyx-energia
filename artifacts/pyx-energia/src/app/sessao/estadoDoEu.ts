@@ -64,3 +64,31 @@ export function entradaDaSessao(
   if (!eu.usuario.superAdmin) return "estado";
   return /^\/plataforma\/?$/.test(caminho) ? "so_plataforma" : "estado_com_plataforma";
 }
+
+/**
+ * Outra aba trocou a empresa guardada (evento `storage`): a empresa que esta aba passa a seguir,
+ * `null` se a chave sumiu (ou o armazenamento foi limpo, `key` nulo), ou `undefined` se não é com
+ * ela ou se nada mudou. Os pedidos desta aba já vão com a chave nova; a tela precisa acompanhar.
+ */
+export function empresaDeOutraAba(
+  evento: { key: string | null; newValue: string | null },
+  chave: string,
+  atual: number | null,
+): number | null | undefined {
+  if (evento.key !== null && evento.key !== chave) return undefined;
+  const valor = evento.key === null ? null : evento.newValue;
+  const nova = valor && /^[1-9]\d*$/.test(valor) ? Number(valor) : null;
+  return nova === atual ? undefined : nova;
+}
+
+export type Forcado = "sem_acesso" | "empresa_suspensa" | "escolher_empresa";
+
+/**
+ * Super administrador que reativou a empresa (ou ganhou vínculo) na plataforma: o /eu novo diz que
+ * está tudo pronto, então o bloqueio guardado de um erro anterior não vale mais. Só `sem_acesso` e
+ * `empresa_suspensa`: a escolha de empresa pedida pelo servidor continua.
+ */
+export function forcadoAposEuNovo(forcado: Forcado | null, eu: { superAdmin: boolean; pronta: boolean }): Forcado | null {
+  if (!eu.superAdmin || !eu.pronta) return forcado;
+  return forcado === "sem_acesso" || forcado === "empresa_suspensa" ? null : forcado;
+}

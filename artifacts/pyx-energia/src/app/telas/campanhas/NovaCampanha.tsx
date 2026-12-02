@@ -4,7 +4,7 @@ import { getListCampaignsQueryKey, useCreateCampaign } from "@workspace/api-clie
 import { Aviso, Botao, Campo, CampoTextoLongo, Folha } from "../../componentes";
 import { mensagemDoErro } from "../../lib/erros";
 import { useSessao } from "../../sessao/Sessao";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { modeloPadrao, modelosProntos, validarCampanha } from "./campanhas";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 

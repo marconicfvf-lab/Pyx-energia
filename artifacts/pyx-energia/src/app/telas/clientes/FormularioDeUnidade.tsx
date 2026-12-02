@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { Botao, Campo, CampoSelecao, Folha } from "../../componentes";
 import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { mascararEntrada } from "./documento";
 import {
   alvoDaRecusaDaUnidade,

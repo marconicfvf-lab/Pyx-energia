@@ -7,7 +7,7 @@ import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
 import { data } from "../../lib/formato";
 import { ROTULO_DO_PERFIL } from "../../lib/permissoes";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { useSessao } from "../../sessao/Sessao";
 import {
   alvoDaRecusaDoConvite,

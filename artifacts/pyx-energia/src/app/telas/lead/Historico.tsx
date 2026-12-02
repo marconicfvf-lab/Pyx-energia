@@ -8,7 +8,7 @@ import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
 import { montarLinhaDoTempo, type TipoDoItem } from "./linhaDoTempo";
 import { useAposGravar } from "./useAposGravar";
-import { useFoco } from "./useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 const TOM: Record<TipoDoItem, Tom> = {

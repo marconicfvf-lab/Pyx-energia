@@ -7,7 +7,7 @@ import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
 import { data } from "../../lib/formato";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 import { linkDoConviteNoWhatsapp } from "../equipe/equipe";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import {
   alvoDaRecusaDaEmpresa,
   CAMPOS_VAZIOS_DA_EMPRESA,

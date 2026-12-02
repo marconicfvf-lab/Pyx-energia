@@ -2,6 +2,7 @@
 // proxy são lidos do mesmo jeito; as telas passaram para /painel/entrar e /painel/criar-conta.
 // A API lê a sessão pelo cookie do Clerk (mesmo domínio), então não há token a repassar.
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { clearStoredEmpresaId } from "@workspace/api-client-react";
 import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
@@ -55,11 +56,7 @@ function ClerkQueryClientCacheInvalidator() {
       if (previousUser.current !== undefined && previousUser.current !== userId) {
         client.clear();
         // A empresa escolhida era da pessoa anterior (celular compartilhado).
-        try {
-          localStorage.removeItem("pyx.empresaId");
-        } catch {
-          // sem localStorage: nada guardado
-        }
+        clearStoredEmpresaId();
       }
       previousUser.current = userId;
     });

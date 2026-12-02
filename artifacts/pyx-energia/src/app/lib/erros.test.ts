@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { codigoDoErro, MENSAGEM_PADRAO, mensagemDoErro, statusDoErro } from "./erros.ts";
+import { codigoDoErro, idDoLeadExistente, MENSAGEM_PADRAO, mensagemDoErro, statusDoErro } from "./erros.ts";
 
 // Mesma forma do ApiError do cliente gerado: status e o corpo em `data`.
 function erroDaApi(status: number, data: unknown) {
@@ -41,5 +41,20 @@ describe("codigoDoErro e statusDoErro", () => {
   it("status HTTP do erro da API, ou null", () => {
     assert.equal(statusDoErro(erroDaApi(401, null)), 401);
     assert.equal(statusDoErro(new TypeError("Failed to fetch")), null);
+  });
+});
+
+describe("idDoLeadExistente", () => {
+  it("o leadId que vem junto da recusa lead_ja_existe", () => {
+    assert.equal(idDoLeadExistente(erroDaApi(409, { erro: "lead_ja_existe", leadId: 12 })), 12);
+  });
+
+  it("sem leadId, ou um que não é inteiro positivo, ou outro tipo de erro: null", () => {
+    assert.equal(idDoLeadExistente(erroDaApi(409, { erro: "lead_ja_existe" })), null);
+    assert.equal(idDoLeadExistente(erroDaApi(409, { leadId: "12" })), null);
+    assert.equal(idDoLeadExistente(erroDaApi(409, { leadId: 0 })), null);
+    assert.equal(idDoLeadExistente(erroDaApi(409, { leadId: 1.5 })), null);
+    assert.equal(idDoLeadExistente(new TypeError("Failed to fetch")), null);
+    assert.equal(idDoLeadExistente(null), null);
   });
 });

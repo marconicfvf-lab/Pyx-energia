@@ -11,7 +11,7 @@ import {
 import { Botao, Campo, CampoSelecao, Folha } from "../../componentes";
 import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
 import { mascararTelefone } from "../leads/formulario";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { SITUACOES_DO_CLIENTE } from "./apresentacao";
 import { mascararEntrada } from "./documento";
 import {

@@ -3,7 +3,7 @@ import { useCreateGerador, useUpdateGerador, type Gerador, type GeradorDetalhe }
 import { Botao, Campo, CampoSelecao, Folha } from "../../componentes";
 import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
 import { mascararEntrada } from "../clientes/documento";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { mascararTelefone } from "../leads/formulario";
 import {
   alvoDaRecusaDoGerador,

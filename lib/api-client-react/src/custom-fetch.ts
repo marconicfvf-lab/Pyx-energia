@@ -9,7 +9,11 @@ export type BodyType<T> = T;
 export type AuthTokenGetter = () => Promise<string | null> | string | null;
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
-const EMPRESA_STORAGE_KEY = "pyx.empresaId";
+/**
+ * Where the panel keeps the chosen company (localStorage). This package owns the X-Empresa-Id
+ * header, so the key lives here and the app imports it (one place, not a string repeated).
+ */
+export const EMPRESA_STORAGE_KEY = "pyx.empresaId";
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
 // ---------------------------------------------------------------------------
@@ -54,6 +58,15 @@ function storedEmpresaId(): string | null {
     return value && /^[1-9]\d*$/.test(value) ? value : null;
   } catch {
     return null;
+  }
+}
+
+/** Forgets the chosen company (sign-out, another user); the next request goes without the header. */
+export function clearStoredEmpresaId(): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.removeItem(EMPRESA_STORAGE_KEY);
+  } catch {
+    // no storage: nothing was kept
   }
 }
 

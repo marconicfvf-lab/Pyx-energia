@@ -72,8 +72,15 @@ describe("contraste", () => {
 });
 
 describe("textoSobre", () => {
-  it("âmbar pede texto escuro", () => {
-    assert.equal(textoSobre("#F2A93B"), "#0E2A22");
+  it("âmbar pede texto escuro: o quase-preto neutro de reserva (não o verde de uma empresa)", () => {
+    assert.equal(textoSobre("#F2A93B"), "#1A1A1A");
+  });
+
+  it("marca de outra empresa com primária clara: nenhum texto sai no verde da PYX", () => {
+    const v = variaveisDaMarca(TUDO_CLARO);
+    for (const [nome, valor] of Object.entries(v)) {
+      if (nome.startsWith("--app-sobre-")) assert.notEqual(valor, "#0E2A22", nome);
+    }
   });
 
   it("verde escuro pede texto claro", () => {

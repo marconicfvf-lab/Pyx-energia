@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { Pencil } from "lucide-react";
 import { BrazilState, useUpdateLead, type LeadDetail } from "@workspace/api-client-react";
 import { Botao, Campo, CampoSelecao, CampoTextoLongo, Cartao, Folha } from "../../componentes";
-import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
+import { codigoDoErro, idDoLeadExistente, mensagemDoErro } from "../../lib/erros";
 import { dataHora, dinheiro, telefone } from "../../lib/formato";
 import { pode } from "../../lib/permissoes";
 import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
@@ -11,18 +11,12 @@ import { useSessao } from "../../sessao/Sessao";
 import { mascararTelefone } from "../leads/formulario";
 import { alvoDaRecusaDaEdicao, camposDoLead, documentoParaExibir, validarEdicao, type CamposDoLead, type ErrosDoLead } from "./dados";
 import { useAposGravar } from "./useAposGravar";
-import { useFoco } from "./useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 const TODAS_AS_UFS: readonly string[] = Object.values(BrazilState);
 
 type Alvo = keyof CamposDoLead | "geral";
-
-function idDoLeadExistente(erro: unknown): number | null {
-  const corpo = erro && typeof erro === "object" && "data" in erro ? (erro as { data: unknown }).data : null;
-  const id = corpo && typeof corpo === "object" ? (corpo as { leadId?: unknown }).leadId : null;
-  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
-}
 
 function FolhaDeDados({ lead, aberta, aoFechar }: { lead: LeadDetail; aberta: boolean; aoFechar: () => void }) {
   const { configuracoes } = useSessao();

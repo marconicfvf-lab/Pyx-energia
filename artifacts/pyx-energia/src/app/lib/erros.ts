@@ -29,3 +29,10 @@ export function statusDoErro(erro: unknown): number | null {
   const status = (erro as { status: unknown }).status;
   return typeof status === "number" ? status : null;
 }
+
+/** O `leadId` que a API manda junto da recusa `lead_ja_existe` (para o link "abrir o lead"), se vier. */
+export function idDoLeadExistente(erro: unknown): number | null {
+  const corpo = erro && typeof erro === "object" && "data" in erro ? (erro as { data: unknown }).data : null;
+  const id = corpo && typeof corpo === "object" ? (corpo as { leadId?: unknown }).leadId : null;
+  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
+}

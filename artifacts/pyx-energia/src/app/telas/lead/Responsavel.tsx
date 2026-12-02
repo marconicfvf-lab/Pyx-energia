@@ -11,7 +11,7 @@ import { mensagemDoErro } from "../../lib/erros";
 import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
 import { useAposGravar } from "./useAposGravar";
-import { useFoco } from "./useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 type Alvo = "membro" | "geral";

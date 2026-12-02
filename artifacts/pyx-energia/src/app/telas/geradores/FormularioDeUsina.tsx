@@ -12,7 +12,7 @@ import { Botao, Campo, CampoSelecao, Folha } from "../../componentes";
 import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
 import { percentual } from "../../lib/formato";
 import { mudarUf } from "../clientes/formularioDeUnidade";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { rotuloDaModalidade } from "./apresentacao";
 import {
   alvoDaRecusaDaUsina,

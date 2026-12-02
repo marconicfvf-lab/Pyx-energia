@@ -4,7 +4,9 @@ import type { Marca } from "@workspace/api-client-react";
 
 type Rgb = [number, number, number];
 
-const ESCURO = "#0E2A22";
+// Reserva escura neutra para qualquer empresa (quase preto); a cor da marca entra só quando dá
+// contraste (veja `preferir`), então a PYX continua com o seu verde.
+const ESCURO = "#1A1A1A";
 const CLARO = "#FFFFFF";
 const LEITURA = 4.5;
 /** Para a primária virar a cor do texto corrido, ela precisa sobrar contraste (o secundário é mais claro). */
@@ -51,7 +53,7 @@ function maisLegivel(cor: string, candidatas: string[]): string {
 }
 
 /**
- * A cor de texto mais legível sobre `cor` entre as candidatas (padrão: verde escuro e branco).
+ * A cor de texto mais legível sobre `cor` entre as candidatas (padrão: quase-preto neutro e branco).
  * Se nenhuma chega a 4,5:1 (cinzas médios), cai para preto ou branco, que sempre chegam.
  */
 export function textoSobre(cor: string, candidatas: string[] = [ESCURO, CLARO]): string {

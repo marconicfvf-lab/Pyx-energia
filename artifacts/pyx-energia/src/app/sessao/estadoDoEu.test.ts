@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Eu, EuVinculosItem } from "@workspace/api-client-react";
-import { entradaDaSessao, estadoDoEu, estadoPorCodigo } from "./estadoDoEu.ts";
+import { empresaDeOutraAba, entradaDaSessao, estadoDoEu, estadoPorCodigo, forcadoAposEuNovo } from "./estadoDoEu.ts";
 
 const MARCA = {
   nomeExibicao: "PYX",
@@ -133,5 +133,45 @@ describe("entradaDaSessao (acesso à plataforma com a empresa bloqueada)", () =>
 
   it("sem o /eu ainda: o fluxo normal (carregando)", () => {
     assert.equal(entradaDaSessao(undefined, null, "/plataforma"), "normal");
+  });
+});
+
+describe("empresaDeOutraAba (evento storage de outra aba)", () => {
+  const CHAVE = "pyx.empresaId";
+
+  it("a chave da empresa mudou para outra empresa: segue a nova", () => {
+    assert.equal(empresaDeOutraAba({ key: CHAVE, newValue: "2" }, CHAVE, 1), 2);
+  });
+
+  it("a chave sumiu (removida, ou o armazenamento todo limpo): segue sem empresa", () => {
+    assert.equal(empresaDeOutraAba({ key: CHAVE, newValue: null }, CHAVE, 1), null);
+    assert.equal(empresaDeOutraAba({ key: null, newValue: null }, CHAVE, 1), null);
+  });
+
+  it("valor que não é id vale como sem empresa (é o que a API recebe)", () => {
+    assert.equal(empresaDeOutraAba({ key: CHAVE, newValue: "abc" }, CHAVE, 1), null);
+  });
+
+  it("outra chave, ou a mesma empresa de agora: nada a fazer (undefined)", () => {
+    assert.equal(empresaDeOutraAba({ key: "pyx.devUsuario", newValue: "dev_admin" }, CHAVE, 1), undefined);
+    assert.equal(empresaDeOutraAba({ key: CHAVE, newValue: "1" }, CHAVE, 1), undefined);
+    assert.equal(empresaDeOutraAba({ key: CHAVE, newValue: null }, CHAVE, null), undefined);
+  });
+});
+
+describe("forcadoAposEuNovo (bloqueio guardado de um erro, quando chega um /eu novo)", () => {
+  it("super administrador com o /eu pronto: solta sem_acesso e empresa_suspensa", () => {
+    assert.equal(forcadoAposEuNovo("sem_acesso", { superAdmin: true, pronta: true }), null);
+    assert.equal(forcadoAposEuNovo("empresa_suspensa", { superAdmin: true, pronta: true }), null);
+  });
+
+  it("escolher_empresa (e nada forçado) fica como está, mesmo para o super administrador", () => {
+    assert.equal(forcadoAposEuNovo("escolher_empresa", { superAdmin: true, pronta: true }), "escolher_empresa");
+    assert.equal(forcadoAposEuNovo(null, { superAdmin: true, pronta: true }), null);
+  });
+
+  it("quem não é super administrador, ou /eu que não está pronto: fica como está", () => {
+    assert.equal(forcadoAposEuNovo("empresa_suspensa", { superAdmin: false, pronta: true }), "empresa_suspensa");
+    assert.equal(forcadoAposEuNovo("sem_acesso", { superAdmin: true, pronta: false }), "sem_acesso");
   });
 });

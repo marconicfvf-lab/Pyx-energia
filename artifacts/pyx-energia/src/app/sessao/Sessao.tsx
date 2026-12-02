@@ -6,6 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
+  clearStoredEmpresaId,
+  EMPRESA_STORAGE_KEY,
   getGetEuQueryKey,
   useGetEu,
   type Configuracoes,
@@ -16,7 +18,15 @@ import {
 import { esquecerSessaoExpirada, marcarSessaoExpirada, useAutenticacao } from "../autenticacao";
 import { codigoDoErro, statusDoErro } from "../lib/erros";
 import { Tema } from "../tema/Tema";
-import { entradaDaSessao, estadoDoEu, estadoPorCodigo, type EntradaDaSessao } from "./estadoDoEu";
+import {
+  empresaDeOutraAba,
+  entradaDaSessao,
+  estadoDoEu,
+  estadoPorCodigo,
+  forcadoAposEuNovo,
+  type EntradaDaSessao,
+  type Forcado,
+} from "./estadoDoEu";
 import { TelaDoEstado } from "./estados";
 
 export type Vinculo = EuVinculosItem;
@@ -56,12 +66,12 @@ export interface ControleDaSessao {
   tentarDeNovo(): void;
 }
 
-const CHAVE_EMPRESA = "pyx.empresaId";
 const CONFIGURACOES_VAZIAS: Sessao["configuracoes"] = { origensLead: [], diasLeadParado: 7 };
 
+// A chave mora em @workspace/api-client-react, que é quem põe o cabeçalho X-Empresa-Id.
 function lerEmpresaGuardada(): number | null {
   try {
-    const valor = localStorage.getItem(CHAVE_EMPRESA);
+    const valor = localStorage.getItem(EMPRESA_STORAGE_KEY);
     return valor && /^[1-9]\d*$/.test(valor) ? Number(valor) : null;
   } catch {
     return null;
@@ -69,9 +79,12 @@ function lerEmpresaGuardada(): number | null {
 }
 
 function guardarEmpresa(id: number | null): void {
+  if (id === null) {
+    clearStoredEmpresaId();
+    return;
+  }
   try {
-    if (id === null) localStorage.removeItem(CHAVE_EMPRESA);
-    else localStorage.setItem(CHAVE_EMPRESA, String(id));
+    localStorage.setItem(EMPRESA_STORAGE_KEY, String(id));
   } catch {
     // sem localStorage: a API recebe sem empresa e responde pelo vínculo único, se houver
   }
@@ -84,8 +97,6 @@ function recomecar(cliente: QueryClient): void {
   cliente.removeQueries({ predicate: (q) => q.queryKey[0] !== chaveDoEu[0] });
   void cliente.resetQueries({ queryKey: chaveDoEu });
 }
-
-type Forcado = "sem_acesso" | "empresa_suspensa" | "escolher_empresa";
 
 const ContextoDoControle = createContext<ControleDaSessao | null>(null);
 const ContextoDaSessao = createContext<Sessao | null>(null);
@@ -166,13 +177,14 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const derivado = useMemo(() => (eu.data ? estadoDoEu(eu.data, guardada) : null), [eu.data, guardada]);
 
   // Super administrador que reativou a empresa na plataforma: o /eu novo diz que está tudo bem, então o
-  // bloqueio guardado de um erro anterior não vale mais (sem isso a tela de suspensão ficaria até recarregar).
-  // Só roda quando chega um /eu novo, nunca por causa do próprio bloqueio: não há laço.
-  const ultimoEu = useRef({ derivado, forcado });
-  ultimoEu.current = { derivado, forcado };
+  // bloqueio guardado de um erro anterior (sem acesso, suspensa) não vale mais; sem isso a tela de
+  // suspensão ficaria até recarregar. Só roda quando chega um /eu novo, nunca por causa do próprio
+  // bloqueio: não há laço. A decisão é de `forcadoAposEuNovo`, calculada dentro do efeito.
   useEffect(() => {
-    const { derivado: atual, forcado: preso } = ultimoEu.current;
-    if (eu.data?.usuario.superAdmin && preso !== null && atual?.tipo === "pronta") setForcado(null);
+    const pronta = derivado?.tipo === "pronta";
+    const superAdmin = Boolean(eu.data?.usuario.superAdmin);
+    setForcado((atual) => forcadoAposEuNovo(atual, { superAdmin, pronta }));
+    // Só o /eu novo dispara; `derivado` é o deste mesmo render.
   }, [eu.dataUpdatedAt, eu.data?.usuario.superAdmin]);
 
   const entrada = useMemo(() => entradaDaSessao(eu.data, guardada, caminho, forcado), [eu.data, guardada, caminho, forcado]);
@@ -206,6 +218,27 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
     },
     [cliente],
   );
+
+  // Outra aba trocou de empresa (ou saiu): os pedidos desta aba já vão com a empresa nova, então a
+  // tela passa a mostrar a mesma, com o mesmo recomeço da troca (cache limpo, /eu relido).
+  const guardadaAgora = useRef(guardada);
+  useEffect(() => {
+    guardadaAgora.current = guardada;
+  }, [guardada]);
+  useEffect(() => {
+    const aoMudarArmazenamento = (evento: StorageEvent) => {
+      const nova = empresaDeOutraAba(evento, EMPRESA_STORAGE_KEY, guardadaAgora.current);
+      if (nova === undefined) return;
+      guardadaAgora.current = nova;
+      setGuardada(nova);
+      setForcado(null);
+      setFalhaAoRecarregar(false);
+      recarregadoPara.current = null;
+      recomecar(cliente);
+    };
+    window.addEventListener("storage", aoMudarArmazenamento);
+    return () => window.removeEventListener("storage", aoMudarArmazenamento);
+  }, [cliente]);
 
   const tentarDeNovo = useCallback(() => {
     setForcado(null);

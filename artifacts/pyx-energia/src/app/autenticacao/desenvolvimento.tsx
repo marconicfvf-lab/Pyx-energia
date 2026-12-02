@@ -3,14 +3,13 @@
 // build de produção. A API de desenvolvimento aceita `Authorization: Bearer dev:<usuario>`.
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { setAuthTokenGetter } from "@workspace/api-client-react";
+import { clearStoredEmpresaId, setAuthTokenGetter } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 import { Botao } from "../componentes/Botao";
 import { Campo } from "../componentes/Campo";
 import { ContextoDeAutenticacao, type ImplementacaoDeAutenticacao } from "./index";
 
 const CHAVE = "pyx.devUsuario";
-const CHAVE_EMPRESA = "pyx.empresaId";
 
 const USUARIOS: Array<{ usuario: string; descricao: string }> = [
   { usuario: "dev_admin", descricao: "administrador da PYX" },
@@ -34,7 +33,7 @@ function guardar(usuario: string): void {
   try {
     localStorage.setItem(CHAVE, usuario);
     // A empresa escolhida era de outro usuário.
-    localStorage.removeItem(CHAVE_EMPRESA);
+    clearStoredEmpresaId();
   } catch {
     // sem localStorage: vale só até recarregar
   }

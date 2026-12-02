@@ -21,7 +21,7 @@ import {
   type ErrosDaConversao,
 } from "./conversao";
 import { useAposGravar } from "./useAposGravar";
-import { useFoco } from "./useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 type Alvo = keyof CamposDaConversao | "geral";

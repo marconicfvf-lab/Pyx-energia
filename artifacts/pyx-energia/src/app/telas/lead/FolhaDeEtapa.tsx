@@ -13,7 +13,7 @@ import {
   type LeadParaEtapa,
 } from "./etapaDoLead";
 import { useAposGravar } from "./useAposGravar";
-import { useFoco } from "./useFoco";
+import { useFoco } from "../../lib/useFoco";
 import "./lead.css";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 

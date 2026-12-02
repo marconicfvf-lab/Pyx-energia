@@ -8,7 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { Aviso, Botao, CampoTextoLongo, Folha } from "../../componentes";
 import { mensagemDoErro } from "../../lib/erros";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { mensagemDaImportacao } from "./campanhas";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 

@@ -7,7 +7,7 @@ import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { UFS } from "../../lib/ufs";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 import { useSessao } from "../../sessao/Sessao";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import {
   adicionarItem,
   alternarEstado,

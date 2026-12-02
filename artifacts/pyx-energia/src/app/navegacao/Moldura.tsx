@@ -28,10 +28,12 @@ export function Moldura({ children }: { children: ReactNode }) {
   const ativo = itemDaRota(local);
   const itens = itensPara(perfil, usuario.superAdmin);
   const todos = [...itens.principais, ...itens.mais];
-  const comBarra = itens.principais.length > 0;
 
+  // A barra aparece sempre no celular, mesmo sem telas principais (perfil gerador ou cliente,
+  // super administrador incluído): só com "Mais", que leva a sair, trocar de empresa e à
+  // Plataforma. Sem ela, abaixo de 1024 px não haveria como sair nem navegar.
   return (
-    <div className="app-moldura" data-com-barra={comBarra ? "" : undefined}>
+    <div className="app-moldura" data-com-barra="">
       <a href="#conteudo" className="app-pular">
         Pular para o conteúdo
       </a>
@@ -51,14 +53,12 @@ export function Moldura({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      {comBarra && (
-        <BarraInferior
-          itens={itens.principais}
-          ativo={ativo}
-          maisAtivo={itens.mais.some((i) => i.id === ativo)}
-          aoAbrirMais={() => abrirMais("barra")}
-        />
-      )}
+      <BarraInferior
+        itens={itens.principais}
+        ativo={ativo}
+        maisAtivo={itens.mais.some((i) => i.id === ativo)}
+        aoAbrirMais={() => abrirMais("barra")}
+      />
       <Mais
         aberta={maisAberto}
         aoMudar={setMaisAberto}

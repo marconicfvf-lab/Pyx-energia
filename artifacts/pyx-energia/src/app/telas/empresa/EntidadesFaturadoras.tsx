@@ -13,7 +13,7 @@ import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
 import { useSessao } from "../../sessao/Sessao";
 import { formatarDocumento, mascararEntrada } from "../clientes/documento";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import {
   alvoDaRecusaDaEntidade,
   camposDaEntidade,

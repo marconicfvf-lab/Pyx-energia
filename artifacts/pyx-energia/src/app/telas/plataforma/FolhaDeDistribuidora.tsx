@@ -9,7 +9,7 @@ import { Botao, Campo, CampoSelecao, Folha } from "../../componentes";
 import { codigoDoErro, mensagemDoErro } from "../../lib/erros";
 import { UFS } from "../../lib/ufs";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
-import { useFoco } from "../lead/useFoco";
+import { useFoco } from "../../lib/useFoco";
 import { alvoDaRecusaDaDistribuidora, mudancasDaDistribuidora, validarDistribuidora, type CamposDaDistribuidora } from "./distribuidoras";
 import { useAposGravarPlataforma } from "./useAposGravarPlataforma";
 
