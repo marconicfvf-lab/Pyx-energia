@@ -49,8 +49,11 @@ export function camposDaUnidade(u: UnidadeConsumidora): CamposDaUnidade {
   };
 }
 
-/** Escolher outra UF limpa a distribuidora (o catálogo é por UF); a mesma UF não mexe em nada. */
-export function mudarUf(campos: CamposDaUnidade, uf: string): CamposDaUnidade {
+/**
+ * Escolher outra UF limpa a distribuidora (o catálogo é por UF); a mesma UF não mexe em nada. Serve a
+ * qualquer formulário com UF e distribuidora (a unidade consumidora e a usina).
+ */
+export function mudarUf<Campos extends { uf: BrazilState | ""; distribuidoraId: string }>(campos: Campos, uf: string): Campos {
   if (uf === campos.uf) return campos;
   return { ...campos, uf: uf as BrazilState | "", distribuidoraId: "" };
 }

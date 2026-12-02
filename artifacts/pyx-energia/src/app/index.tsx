@@ -13,6 +13,8 @@ import { EmConstrucao, NaoEncontrada, SemPermissao, SemTelas } from "./sessao/es
 import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
 import Cliente from "./telas/clientes/Cliente";
 import Clientes from "./telas/clientes/Clientes";
+import Gerador from "./telas/geradores/Gerador";
+import Geradores from "./telas/geradores/Geradores";
 import Lead from "./telas/lead/Lead";
 import Leads from "./telas/leads/Leads";
 import NovoLead from "./telas/leads/NovoLead";
@@ -41,8 +43,8 @@ const ROTAS: Rota[] = [
   { caminho: "/conversas", item: "conversas", titulo: "Conversas", Tela: EmConstrucao },
   { caminho: "/conversas/:id", item: "conversas", titulo: "Conversa", Tela: EmConstrucao },
   { caminho: "/campanhas", item: "campanhas", titulo: "Campanhas", Tela: EmConstrucao },
-  { caminho: "/geradores", item: "geradores", titulo: "Geradores", Tela: EmConstrucao },
-  { caminho: "/geradores/:id", item: "geradores", titulo: "Gerador", Tela: EmConstrucao },
+  { caminho: "/geradores", item: "geradores", titulo: "Geradores", Tela: Geradores },
+  { caminho: "/geradores/:id", item: "geradores", titulo: "Gerador", Tela: Gerador },
   { caminho: "/equipe", item: "equipe", titulo: "Equipe", Tela: EmConstrucao },
   { caminho: "/empresa", item: "empresa", titulo: "Empresa", Tela: EmConstrucao },
   { caminho: "/avisos", item: "avisos", titulo: "Avisos", Tela: EmConstrucao },

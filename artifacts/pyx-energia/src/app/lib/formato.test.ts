@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { data, dataHora, dinheiro, haQuantoTempo, horaDoDia, percentual, telefone } from "./formato.ts";
+import {
+  capacidadeKwp,
+  data,
+  dataHora,
+  dinheiro,
+  energiaKwhMes,
+  haQuantoTempo,
+  horaDoDia,
+  percentual,
+  telefone,
+} from "./formato.ts";
 
 // O Intl separa "R$" do número com espaço não separável (não quebra a linha entre os dois).
 const comEspaco = (texto: string) => texto.replace(/ /g, " ");
@@ -25,6 +35,23 @@ describe("percentual", () => {
     assert.equal(percentual(10.5), "10,5%");
     assert.equal(percentual(10), "10%");
     assert.equal(percentual(33.333), "33,3%");
+  });
+
+  it("com duas casas, quando o valor as tem (margem e piso são guardados com centésimos)", () => {
+    assert.equal(percentual(12.25, 2), "12,25%");
+    assert.equal(percentual(30.5, 2), "30,5%");
+    assert.equal(percentual(30, 2), "30%");
+  });
+});
+
+describe("capacidadeKwp e energiaKwhMes", () => {
+  it("milhar com ponto, decimal com vírgula e a unidade", () => {
+    assert.equal(capacidadeKwp(1250.5), "1.250,5 kWp");
+    assert.equal(capacidadeKwp(2500), "2.500 kWp");
+    assert.equal(capacidadeKwp(0.01), "0,01 kWp");
+    assert.equal(energiaKwhMes(18000), "18.000 kWh/mês");
+    assert.equal(energiaKwhMes(380000.25), "380.000,25 kWh/mês");
+    assert.equal(energiaKwhMes(0), "0 kWh/mês");
   });
 });
 

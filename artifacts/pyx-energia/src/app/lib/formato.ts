@@ -4,7 +4,7 @@ const FUSO = "America/Recife";
 const VAZIO = "—";
 
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const porcento = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+const numero = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", year: "numeric" });
 const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
 
@@ -20,9 +20,12 @@ export function dinheiro(n: number): string {
   return moeda.format(n);
 }
 
-/** `10,5%` a partir de 10.5 (o número já em pontos percentuais). */
-export function percentual(n: number): string {
-  return porcento.format(n / 100);
+/**
+ * `10,5%` a partir de 10.5 (o número já em pontos percentuais). Por padrão com até uma casa; passe
+ * `casas` (2) para valores guardados com centésimos, como margem e piso (`12,25%`).
+ */
+export function percentual(n: number, casas = 1): string {
+  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: casas }).format(n)}%`;
 }
 
 /** `02/12/2026` no fuso de Recife. */
@@ -69,4 +72,14 @@ export function haQuantoTempo(d: Data, agora: Date = new Date()): string {
   if (dias < 30) return plural(dias, "dia", "dias");
   if (dias < 365) return plural(Math.floor(dias / 30), "mês", "meses");
   return plural(Math.floor(dias / 365), "ano", "anos");
+}
+
+/** `1.250,5 kWp` (capacidade instalada; até duas casas). */
+export function capacidadeKwp(n: number): string {
+  return `${numero.format(n)} kWp`;
+}
+
+/** `18.000 kWh/mês` (energia por mês; até duas casas). */
+export function energiaKwhMes(n: number): string {
+  return `${numero.format(n)} kWh/mês`;
 }
