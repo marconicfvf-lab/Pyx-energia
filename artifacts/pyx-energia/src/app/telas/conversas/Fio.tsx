@@ -166,6 +166,9 @@ function CampoDeMensagem({ conversaId, desabilitar, robo, teclado, grande, semCa
   const [rascunho, setRascunho] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
+  // Trava síncrona: `enviar.isPending` só muda na renderização seguinte, e dois cliques (ou dois
+  // Enter) muito rápidos chegariam os dois aqui antes dela. Uma segunda tentativa não envia nada.
+  const emEnvio = useRef(false);
 
   // Cada conversa começa com o campo limpo (o rascunho de uma não vai para outra).
   useEffect(() => {
@@ -185,7 +188,8 @@ function CampoDeMensagem({ conversaId, desabilitar, robo, teclado, grande, semCa
   const bloqueado = desabilitar || semCanal;
 
   async function enviarAgora() {
-    if (!texto || bloqueado || enviar.isPending) return;
+    if (!texto || bloqueado || emEnvio.current) return;
+    emEnvio.current = true;
     setErro(null);
     try {
       await enviar.mutateAsync({ id: conversaId, data: { body: texto } });
@@ -201,6 +205,8 @@ function CampoDeMensagem({ conversaId, desabilitar, robo, teclado, grande, semCa
       setErro(mensagemDoEnvio(e));
       // A recusa aparece onde a pessoa está olhando e o foco volta ao campo, com o texto intacto.
       campo.current?.focus();
+    } finally {
+      emEnvio.current = false;
     }
   }
 

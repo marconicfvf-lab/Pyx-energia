@@ -34,6 +34,16 @@ describe("modelos", () => {
   });
 });
 
+describe("modelos sem texto fixo de negócio", () => {
+  it("nenhum modelo sugerido traz percentual nem o nome de uma persona (são configuração, não código)", () => {
+    const textos = [modeloPadrao("Empresa X"), ...modelosProntos("Empresa X").map((m) => m.mensagem)];
+    for (const t of textos) {
+      assert.ok(!/\d\s*%/.test(t), `percentual fixo em: ${t}`);
+      assert.ok(!/sofia/i.test(t), `persona fixa em: ${t}`);
+    }
+  });
+});
+
 describe("contagemPorSituacao", () => {
   it("só as situações que existem, na ordem do fluxo, com rótulo em português", () => {
     const c = contagemPorSituacao(contatos("enviado", "novo", "novo", "falhou", "optout", "respondeu", "enviado"));

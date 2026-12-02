@@ -14,7 +14,6 @@ import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
 import Campanhas from "./telas/campanhas/Campanhas";
 import Cliente from "./telas/clientes/Cliente";
 import Clientes from "./telas/clientes/Clientes";
-import Conversa from "./telas/conversas/Conversa";
 import Conversas from "./telas/conversas/Conversas";
 import Gerador from "./telas/geradores/Gerador";
 import Geradores from "./telas/geradores/Geradores";
@@ -43,8 +42,8 @@ const ROTAS: Rota[] = [
   { caminho: "/leads/:id", item: "leads", titulo: "Lead", Tela: Lead },
   { caminho: "/clientes", item: "clientes", titulo: "Clientes", Tela: Clientes },
   { caminho: "/clientes/:id", item: "clientes", titulo: "Cliente", Tela: Cliente },
-  { caminho: "/conversas", item: "conversas", titulo: "Conversas", Tela: Conversas },
-  { caminho: "/conversas/:id", item: "conversas", titulo: "Conversa", Tela: Conversa },
+  // Uma rota só para a lista e para a conversa: no computador a lista não é remontada ao trocar de conversa.
+  { caminho: "/conversas/:id?", item: "conversas", titulo: "Conversas", Tela: Conversas },
   { caminho: "/campanhas", item: "campanhas", titulo: "Campanhas", Tela: Campanhas },
   { caminho: "/geradores", item: "geradores", titulo: "Geradores", Tela: Geradores },
   { caminho: "/geradores/:id", item: "geradores", titulo: "Gerador", Tela: Gerador },

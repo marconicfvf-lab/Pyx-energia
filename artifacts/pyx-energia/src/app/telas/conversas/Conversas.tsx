@@ -1,4 +1,5 @@
 import { MessageCircle } from "lucide-react";
+import { useParams } from "wouter";
 import { useListConversations } from "@workspace/api-client-react";
 import { AvisoDeCanal, EstadoVazio, Pagina, useTelaGrande } from "../../componentes";
 import { useCanal } from "../../lib/useCanal";
@@ -73,7 +74,17 @@ export function Painel({ selecionada }: { selecionada: number | null }) {
   );
 }
 
-/** A rota `/conversas`. */
+/**
+ * A rota `/conversas/:id?`: lista (sem id) ou conversa (com id). Uma rota só, para o computador não
+ * remontar a lista (e perder a rolagem e o foco) a cada conversa aberta. No celular, com id, a
+ * conversa ocupa a tela inteira.
+ */
 export default function Conversas({ titulo: _titulo }: { titulo: string }) {
-  return <Painel selecionada={null} />;
+  const grande = useTelaGrande();
+  const { id } = useParams<{ id?: string }>();
+  if (id === undefined) return <Painel selecionada={null} />;
+  const numero = Number(id);
+  const valido = Number.isInteger(numero) && numero > 0 ? numero : -1;
+  if (grande) return <Painel selecionada={valido} />;
+  return <Fio key={valido} id={valido} grande={false} />;
 }

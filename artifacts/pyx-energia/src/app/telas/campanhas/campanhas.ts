@@ -47,7 +47,7 @@ function plural(n: number, singular: string, varios: string): string {
 
 /** A mensagem que já vem preenchida ao criar uma campanha (o nome da empresa vem da marca). */
 export function modeloPadrao(empresa: string): string {
-  return `Oi {{nome}}, aqui é a Sofia da ${empresa}. Em {{cidade}} já reduzimos a conta de luz de vários clientes sem obra e sem investimento. Quer que eu simule quanto {{negocio}} economizaria?`;
+  return `Oi {{nome}}, aqui é da ${empresa}. Em {{cidade}} ajudamos empresas a reduzir a conta de luz com energia solar por assinatura. Quer que a gente simule quanto {{negocio}} economizaria?`;
 }
 
 /** Os modelos por segmento (mesmo texto do painel antigo, com o nome da empresa da marca). */
@@ -55,15 +55,15 @@ export function modelosProntos(empresa: string): ModeloPronto[] {
   return [
     {
       nome: "Farmácias",
-      mensagem: `Oi {{nome}}, tudo bem? Aqui é da ${empresa}. Redes de farmácia em {{cidade}} estão reduzindo até 40% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.`,
+      mensagem: `Oi {{nome}}, tudo bem? Aqui é da ${empresa}. Redes de farmácia em {{cidade}} estão reduzindo a conta de luz com energia solar por assinatura. Posso fazer uma simulação para {{negocio}}? Responda SIM.`,
     },
     {
       nome: "Clínicas",
-      mensagem: `Oi {{nome}}, tudo bem? Aqui é da ${empresa}. Clínicas em {{cidade}} estão reduzindo até 40% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.`,
+      mensagem: `Oi {{nome}}, tudo bem? Aqui é da ${empresa}. Clínicas em {{cidade}} estão reduzindo a conta de luz com energia solar por assinatura. Posso fazer uma simulação para {{negocio}}? Responda SIM.`,
     },
     {
       nome: "Mercadinhos",
-      mensagem: `Oi {{nome}}, tudo bem? Aqui é da ${empresa}. Supermercados e mercadinhos em {{cidade}} estão reduzindo até 40% da conta de luz — freezer e câmara fria ligados 24h pesam muito. Sem obra e sem investimento. Posso simular para {{negocio}}? Responda SIM.`,
+      mensagem: `Oi {{nome}}, tudo bem? Aqui é da ${empresa}. Supermercados e mercadinhos em {{cidade}} estão reduzindo a conta de luz — freezer e câmara fria ligados 24h pesam muito. Posso simular para {{negocio}}? Responda SIM.`,
     },
   ];
 }
