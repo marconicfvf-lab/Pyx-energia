@@ -46,6 +46,7 @@ import { lerCorpo } from "../lib/corpo";
 import { acessoDe, acessoDoCanal, responderErro } from "../middlewares/contexto";
 import { flagHighValueLead } from "../services/highValue";
 import { RegraDoFunil } from "../services/funil";
+import { LimiteDeClientes } from "../services/limiteDeClientes";
 import {
   alterarLead,
   cadastrarLead,
@@ -87,8 +88,12 @@ function naoEncontrado(res: Response): void {
   responderErro(res, 404, "nao_encontrado");
 }
 
-/** Regra do funil vira 400 com o código dela; qualquer outro erro segue adiante. */
+/** Regra do funil vira 400 com o código dela e o limite de clientes do plano vira 409; qualquer outro erro segue adiante. */
 function responderRegraDoFunil(res: Response, erro: unknown): void {
+  if (erro instanceof LimiteDeClientes) {
+    responderErro(res, 409, "limite_de_clientes");
+    return;
+  }
   if (!(erro instanceof RegraDoFunil)) throw erro;
   responderErro(res, 400, erro.codigo);
 }

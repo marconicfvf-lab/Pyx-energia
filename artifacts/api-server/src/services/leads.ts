@@ -14,6 +14,7 @@ import {
   type Tx,
 } from "@workspace/db";
 import { mudarEtapa, diasParado as calcularDiasParado, type MudancaDeEtapa } from "./funil";
+import { travarLimite } from "./limiteDeClientes";
 import { normalizePhone } from "./phone";
 
 type Etapa = LeadEtapa;
@@ -357,6 +358,16 @@ export async function alterarLead(
 
   try {
     return await acesso.run(async (tx): Promise<ResultadoDaAlteracao> => {
+      let etapaDoStage: Etapa | undefined;
+      if (alteracao.stage !== undefined) {
+        const resultado = await tx.execute<{ etapa: Etapa }>(
+          sql`select app.etapa_de_stage(${alteracao.stage}::lead_stage) as etapa`,
+        );
+        etapaDoStage = resultado.rows[0]?.etapa;
+        if (!etapaDoStage) throw new Error("Conversão de stage para etapa sem resultado");
+        // Mesma ordem da conversão e do funil: trinco do limite de clientes antes da linha do lead.
+        if (etapaDoStage === "cliente_ativo") await travarLimite(acesso, tx);
+      }
       const [atual] = await tx
         .select()
         .from(leadsTable)
@@ -402,14 +413,7 @@ export async function alterarLead(
         });
       }
 
-      if (alteracao.stage !== undefined) {
-        const resultado = await tx.execute<{ etapa: Etapa }>(
-          sql`select app.etapa_de_stage(${alteracao.stage}::lead_stage) as etapa`,
-        );
-        const etapa = resultado.rows[0]?.etapa;
-        if (!etapa) throw new Error("Conversão de stage para etapa sem resultado");
-        await mudarEtapa(acesso, tx, leadId, { etapa });
-      }
+      if (etapaDoStage) await mudarEtapa(acesso, tx, leadId, { etapa: etapaDoStage });
 
       const lead = await lerLead(acesso, tx, leadId);
       if (!lead) return { ok: false, erro: "nao_encontrado" };

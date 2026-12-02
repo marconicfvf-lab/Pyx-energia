@@ -1,11 +1,9 @@
-import { and, count, desc, eq, ilike, ne, or, asc, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, or, asc, type SQL } from "drizzle-orm";
 import {
   auditar,
   clientesTable,
-  empresasTable,
   entidadesFaturadorasTable,
   leadsTable,
-  planosTable,
   unidadesConsumidorasTable,
   type Acesso,
   type Cliente,
@@ -16,17 +14,9 @@ import { garantirEntidadePropria } from "./cadastros";
 import { normalizarDocumento } from "./documento";
 import { mudarEtapa } from "./funil";
 import { responsavelValido } from "./leads";
+import { conferirLimite, LimiteDeClientes, travarLimite, TRAVA_CLIENTES } from "./limiteDeClientes";
 
-/** Chave do trinco que serializa a conferência do limite de clientes (par com o id da empresa). */
-export const TRAVA_CLIENTES = 6_103;
-
-/** O plano da empresa não comporta mais um cliente que conte para o limite. */
-export class LimiteDeClientes extends Error {
-  constructor() {
-    super("Limite de clientes do plano atingido");
-    this.name = "LimiteDeClientes";
-  }
-}
+export { LimiteDeClientes, TRAVA_CLIENTES };
 
 export type ErroDeCliente =
   | "documento_invalido"
@@ -84,7 +74,8 @@ function traduzirErroDeCliente(erro: unknown): ErroDeCliente {
   if (codigo === "23505") {
     if (restricao === "clientes_empresa_id_lead_id") return "lead_ja_convertido";
     if (restricao === "unidades_consumidoras_empresa_distribuidora_numero") return "unidade_em_uso";
-    return "documento_em_uso";
+    if (restricao === "clientes_empresa_id_cpf_cnpj") return "documento_em_uso";
+    throw erro;
   }
   if (codigo === "23503") {
     if (restricao === "clientes_responsavel_da_empresa_fk") return "responsavel_invalido";
@@ -124,28 +115,6 @@ const CHAVES_DO_CLIENTE = [
 function paraAuditoriaDoCliente(c: Cliente, chaves: readonly string[] = CHAVES_DO_CLIENTE) {
   const completo: Record<string, unknown> = { ...c };
   return Object.fromEntries(chaves.map((chave) => [chave, completo[chave]]));
-}
-
-// ---------- limite do plano ----------
-
-async function travarLimite(acesso: Acesso, tx: Tx): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${TRAVA_CLIENTES}::int, ${acesso.empresaId}::int)`);
-}
-
-/** Exige o trinco da empresa já tomado: conta os clientes que valem para o limite e recusa se não couber mais um. */
-async function conferirLimite(acesso: Acesso, tx: Tx): Promise<void> {
-  const [plano] = await tx
-    .select({ limiteClientes: planosTable.limiteClientes })
-    .from(empresasTable)
-    .innerJoin(planosTable, eq(planosTable.id, empresasTable.planoId))
-    .where(eq(empresasTable.id, acesso.empresaId));
-  if (!plano) throw new Error("Empresa não encontrada");
-  if (plano.limiteClientes === null) return;
-  const [{ n }] = await tx
-    .select({ n: count() })
-    .from(clientesTable)
-    .where(and(eq(clientesTable.empresaId, acesso.empresaId), ne(clientesTable.situacao, "inativo")));
-  if (n >= plano.limiteClientes) throw new LimiteDeClientes();
 }
 
 // ---------- conferências compartilhadas ----------
@@ -383,26 +352,31 @@ export function alterarCliente(
 
 export function excluirCliente(acesso: Acesso, clienteId: number): Promise<boolean> {
   return acesso.run(async (tx) => {
-    const [cliente] = await tx
-      .select()
-      .from(clientesTable)
-      .where(and(eq(clientesTable.id, clienteId), eq(clientesTable.empresaId, acesso.empresaId)))
-      .for("update");
-    if (!cliente) return false;
+    const daEmpresa = and(eq(clientesTable.id, clienteId), eq(clientesTable.empresaId, acesso.empresaId));
+    const [visto] = await tx.select({ leadId: clientesTable.leadId }).from(clientesTable).where(daEmpresa);
+    if (!visto) return false;
 
-    if (cliente.leadId !== null) {
+    // Mesma ordem do funil: primeiro a linha do lead, depois a do cliente.
+    let etapaDoLead: string | undefined;
+    if (visto.leadId !== null) {
       const [lead] = await tx
         .select({ etapa: leadsTable.etapa })
         .from(leadsTable)
-        .where(and(eq(leadsTable.id, cliente.leadId), eq(leadsTable.empresaId, acesso.empresaId)));
-      // Primeiro o lead, porque mudarEtapa atualiza a linha do cliente ligado; depois o cliente some.
-      if (lead?.etapa === "cliente_ativo") await mudarEtapa(acesso, tx, cliente.leadId, { etapa: "assinatura" });
+        .where(and(eq(leadsTable.id, visto.leadId), eq(leadsTable.empresaId, acesso.empresaId)))
+        .for("update");
+      etapaDoLead = lead?.etapa;
+    }
+    const [cliente] = await tx.select().from(clientesTable).where(daEmpresa).for("update");
+    if (!cliente) return false;
+
+    // Primeiro o lead, porque mudarEtapa atualiza a linha do cliente ligado; depois o cliente some.
+    if (cliente.leadId !== null && etapaDoLead === "cliente_ativo") {
+      const lead = await mudarEtapa(acesso, tx, cliente.leadId, { etapa: "assinatura" });
+      if (lead?.etapa !== "assinatura") throw new Error("O lead do cliente excluído não voltou para assinatura");
     }
 
     // As unidades saem junto pela chave estrangeira em cascata.
-    await tx
-      .delete(clientesTable)
-      .where(and(eq(clientesTable.id, clienteId), eq(clientesTable.empresaId, acesso.empresaId)));
+    await tx.delete(clientesTable).where(daEmpresa);
     // Só o identificador: nome, documento e contato não ficam na auditoria de uma exclusão.
     await auditar(acesso, tx, { acao: "cliente.excluir", entidade: "cliente", entidadeId: clienteId });
     return true;

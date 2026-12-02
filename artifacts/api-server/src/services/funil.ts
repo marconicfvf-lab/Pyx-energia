@@ -10,6 +10,7 @@ import {
   type LeadEtapa,
   type Tx,
 } from "@workspace/db";
+import { conferirLimite, travarLimite } from "./limiteDeClientes";
 
 export const ETAPAS_ABERTAS: readonly LeadEtapa[] = [
   "novo_lead",
@@ -139,6 +140,9 @@ export async function mudarEtapa(
   leadId: number,
   mudanca: MudancaDeEtapa,
 ): Promise<Lead | null> {
+  // Entrar em cliente ativo pode aumentar o número de clientes que contam para o plano: o trinco
+  // do limite vem antes da linha do lead, a mesma ordem da conversão.
+  if (mudanca.etapa === "cliente_ativo") await travarLimite(acesso, tx);
   const lead = await travarLead(acesso, tx, leadId);
   if (!lead) return null;
 
@@ -147,7 +151,7 @@ export async function mudarEtapa(
     .from(empresasTable)
     .where(eq(empresasTable.id, acesso.empresaId));
   const [cliente] = await tx
-    .select({ id: clientesTable.id })
+    .select({ id: clientesTable.id, situacao: clientesTable.situacao })
     .from(clientesTable)
     .where(and(eq(clientesTable.leadId, lead.id), eq(clientesTable.empresaId, acesso.empresaId)));
 
@@ -157,6 +161,8 @@ export async function mudarEtapa(
     { motivosPerda: empresa?.configuracoes.motivosPerda ?? [], temCliente: Boolean(cliente) },
   );
   if (!plano) return lead;
+  // Um cliente inativo que volta a ativo passa a contar para o limite; em adesão já contava.
+  if (plano.etapa === "cliente_ativo" && cliente?.situacao === "inativo") await conferirLimite(acesso, tx);
   return aplicar(acesso, tx, lead, plano, "");
 }
 

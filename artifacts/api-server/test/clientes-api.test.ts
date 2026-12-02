@@ -170,7 +170,7 @@ describe("criar cliente", () => {
     await criarCliente({ cpfCnpj: cpf });
     const [{ n: antes }] = await consultar("select count(*)::int as n from clientes where empresa_id = $1", [empresa]);
 
-    const invalido = await admin().post("/api/clientes").send({ nome: "Cliente Exemplo", cpfCnpj: cpf.slice(0, 10) + "0" });
+    const invalido = await admin().post("/api/clientes").send({ nome: "Cliente Exemplo", cpfCnpj: cpf.slice(0, 10) + String((Number(cpf[10]) + 1) % 10) });
     const curto = await admin().post("/api/clientes").send({ nome: "Cliente Exemplo", cpfCnpj: "123" });
     const repetido = await admin().post("/api/clientes").send({ nome: "Outro Nome", cpfCnpj: comMascara(cpf) });
 
@@ -549,6 +549,105 @@ describe("limite de clientes do plano", () => {
     const [{ n }] = await consultar("select count(*)::int as n from clientes where empresa_id = $1", [id]);
     expect(n).toBe(2);
   });
+
+  it("o funil respeita o limite: o lead inativo voltando a cliente_ativo com o plano cheio é 409 e não grava nada; liberando, passa", async () => {
+    const { id, quem } = await empresaComLimite("limite-funil", 1);
+    const lead = await inserirLead("assinatura", { empresaId: id, cpfCnpj: cpfNovo() });
+    const a = (await quem().post(`/api/leads/${lead}/converter`).send({})).body;
+    // em_adesao -> ativo não aumenta a contagem: passa mesmo com o plano cheio.
+    const ativar = await quem().post(`/api/leads/${lead}/etapa`).send({ etapa: "cliente_ativo" });
+    const perder = await quem().post(`/api/leads/${lead}/etapa`).send({ etapa: "perdido", motivoPerda: "Outro" });
+    expect([ativar.status, perder.status]).toEqual([200, 200]);
+    const situacaoDeA = async () => (await consultar("select situacao from clientes where id = $1", [a.id]))[0]!.situacao;
+    expect(await situacaoDeA()).toBe("inativo");
+    const b = (await quem().post("/api/clientes").send({ nome: "Cliente B", cpfCnpj: cpfNovo() })).body;
+    expect(b.situacao).toBe("em_adesao");
+
+    const registros = async () => ({
+      atividades: (await consultar("select count(*)::int as n from activities where lead_id = $1", [lead]))[0]!.n,
+      auditorias: (await consultar("select count(*)::int as n from auditoria where entidade = 'lead' and entidade_id = $1", [String(lead)]))[0]!.n,
+    });
+    const antes = await registros();
+    const recusado = await quem().post(`/api/leads/${lead}/etapa`).send({ etapa: "cliente_ativo" });
+    const recusadoLegado = await quem().patch(`/api/leads/${lead}`).send({ stage: "ganho" });
+
+    for (const res of [recusado, recusadoLegado]) {
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({ erro: "limite_de_clientes", error: TEXTO_LIMITE });
+    }
+    expect((await consultar("select etapa from leads where id = $1", [lead]))[0]!.etapa).toBe("perdido");
+    expect(await situacaoDeA()).toBe("inativo");
+    expect(await registros()).toEqual(antes);
+
+    await quem().patch(`/api/clientes/${b.id}`).send({ situacao: "inativo" });
+    const liberado = await quem().post(`/api/leads/${lead}/etapa`).send({ etapa: "cliente_ativo" });
+    expect(liberado.status).toBe(200);
+    expect(await situacaoDeA()).toBe("ativo");
+  });
+
+  it("rajada de conversões simultâneas de leads diferentes: com o plano uma abaixo do limite, só uma passa", async () => {
+    const { id, quem } = await empresaComLimite("limite-rajada-conversao", 2);
+    await quem().post("/api/clientes").send({ nome: "Cliente Exemplo", cpfCnpj: cpfNovo() });
+    const leads = await Promise.all(Array.from({ length: 6 }, () => inserirLead("proposta_enviada", { empresaId: id, cpfCnpj: cpfNovo() })));
+
+    const respostas = await Promise.all(leads.map((lead) => quem().post(`/api/leads/${lead}/converter`).send({})));
+
+    expect(respostas.filter((r) => r.status === 201)).toHaveLength(1);
+    const recusadas = respostas.filter((r) => r.status === 409);
+    expect(recusadas).toHaveLength(5);
+    expect(recusadas.every((r) => r.body.erro === "limite_de_clientes")).toBe(true);
+    const [{ n }] = await consultar("select count(*)::int as n from clientes where empresa_id = $1", [id]);
+    expect(n).toBe(2);
+  });
+
+  it("rajada de reativações simultâneas: com o plano uma abaixo do limite e vários inativos, só um volta", async () => {
+    const { id, quem } = await empresaComLimite("limite-rajada-reativar", 2);
+    await quem().post("/api/clientes").send({ nome: "Cliente Exemplo", cpfCnpj: cpfNovo() });
+    const [propria] = await consultar("select id from entidades_faturadoras where empresa_id = $1 and tipo = 'propria'", [id]);
+    const inativos: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const [{ id: clienteId }] = await consultar(
+        `insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id, situacao)
+         values ($1, 'fisica', $2, $3, $4, 'inativo') returning id`,
+        [id, `Inativo ${i}`, cpfNovo(), propria.id],
+      );
+      inativos.push(clienteId);
+    }
+
+    const respostas = await Promise.all(inativos.map((clienteId) => quem().patch(`/api/clientes/${clienteId}`).send({ situacao: "ativo" })));
+
+    expect(respostas.filter((r) => r.status === 200)).toHaveLength(1);
+    const recusadas = respostas.filter((r) => r.status === 409);
+    expect(recusadas).toHaveLength(5);
+    expect(recusadas.every((r) => r.body.erro === "limite_de_clientes")).toBe(true);
+    const [{ n }] = await consultar("select count(*)::int as n from clientes where empresa_id = $1 and situacao <> 'inativo'", [id]);
+    expect(n).toBe(2);
+  });
+
+  it("rajada de leads simultâneos voltando a cliente_ativo: com o plano uma abaixo do limite, só um passa", async () => {
+    const { id, quem } = await empresaComLimite("limite-rajada-funil", 2);
+    await quem().post("/api/clientes").send({ nome: "Cliente Exemplo", cpfCnpj: cpfNovo() });
+    const [propria] = await consultar("select id from entidades_faturadoras where empresa_id = $1 and tipo = 'propria'", [id]);
+    const leads: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const lead = await inserirLead("perdido", { empresaId: id });
+      await consultar(
+        `insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id, lead_id, situacao)
+         values ($1, 'fisica', $2, $3, $4, $5, 'inativo')`,
+        [id, `Inativo ${i}`, cpfNovo(), propria.id, lead],
+      );
+      leads.push(lead);
+    }
+
+    const respostas = await Promise.all(leads.map((lead) => quem().post(`/api/leads/${lead}/etapa`).send({ etapa: "cliente_ativo" })));
+
+    expect(respostas.filter((r) => r.status === 200)).toHaveLength(1);
+    const recusadas = respostas.filter((r) => r.status === 409);
+    expect(recusadas).toHaveLength(5);
+    expect(recusadas.every((r) => r.body.erro === "limite_de_clientes")).toBe(true);
+    const [{ n }] = await consultar("select count(*)::int as n from clientes where empresa_id = $1 and situacao <> 'inativo'", [id]);
+    expect(n).toBe(2);
+  });
 });
 
 describe("unidades consumidoras", () => {
@@ -711,6 +810,32 @@ describe("leitura: administrador", () => {
     expect(deOutra.status).toBe(404);
     expect(deOutra.body).toEqual({ erro: "nao_encontrado", error: "Não encontrado" });
     expect(inexistente.status).toBe(404);
+  });
+});
+
+describe("outra empresa não altera nada", () => {
+  it("administrador de outra empresa: PATCH, DELETE de cliente e POST, PATCH, DELETE de unidade respondem 404 e nada muda", async () => {
+    const cliente = await criarCliente({ nome: "Cliente Protegido" });
+    const unidade = await criarUnidade(cliente.id, { cidade: "Recife" });
+
+    const respostas = await Promise.all([
+      outraAdmin().patch(`/api/clientes/${cliente.id}`).send({ nome: "Invadido" }),
+      outraAdmin().delete(`/api/clientes/${cliente.id}`),
+      outraAdmin().post(`/api/clientes/${cliente.id}/unidades`).send(novaUnidade()),
+      outraAdmin().patch(`/api/unidades/${unidade.id}`).send({ cidade: "Invadida" }),
+      outraAdmin().delete(`/api/unidades/${unidade.id}`),
+    ]);
+
+    for (const res of respostas) {
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ erro: "nao_encontrado", error: "Não encontrado" });
+    }
+    const [linha] = await consultar("select nome, situacao from clientes where id = $1", [cliente.id]);
+    expect(linha).toEqual({ nome: "Cliente Protegido", situacao: "em_adesao" });
+    const unidades = await consultar("select id, cidade from unidades_consumidoras where cliente_id = $1", [cliente.id]);
+    expect(unidades).toEqual([{ id: unidade.id, cidade: "Recife" }]);
+    expect(await auditoriaDe("cliente.excluir", cliente.id)).toHaveLength(0);
+    expect(await auditoriaDe("unidade.excluir", unidade.id)).toHaveLength(0);
   });
 });
 
