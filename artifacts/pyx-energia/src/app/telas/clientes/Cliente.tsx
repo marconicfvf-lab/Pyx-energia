@@ -148,7 +148,9 @@ function Excluir({ cliente }: { cliente: ClienteDetalhe }) {
             : cliente.unidades.length === 1
               ? " e a unidade consumidora dele"
               : ` e as ${cliente.unidades.length} unidades consumidoras dele`
-        } saem do cadastro. Não dá para desfazer.`}
+        } saem do cadastro.${
+          cliente.leadId === null ? "" : " O lead de origem continua; se estava em Cliente ativo, volta para Assinatura."
+        } Não dá para desfazer.`}
         rotuloConfirmar="Excluir cliente"
         perigo
         exigirTexto={cliente.nome}

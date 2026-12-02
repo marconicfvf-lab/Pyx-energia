@@ -2,12 +2,10 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Plus, Search, Users } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
-  getGetClienteQueryKey,
   getListMembrosQueryKey,
-  useGetCliente,
   useListClientes,
   useListMembros,
-  type Cliente,
+  type ClienteDaLista,
 } from "@workspace/api-client-react";
 import {
   Botao,
@@ -31,15 +29,8 @@ import "./clientes.css";
 const ATRASO_DA_BUSCA_MS = 350;
 const TAMANHO_DO_BLOCO = 50;
 
-/** A lista não traz as unidades: a contagem vem da ficha de cada linha (a mesma consulta que a ficha usa). */
-function useNumeroDeUnidades(id: number): { texto: string; numero: number | null } {
-  const ficha = useGetCliente(id, { query: { queryKey: getGetClienteQueryKey(id), staleTime: 30_000 } });
-  if (ficha.data) return { texto: rotuloDeUnidades(ficha.data.unidades.length), numero: ficha.data.unidades.length };
-  return { texto: ficha.isError ? "—" : "…", numero: null };
-}
-
 interface LinhaProps {
-  cliente: Cliente;
+  cliente: ClienteDaLista;
   /** Só o administrador vê o nome do responsável (o vendedor só enxerga os clientes dele). */
   mostrarResponsavel: boolean;
   responsavel: string;
@@ -47,9 +38,8 @@ interface LinhaProps {
 
 function CartaoDeCliente({ cliente, mostrarResponsavel, responsavel }: LinhaProps) {
   const { perfil } = useSessao();
-  const unidades = useNumeroDeUnidades(cliente.id);
   const situacao = situacaoDoCliente(cliente.situacao);
-  const rodape = [mostrarResponsavel ? responsavel : null, unidades.texto].filter(Boolean).join(" · ");
+  const rodape = [mostrarResponsavel ? responsavel : null, rotuloDeUnidades(cliente.quantidadeDeUnidades)].filter(Boolean).join(" · ");
   return (
     <Link href={`/clientes/${cliente.id}`} className="cli-cartao">
       <div className="cli-cartao-topo">
@@ -64,7 +54,6 @@ function CartaoDeCliente({ cliente, mostrarResponsavel, responsavel }: LinhaProp
 
 function LinhaDaTabela({ cliente, mostrarResponsavel, responsavel }: LinhaProps) {
   const { perfil } = useSessao();
-  const unidades = useNumeroDeUnidades(cliente.id);
   const situacao = situacaoDoCliente(cliente.situacao);
   return (
     <tr>
@@ -78,7 +67,7 @@ function LinhaDaTabela({ cliente, mostrarResponsavel, responsavel }: LinhaProps)
         <Etiqueta tom={situacao.tom}>{situacao.rotulo}</Etiqueta>
       </td>
       {mostrarResponsavel && <td>{responsavel}</td>}
-      <td data-numero="">{unidades.numero ?? unidades.texto}</td>
+      <td data-numero="">{cliente.quantidadeDeUnidades}</td>
     </tr>
   );
 }
@@ -158,7 +147,7 @@ export default function Clientes({ titulo }: { titulo: string }) {
   const membros = useListMembros({ query: { queryKey: getListMembrosQueryKey(), enabled: administrador } });
   const filtrando = filtros.busca.trim() !== "" || filtros.situacao !== "todas";
 
-  const responsavelDe = (c: Cliente) =>
+  const responsavelDe = (c: ClienteDaLista) =>
     nomeDoResponsavel(c.responsavelMembroId, { perfil, membros: membros.data, nomeDoUsuario: usuario.nome });
 
   const clientes = lista.data ?? [];

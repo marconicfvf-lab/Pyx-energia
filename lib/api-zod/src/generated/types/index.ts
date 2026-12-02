@@ -21,6 +21,7 @@ export * from './campaignUpdate';
 export * from './chatMessageInput';
 export * from './chatMessageResponse';
 export * from './cliente';
+export * from './clienteDaLista';
 export * from './clienteDetalhe';
 export * from './clienteNovo';
 export * from './clienteSituacao';

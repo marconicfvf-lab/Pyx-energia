@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, asc, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, or, asc, sql, type SQL } from "drizzle-orm";
 import {
   auditar,
   clientesTable,
@@ -140,10 +140,12 @@ async function entidadeDoCliente(acesso: Acesso, tx: Tx, entidadeId: number | un
 
 // ---------- leitura ----------
 
+export type ClienteDaLista = Cliente & { quantidadeDeUnidades: number };
+
 export function listarClientes(
   acesso: Acesso,
   filtro: { search?: string; situacao?: SituacaoDoCliente },
-): Promise<Cliente[]> {
+): Promise<ClienteDaLista[]> {
   return acesso.run((tx) => {
     const condicoes: Array<SQL | undefined> = [eq(clientesTable.empresaId, acesso.empresaId)];
     const busca = filtro.search?.trim();
@@ -154,11 +156,20 @@ export function listarClientes(
       );
     }
     if (filtro.situacao) condicoes.push(eq(clientesTable.situacao, filtro.situacao));
+    // Uma consulta só: a contagem de unidades vem de uma subconsulta correlacionada, na mesma
+    // transação (as políticas de linha valem para as duas tabelas).
+    // Nomes qualificados à mão: o drizzle imprime as colunas sem a tabela dentro da subconsulta, e
+    // `id` viraria o da própria unidade.
+    const quantidadeDeUnidades = sql<number>`(
+      select count(*)::int from unidades_consumidoras u
+      where u.cliente_id = clientes.id and u.empresa_id = ${acesso.empresaId}
+    )`.as("quantidade_de_unidades");
     return tx
-      .select()
+      .select({ cliente: clientesTable, quantidadeDeUnidades })
       .from(clientesTable)
       .where(and(...condicoes))
-      .orderBy(desc(clientesTable.id));
+      .orderBy(desc(clientesTable.id))
+      .then((linhas) => linhas.map((l) => ({ ...l.cliente, quantidadeDeUnidades: l.quantidadeDeUnidades })));
   });
 }
 

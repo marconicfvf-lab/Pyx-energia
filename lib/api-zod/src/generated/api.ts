@@ -2028,6 +2028,10 @@ export const ListClientesQueryParams = zod.object({
   "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']).optional()
 })
 
+export const listClientesResponseTwoQuantidadeDeUnidadesMin = 0;
+
+
+
 export const ListClientesResponseItem = zod.object({
   "id": zod.number().int(),
   "tipoPessoa": zod.enum(['fisica', 'juridica']),
@@ -2043,7 +2047,9 @@ export const ListClientesResponseItem = zod.object({
   "consentimentoTexto": zod.string().nullable(),
   "criadoEm": zod.coerce.date(),
   "atualizadoEm": zod.coerce.date()
-})
+}).and(zod.object({
+  "quantidadeDeUnidades": zod.number().int().min(listClientesResponseTwoQuantidadeDeUnidadesMin)
+})).describe('A client as listed by GET /clientes (the Cliente fields plus how many consumer units it has)')
 export const ListClientesResponse = zod.array(ListClientesResponseItem)
 
 

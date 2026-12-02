@@ -22,6 +22,7 @@ import type {
 import type {
   BadRequestResponse,
   Cliente,
+  ClienteDaLista,
   ClienteDetalhe,
   ClienteNovo,
   ClienteUpdate,
@@ -81,9 +82,9 @@ export const getListClientesUrl = (params?: ListClientesParams,) => {
 /**
  * @summary List clients; a seller only sees the clients they are responsible for (administrators and sellers)
  */
-export const listClientes = async (params?: ListClientesParams, options?: Parameters<typeof customFetch>[1]): Promise<Cliente[]> => {
+export const listClientes = async (params?: ListClientesParams, options?: Parameters<typeof customFetch>[1]): Promise<ClienteDaLista[]> => {
 
-  return customFetch<Cliente[]>(getListClientesUrl(params),
+  return customFetch<ClienteDaLista[]>(getListClientesUrl(params),
   {
     ...options,
     method: 'GET'

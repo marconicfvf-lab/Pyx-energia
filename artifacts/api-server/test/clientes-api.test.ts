@@ -872,6 +872,52 @@ describe("outra empresa não altera nada", () => {
   });
 });
 
+describe("lista: quantidadeDeUnidades", () => {
+  it("0 para cliente sem unidades, 2 para cliente com duas; a ordem (mais novo primeiro) e os filtros continuam", async () => {
+    const { quem } = await empresaComLimite("lista-unidades", null);
+    const sem = (await quem().post("/api/clientes").send({ nome: "Sem Unidades Exemplo", cpfCnpj: cpfNovo() })).body;
+    const com = (await quem().post("/api/clientes").send({ nome: "Com Duas Exemplo", cpfCnpj: cpfNovo() })).body;
+    for (const numero of ["LU1", "LU2"]) {
+      const r = await quem().post(`/api/clientes/${com.id}/unidades`).send(novaUnidade({ numero: `${numero}-${com.id}` }));
+      expect(r.status).toBe(201);
+    }
+    // cliente de outra empresa com unidade: não entra na contagem de ninguém daqui
+    const alheio = await criarCliente({ nome: "Alheio Com Unidade" });
+    await criarUnidade(alheio.id);
+
+    const lista = await quem().get("/api/clientes");
+    expect(lista.status).toBe(200);
+    expect((lista.body as Linha[]).map((c) => [c.id, c.quantidadeDeUnidades])).toEqual([
+      [com.id, 2],
+      [sem.id, 0],
+    ]);
+    const filtrada = await quem().get("/api/clientes").query({ search: "duas" });
+    expect((filtrada.body as Linha[]).map((c) => [c.id, c.quantidadeDeUnidades])).toEqual([[com.id, 2]]);
+    // detalhe e criação continuam sem o campo da lista
+    expect((await quem().get(`/api/clientes/${com.id}`)).body.quantidadeDeUnidades).toBeUndefined();
+  });
+
+  it("vendedor: só os clientes dele, cada um com a sua contagem; excluir uma unidade baixa a contagem", async () => {
+    const a = await criarCliente({ nome: "Contagem V1 A", responsavelMembroId: membroV1 });
+    const b = await criarCliente({ nome: "Contagem V1 B", responsavelMembroId: membroV1 });
+    const doOutro = await criarCliente({ nome: "Contagem V2", responsavelMembroId: membroV2 });
+    const u1 = await criarUnidade(a.id);
+    await criarUnidade(a.id);
+    await criarUnidade(a.id);
+    await criarUnidade(doOutro.id);
+
+    const lista = (await vendedor1().get("/api/clientes")).body as Linha[];
+    const contagens = Object.fromEntries(lista.map((c) => [c.id, c.quantidadeDeUnidades]));
+    expect(contagens[a.id]).toBe(3);
+    expect(contagens[b.id]).toBe(0);
+    expect(contagens[doOutro.id]).toBeUndefined();
+
+    expect((await admin().delete(`/api/unidades/${u1.id}`)).status).toBe(204);
+    const depois = (await vendedor1().get("/api/clientes")).body as Linha[];
+    expect(depois.find((c) => c.id === a.id)?.quantidadeDeUnidades).toBe(2);
+  });
+});
+
 describe("vendedor responsável", () => {
   it("GET /clientes traz só os dele; GET /clientes/{id} traz as unidades; cliente de outro vendedor ou sem responsável: 404", async () => {
     const dele = await criarCliente({ nome: "Cliente Do Vendedor Um", responsavelMembroId: membroV1 });

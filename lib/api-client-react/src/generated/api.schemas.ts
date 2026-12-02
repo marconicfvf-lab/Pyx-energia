@@ -1349,6 +1349,14 @@ export interface Cliente {
   atualizadoEm: string;
 }
 
+/**
+ * A client as listed by GET /clientes (the Cliente fields plus how many consumer units it has)
+ */
+export type ClienteDaLista = Cliente & {
+  /** @minimum 0 */
+  quantidadeDeUnidades: number;
+};
+
 export interface UnidadeConsumidora {
   id: number;
   clienteId: number;

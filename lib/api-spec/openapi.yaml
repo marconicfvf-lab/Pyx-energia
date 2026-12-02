@@ -1172,7 +1172,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Cliente" }
+                items: { $ref: "#/components/schemas/ClienteDaLista" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2290,6 +2290,14 @@ components:
         consentimentoTexto: { type: ["string", "null"] }
         criadoEm: { type: string, format: date-time }
         atualizadoEm: { type: string, format: date-time }
+    ClienteDaLista:
+      description: A client as listed by GET /clientes (the Cliente fields plus how many consumer units it has)
+      allOf:
+        - $ref: "#/components/schemas/Cliente"
+        - type: object
+          required: [quantidadeDeUnidades]
+          properties:
+            quantidadeDeUnidades: { type: integer, minimum: 0 }
     ClienteDetalhe:
       allOf:
         - $ref: "#/components/schemas/Cliente"
