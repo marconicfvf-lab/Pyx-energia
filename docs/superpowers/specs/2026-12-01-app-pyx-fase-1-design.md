@@ -326,6 +326,24 @@ Escolhas feitas durante a construção da fase 1A (a fundação), pelos mesmos m
 21. Arquivos enviados por clientes só abrem dentro do painel se forem imagem comum ou PDF; os demais, inclusive SVG, baixam.
 22. As telas da fase 1A não foram conferidas em navegador, porque o painel exige chaves do Clerk que não existem no ambiente de construção. A conferência visual fica para a 1C, com o banco de homologação.
 
+Escolhas feitas durante a construção da fase 1B (cadastros e CRM no servidor):
+
+23. Envio de arquivo pelo painel (o vendedor anexar a conta de luz) fica para a fase 2/3, junto com o armazenamento de arquivos. Confirmado pelo dono em 02/12/2026. A regra de acesso já existe no banco; até lá as contas continuam chegando pelo WhatsApp.
+24. Catálogo de distribuidoras com as concessionárias do Brasil inteiro (pedido do dono em 02/12/2026): 57 linhas. Os nomes vêm da Wikipédia; as UFs de cada uma precisam ser conferidas com a ANEEL antes de publicar. As cooperativas permissionárias não entram na carga; o super administrador inclui e corrige distribuidoras pela plataforma.
+25. Regras do funil, confirmadas pelo dono: o administrador move o lead para qualquer etapa, inclusive para trás; perda exige motivo da lista da empresa; "Cliente ativo" exige cliente cadastrado; o lead vira cliente a partir de "Proposta enviada".
+26. O cliente só muda de situação por causa do lead nas transições que envolvem "Cliente ativo": entra → ativo; sai para etapa aberta → em adesão; sai para perdido → inativo; e na saída só se o cliente estiver ativo. Um "inativo" marcado à mão não é desfeito por mudança de etapa.
+27. O limite de clientes do plano vale em todos os caminhos que aumentam o número de clientes não inativos: cadastro, conversão do lead, reativação e mudança de etapa para "Cliente ativo".
+28. Excluir um lead apaga também as conversas e as mensagens dele, como diz a seção 6.7. O descadastro do telefone e os contatos de campanha ficam.
+29. Geradores e usinas só para o administrador; nem o robô lê margem e piso. O robô também não lê clientes. A fase que precisar reabre.
+30. Entidade faturadora com tipo "própria" ou "cooperativa" (em vez de "PYX"), uma própria por empresa. A de uma empresa nova nasce na primeira vez que o administrador abre a lista, porque a plataforma não tem acesso a tabelas de negócio.
+31. Na conversão, o cliente herda o responsável do lead só se ele ainda for membro ativo (administrador ou vendedor); senão nasce sem responsável.
+32. Contato repetido cadastrado por quem não vê o lead: a resposta não traz nenhum dado do lead e um aviso é aberto para o administrador, uma vez só.
+33. A etapa nova convive com a antiga até a contração, sincronizadas pelo banco; a origem do lead é classificada pelo banco a partir do valor original; a data da última movimentação é atualizada pelo banco. O vendedor não consegue alterar etapa, responsável, motivo de perda, origem nem a data de movimentação, mesmo gravando direto.
+34. O campo antigo de etapa continua no contrato da API até a 1C, só para as telas atuais compilarem. Com ele, a tela atual não marca lead como perdido (o servidor exige o motivo) e "qualificação", "documentos" e "ativação" não mudam nada. Nada disso vai ao ar antes das telas novas.
+35. O formulário público do site responde com um formato próprio, que não tem os campos internos do lead.
+36. O migrador desiste depois de 5 segundos esperando uma trava do banco (configurável), sem aplicar nada, para não enfileirar o sistema no ar.
+37. Os acertos de banco da revisão final entraram numa migração própria (`0007`), sem reescrever as anteriores.
+
 ## 8. O que o dono do projeto precisa fazer ou informar
 
 Nada disto impede começar a construir; tudo é necessário antes de publicar.
@@ -352,19 +370,7 @@ O passo a passo técnico da publicação está em `DEPLOY.md`, seção "Antes de
 
 ### Para a 1B (cadastros e CRM)
 
-Acertos herdados da 1A, para a primeira tarefa da 1B:
-
-- O tratador central de erros responde "erro interno" também para erros do cliente (corpo em formato inválido, corpo grande demais). Deve respeitar o código 4xx do próprio erro, sem registrar como falha.
-- O cabeçalho de isolamento (`Content-Security-Policy: sandbox`) nos arquivos de cliente pode impedir o PDF de abrir dentro do painel em alguns navegadores. Não enviar esse cabeçalho para PDF, manter para os demais tipos, e conferir em navegador na 1C.
-- Limite máximo de id também nas rotas de leads e documentos (hoje um id absurdo responde erro interno).
-
-Demais pontos:
-
-- Tabelas novas usam como padrão de `empresa_id` só a empresa do contexto, sem a queda provisória para a empresa padrão (a função de coluna já existe).
-- Acrescentar à lista de permissão da auditoria os campos novos que precisam aparecer com valor (margem, piso de spread, responsável, situação do cliente).
-- O funil de 6 etapas mexe nas etapas que o robô usa. Os fluxos do robô estão presos em testes desde a 1A; qualquer asserção que mudar precisa ser decisão consciente.
-- `GET /eu` só entrega as configurações da empresa ao administrador. A tela do vendedor vai precisar de um recorte (origens de lead, dias de lead parado).
-- Abrir a carteira do vendedor nas políticas do banco (hoje vendedor não lê nenhuma tabela de negócio).
+Feito. Os três acertos herdados da 1A e os cinco pontos desta lista foram resolvidos pelo plano `docs/superpowers/plans/2026-12-01-app-pyx-fase-1b-cadastros-e-crm.md`; as decisões estão nos itens 23 a 37 da seção 7.
 
 ### Para a 1C (telas e publicação)
 
@@ -383,6 +389,20 @@ Conexão e ambiente:
 - Migrar por conexão direta, não por pooler de transação.
 - Conferir que o esquema de produção é igual à migração-base antes de marcá-la como aplicada; a base foi gerada do código e nunca foi comparada com a produção.
 - Se o banco for Supabase: API de dados desligada para estas tabelas.
+
+Vindos da 1B:
+
+- **Bloqueio para a segunda empresa:** enquanto existir o índice único antigo de telefone, um telefone que pertence a lead de outra empresa responde "contato em atendimento" e não pode ser cadastrado, o que revela que o número existe em outra empresa. Só some com a contração. Considerar uma trava na plataforma que recuse criar a segunda empresa antes disso.
+- Na contração: remover do contrato da API o campo antigo `stage`, e do banco a coluna `stage`, as funções de conversão e o gatilho de sincronia.
+- Conferir com a ANEEL os nomes e as UFs das 57 distribuidoras e decidir sobre as permissionárias.
+- Auditoria da criação de lead pelo robô, pelo site e pelas campanhas (hoje só o cadastro manual é auditado; a seção 6.7 pede todos).
+- Trocar o responsável do lead não troca o responsável do cliente já convertido; decidir se a carteira do cliente acompanha.
+- Conferir a UF da usina e da unidade consumidora contra a UF da distribuidora.
+- O histórico do lead mostra ao vendedor o nome do responsável anterior ("Responsável alterado de ... para ...") e o identificador de quem escreveu cada nota; decidir o que o vendedor vê.
+- A classificação da origem usa as seis origens do sistema; se a empresa renomear uma origem na configuração, o filtro por origem não casa com os leads do robô e do site.
+- Telas novas: avisos de contato repetido, auditoria, responsável inativo em destaque na lista de leads.
+- Menores, anotados nas revisões: curingas `%` e `_` na busca de leads e de clientes; telefone do cliente sem normalização; mensagem de "margem e piso" quando o erro é energia livre maior que a geração; alteração sem mudança ainda grava auditoria; CNPJ da entidade faturadora sem unicidade; validação do responsável sem trava da linha do membro; `services/leads.ts` grande (separar leitura de comandos); lógica de atividades, tarefas e documentos ainda nas rotas; ajudante de teste `comoApp` repetido em três arquivos.
+- Aviso do Node nos testes da API ("client.query() already executing"): achar a origem.
 
 Telas e comportamento:
 
@@ -419,6 +439,7 @@ Presos em teste como estão hoje; nenhum foi corrigido, salvo indicação:
 
 - Fase 2: hoje o robô oferece até 40% na Altis; pela especificação, margem de 40 menos piso de 5 dá no máximo 35%. Precisa de decisão antes do cálculo da proposta.
 - Fase 2: vendedores precisarão ver a energia disponível por usina sem ver a margem.
+- Fase 2/3: rota de envio de arquivo pelo painel (conta de luz e documentos), direto para o armazenamento; a hospedagem atual limita o corpo da requisição a cerca de 4,5 MB.
 - Fase 3: links de arquivo com expiração quando os documentos saírem do banco para o armazenamento.
 - Fase 4: cofre de credenciais por empresa e limite de mensagens do plano.
 - Fase 4: número de WhatsApp por empresa (até lá só a empresa do canal envia); controle de mensagens repetidas do provedor e reprocessamento do que falhou, para o webhook poder recusar mensagens sem risco de resposta em dobro.

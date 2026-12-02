@@ -10,6 +10,30 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-01-app-pyx-fase-1-design.md`, seções 6.3 a 6.8, 6.12 e a lista "Para a 1B" da seção 10; e `SPEC-app-pyx.md`. Este plano é só servidor. As telas, os dados de exemplo, o roteiro e a contração do banco são do plano 1C.
 
+## Situação: executado
+
+As tarefas 1 a 8 foram implementadas e revisadas uma a uma, seguidas de uma revisão do conjunto e de uma onda de correções; a tarefa 9 (fechamento) atualizou o desenho e o `DEPLOY.md`. Onde a execução divergiu do texto das tarefas, vale esta tabela e o desenho atualizado (seção 7, itens 23 a 37).
+
+| Tarefa | O plano dizia | O que foi feito, e por quê |
+|---|---|---|
+| 1 | Todo erro com status 4xx vira resposta 4xx sem registro | Só os erros do leitor de corpo; um 4xx de outra origem (por exemplo do Clerk) continua 500 e registrado. |
+| 2 | Leitura de `clientes` para administrador, vendedor responsável e sistema | Sem o sistema: o robô não lê clientes (migração `0007`). |
+| 3 | Vendedor impedido de mudar etapa, responsável e motivo de perda | Também origem, valor original da origem e data de movimentação gravada direto (`0007`). |
+| 4 | Cliente ativo, em adesão ou inativo conforme a etapa do lead | Só nas transições que envolvem "Cliente ativo", e na saída só se o cliente estiver ativo. O limite do plano passou a valer também na entrada em "Cliente ativo". |
+| 5 | A resposta do formulário público devolve `etapa` | Não devolve: ganhou um formato próprio (`LeadDoSite`), sem campos internos. |
+| 6 | Excluir o lead deixa a conversa sem lead | Apaga conversas e mensagens do lead, como manda o desenho. |
+| 6 | Conversão do `stage` antigo | Feita pela função do banco, sem repetir o mapa no código. |
+| 6 | (não previsto) | Corpos estritos nas rotas novas; telefone repetido de lead visível responde com o id dele. |
+| 7 | Entidade própria criada junto com a empresa, pela plataforma | Criada na primeira listagem feita pelo administrador; uma por empresa, garantida por índice único. |
+| 7 | (não previsto) | Rotas da plataforma para incluir e corrigir distribuidoras. |
+| 8 | Teste de corrida com duas requisições | Testes de rajada no cadastro, na conversão, na reativação e no funil, porque dois pedidos não provavam a trava. |
+| 8 | Responsável do cliente copiado do lead | Só se ainda for membro ativo administrador ou vendedor. |
+| — | Duas migrações (`0005`, `0006`) | Três: `0007_acertos_da_revisao` com os acertos da revisão final. O migrador ganhou tempo máximo de espera por trava. |
+
+Arquivos além dos previstos: `services/acompanhamento.ts`, `services/limiteDeClientes.ts`, `services/publicLead.ts` (veio do `main`), `test/documentos-de-teste.ts`, `lib/db/migrations/0007_acertos_da_revisao.sql`.
+
+O que ficou para a 1C está na seção 10 do desenho.
+
 ## Decisões deste plano
 
 Tomadas ao escrever o plano, onde o desenho deixava em aberto. O dono confirmou em 02/12/2026 as decisões 7 (envio de arquivo adiado) e as regras do funil da tarefa 4, e pediu o catálogo de distribuidoras do Brasil inteiro (decisão 11). As demais ele pode rever.

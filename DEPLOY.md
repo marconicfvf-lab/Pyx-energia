@@ -119,6 +119,13 @@ Cada arquivo roda em uma transação: se uma instrução falha, nada daquele arq
 fica no banco. `--marcar-base` falha se a tabela `leads` não existir ou se já
 houver migração registrada.
 
+Cada migração espera no máximo `MIGRAR_LOCK_TIMEOUT` (padrão `5s`; aceita
+valores como `500ms`, `10s`, `1min`) por uma trava do banco. Se o tempo estoura,
+o executor para com a mensagem de qual migração não conseguiu a trava, e nada
+daquele arquivo é aplicado nem registrado. É de propósito: uma migração parada
+esperando trava deixaria todas as requisições do sistema no ar enfileiradas
+atrás dela. Rode em horário de pouco movimento e, se estourar, rode de novo.
+
 Migrações em produção são manuais e só com autorização do dono do projeto. O
 deploy e o `post-merge` não rodam migração.
 
@@ -142,7 +149,7 @@ segurança por linha) e a API passa a exigir esse esquema. Na ordem:
 5. **Conexão direta para migrar**, não um pooler em modo transação (como o
    PgBouncer na porta de transação do Supabase): cada arquivo roda numa
    transação e o executor usa trava consultiva de sessão.
-6. **Migrar ANTES de publicar o código.** Sem a migração `0006_funil_e_carteira`
+6. **Migrar ANTES de publicar o código.** Sem a migração `0007_acertos_da_revisao`
    registrada (ou sem o papel da API conseguir assumir `app_pyx` e
    `plataforma_pyx`), toda rota `/api` responde `503` (exceto `/api/healthz`); o webhook do WhatsApp
    responde `200` e não processa a mensagem.
@@ -154,6 +161,39 @@ segurança por linha) e a API passa a exigir esse esquema. Na ordem:
 9. **Se o banco for Supabase**, desligar a API de dados (PostgREST) para estas
    tabelas ou para o esquema `public`: a segurança por linha da fase 1 é feita
    para os papéis da API, não para os papéis `anon`/`authenticated` do Supabase.
+
+### As migrações da fase 1
+
+`0001` a `0004` (empresas, identidade, auditoria, segurança por linha), `0005`
+(cadastros), `0006` (funil de 6 etapas, origem, carteira do vendedor) e `0007`
+(acertos da revisão) são todas de expansão: o código que está hoje no `main`
+continua funcionando sobre o banco migrado. Rodam juntas, na ordem, antes de
+publicar o código novo. A contração (remover a coluna antiga de etapa, os
+índices únicos antigos e forçar a segurança por linha) é uma migração à parte,
+feita depois de o código novo estar no ar.
+
+### Se for preciso voltar à versão anterior
+
+Entre a migração e a contração, voltar é republicar a versão anterior do código;
+o banco migrado serve às duas. Um cuidado, se o código novo já tiver sido usado:
+ele grava no histórico do lead um tipo de registro (`mudanca_responsavel`) que o
+código antigo não conhece, e as telas de detalhe e de histórico desses leads
+responderiam erro. Antes de republicar, como dono das tabelas:
+
+```sql
+UPDATE activities SET type = 'nota' WHERE type = 'mudanca_responsavel';
+```
+
+O texto do registro ("Responsável alterado de ... para ...") é mantido; só o
+tipo passa a ser nota.
+
+### Segunda empresa só depois da contração
+
+Enquanto existirem os índices únicos antigos (telefone do lead, conversa por
+canal e contato, descadastro por telefone), um mesmo telefone não pode estar em
+duas empresas: a segunda recebe "contato em atendimento" e não consegue
+cadastrar, o que também revela que o número existe em outra empresa. Não criar
+uma segunda empresa de verdade antes da migração de contração.
 
 ## Testes com Postgres local
 
