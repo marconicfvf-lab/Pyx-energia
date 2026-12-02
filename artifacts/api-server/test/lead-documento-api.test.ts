@@ -57,11 +57,16 @@ describe("documento do lead para quem não é administrador", () => {
     expect(ficha.status).toBe(200);
     expect(ficha.body.cpfCnpj).toBe(CPF_MASCARADO);
 
-    // Os três primeiros e os dois últimos dígitos não aparecem em nenhum campo da resposta.
+    // O documento inteiro não aparece em nenhum campo da resposta, nem só com os dígitos
+    // nem pontuado. (Procurar pedaços de dois ou três dígitos soltos falha ao acaso: eles
+    // aparecem em datas e identificadores.)
+    const pontuado = `${CPF.slice(0, 3)}.${CPF.slice(3, 6)}.${CPF.slice(6, 9)}-${CPF.slice(9)}`;
     for (const corpo of [JSON.stringify(lista.body), JSON.stringify(ficha.body)]) {
       expect(corpo).not.toContain(CPF);
-      expect(corpo).not.toContain(CPF.slice(0, 3));
-      expect(corpo).not.toContain(CPF.slice(9));
+      expect(corpo).not.toContain(pontuado);
+      // Os dígitos escondidos não sobram em volta da máscara, em nenhum campo.
+      expect(corpo).not.toMatch(new RegExp(`${CPF.slice(0, 3)}\\D?${CPF.slice(3, 6)}\\D?${CPF.slice(6, 9)}`));
+      expect(corpo).not.toMatch(new RegExp(`${CPF.slice(6, 9)}\\D?${CPF.slice(9)}(?!\\d)`));
     }
   });
 
