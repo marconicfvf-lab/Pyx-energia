@@ -71,6 +71,14 @@ describe("lerValorEmReais", () => {
     assert.equal(lerValorEmReais("12.5"), 12.5);
   });
 
+  it("zero à esquerda é inválido (\"0.500\" não é 500); 0,5, 0 e 1.000 continuam valendo", () => {
+    for (const texto of ["0.500", "00.500", "0.050", "0500", "R$ 0.500"]) assert.equal(lerValorEmReais(texto), null, texto);
+    assert.equal(lerValorEmReais("0,5"), 0.5);
+    assert.equal(lerValorEmReais("0"), 0);
+    assert.equal(lerValorEmReais("1.000"), 1000);
+    assert.equal(lerValorEmReais("1.250,5"), 1250.5);
+  });
+
   it("texto que não é valor, negativo e três decimais são inválidos (null)", () => {
     assert.equal(lerValorEmReais("abc"), null);
     assert.equal(lerValorEmReais("-10"), null);

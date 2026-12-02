@@ -1,7 +1,7 @@
 // Limites e regras de margem e piso de spread das telas de geradores e usinas. Arquivo puro (sem
 // React): testado com `node --test`.
 import { percentual } from "../../lib/formato.ts";
-import { lerNumeroBr, mensagemDoNumero } from "./numeros.ts";
+import { lerNumeroBr, mensagemDoNumero } from "../../lib/numeroBr.ts";
 
 /**
  * Os limites do cadastro, num lugar só. Vêm do banco, que é quem recusa de verdade:

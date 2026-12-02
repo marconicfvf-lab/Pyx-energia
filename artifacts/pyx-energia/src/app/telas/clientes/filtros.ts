@@ -1,5 +1,5 @@
 // Os filtros da lista de clientes, guardados na URL (`?busca=maria&situacao=ativo`): o botão
-// "voltar" do celular devolve a mesma lista. Arquivo puro (sem React): testado com `node --test`.
+// "voltar" do celular devolve a mesma lista. CPF/CNPJ inteiro digitado na busca não vai para a URL. Arquivo puro (sem React): testado com `node --test`.
 import type { ClienteSituacao, ListClientesParams } from "@workspace/api-client-react";
 
 export type FiltroDeSituacao = ClienteSituacao | "todas";
@@ -25,10 +25,24 @@ export function lerFiltros(search: string): Filtros {
   };
 }
 
-/** A query string dos filtros (com `?`), só com o que difere do padrão; vazia se tudo é padrão. */
+/**
+ * A busca é um CPF ou CNPJ inteiro: só dígitos e pontuação, com 11 ou 14 dígitos. Esse valor não
+ * vai para a URL (que fica no histórico do navegador); vive só no estado da tela.
+ */
+export function buscaEhDocumento(busca: string): boolean {
+  const texto = busca.trim();
+  if (!/^[\d.\-/\s]+$/.test(texto)) return false;
+  const digitos = texto.replace(/\D/g, "").length;
+  return digitos === 11 || digitos === 14;
+}
+
+/**
+ * A query string dos filtros (com `?`), só com o que difere do padrão; vazia se tudo é padrão. A
+ * busca por CPF/CNPJ inteiro fica de fora (dado pessoal no histórico do navegador).
+ */
 export function escreverFiltros(f: Filtros): string {
   const params = new URLSearchParams();
-  if (f.busca) params.set("busca", f.busca);
+  if (f.busca && !buscaEhDocumento(f.busca)) params.set("busca", f.busca);
   if (f.situacao !== "todas") params.set("situacao", f.situacao);
   const texto = params.toString();
   return texto ? `?${texto}` : "";

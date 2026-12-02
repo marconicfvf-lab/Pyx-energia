@@ -12,7 +12,7 @@ import {
   mensagemDoGeradorAbaixoDaUsina,
   mensagemDoPisoAcimaDaMargem,
 } from "./margens.ts";
-import { textoDoNumero } from "./numeros.ts";
+import { textoDoNumero } from "../../lib/numeroBr.ts";
 
 export interface CamposDoGerador {
   nome: string;

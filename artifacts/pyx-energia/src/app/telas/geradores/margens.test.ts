@@ -44,6 +44,16 @@ describe("lerPercentual", () => {
     assert.equal(lido("101"), "O valor não pode passar de 100%.");
     assert.equal(lido(""), "Informe um valor.");
   });
+
+  it("recusa \"0.050\" (não é 50%) e os outros zeros à esquerda; aceita 0,5 e 0", () => {
+    for (const texto of ["0.500", "00.500", "0.050", "0500"]) {
+      const r = lerPercentual(texto);
+      assert.equal(r.ok, false, texto);
+      assert.match(r.ok ? "" : r.erro, /zero/, texto);
+    }
+    assert.equal(lido("0,5"), 0.5);
+    assert.equal(lido("0"), 0);
+  });
 });
 
 describe("efetivo", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { lerNumeroBr, mensagemDoNumero, textoDoNumero } from "./numeros.ts";
+import { lerNumeroBr, mensagemDoNumero, textoDoNumero } from "./numeroBr.ts";
 
 const valor = (texto: string, casas = 2) => {
   const lido = lerNumeroBr(texto, casas);
@@ -28,6 +28,20 @@ describe("lerNumeroBr", () => {
     for (const texto of ["abc", "30a", "30.5", "1.25.0", "12.34,5", "1,2,3", "30,", ",5", "--1", "1e3"]) {
       assert.equal(valor(texto), "formato", texto);
     }
+  });
+
+  it("recusa zero à esquerda (\"0.500\" não é 500 nem meio), com frase em português", () => {
+    for (const texto of ["0.500", "00.500", "0.050", "0500", "05", "00", "00,5"]) {
+      assert.equal(valor(texto, 2), "zero", texto);
+    }
+    assert.match(mensagemDoNumero("zero"), /zero/);
+  });
+
+  it("continua aceitando 0,5, 0, 1.000 e 1.250,5", () => {
+    assert.equal(valor("0,5"), 0.5);
+    assert.equal(valor("0"), 0);
+    assert.equal(valor("1.000", 0), 1000);
+    assert.equal(valor("1.250,5"), 1250.5);
   });
 
   it("recusa vazio e negativo", () => {

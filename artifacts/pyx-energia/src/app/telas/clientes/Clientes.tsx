@@ -22,7 +22,7 @@ import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
 import { nomeDoResponsavel, rotuloDeUnidades, situacaoDoCliente } from "./apresentacao";
 import { documentoParaExibir } from "./documento";
-import { escreverFiltros, lerFiltros, parametrosDaConsulta, type Filtros } from "./filtros";
+import { buscaEhDocumento, escreverFiltros, lerFiltros, parametrosDaConsulta, type Filtros } from "./filtros";
 import { FormularioDeCliente } from "./FormularioDeCliente";
 import "./clientes.css";
 
@@ -137,10 +137,18 @@ export default function Clientes({ titulo }: { titulo: string }) {
   const [novoAberto, setNovoAberto] = useState(false);
   const [limite, setLimite] = useState(TAMANHO_DO_BLOCO);
 
-  const filtros = useMemo(() => lerFiltros(search), [search]);
+  // CPF/CNPJ inteiro na busca fica só aqui, no estado da tela: não vai para a URL (histórico).
+  const [buscaDeDocumento, setBuscaDeDocumento] = useState<string | null>(null);
+  const daUrl = useMemo(() => lerFiltros(search), [search]);
+  const filtros = useMemo(
+    () => (buscaDeDocumento !== null ? { ...daUrl, busca: buscaDeDocumento } : daUrl),
+    [daUrl, buscaDeDocumento],
+  );
   const mudar = (parcial: Partial<Filtros>) => {
     setLimite(TAMANHO_DO_BLOCO);
-    navegar(`/clientes${escreverFiltros({ ...filtros, ...parcial })}`, { replace: true });
+    const novos = { ...filtros, ...parcial };
+    setBuscaDeDocumento(buscaEhDocumento(novos.busca) ? novos.busca : null);
+    navegar(`/clientes${escreverFiltros(novos)}`, { replace: true });
   };
 
   const lista = useListClientes(parametrosDaConsulta(filtros));

@@ -2,6 +2,7 @@
 // antes de enviar (o servidor confere de novo; aqui só se evita a ida e volta com dados que ele
 // recusaria por forma). Arquivo puro (sem React): testado com `node --test`.
 import type { LeadCadastro } from "@workspace/api-client-react";
+import { lerNumeroBr } from "../../lib/numeroBr.ts";
 
 export interface CamposDoCadastro {
   nome: string;
@@ -45,23 +46,18 @@ export function telefoneParaEnviar(texto: string): string {
 }
 
 /**
- * Valor em reais como se digita no Brasil: `1.234,56`, `1234,56`, `R$ 850`. Também aceita ponto
- * decimal (`1234.56`). Vazio dá `undefined` (sem valor); o que não for valor dá `null`.
+ * Valor em reais como se digita no Brasil: `1.234,56`, `1234,56`, `R$ 850`, com a mesma regra de
+ * número do app inteiro (`lib/numeroBr.ts`: ponto só de milhar, sem zero à esquerda — "0.500" não
+ * é 500). Também aceita ponto decimal com até 2 casas (`1234.56`, teclado em outro idioma). Vazio
+ * dá `undefined` (sem valor); o que não for valor dá `null`.
  */
 export function lerValorEmReais(texto: string): number | null | undefined {
   const limpo = texto.replace(/R\$/gi, "").replace(/\s/g, "");
   if (limpo === "") return undefined;
-  let numero: string;
-  if (limpo.includes(",")) {
-    if (limpo.split(",").length > 2) return null;
-    numero = limpo.replace(/\./g, "").replace(",", ".");
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) {
-    numero = limpo.replace(/\./g, "");
-  } else {
-    numero = limpo;
-  }
-  if (!/^\d+(\.\d{1,2})?$/.test(numero)) return null;
-  return Math.round(Number(numero) * 100) / 100;
+  const lido = lerNumeroBr(limpo, 2);
+  if (lido.ok) return Math.round(lido.valor * 100) / 100;
+  if (lido.motivo === "formato" && /^[1-9]\d*\.\d{1,2}$/.test(limpo)) return Number(limpo);
+  return null;
 }
 
 export interface ContextoDoCadastro {
