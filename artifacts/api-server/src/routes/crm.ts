@@ -29,6 +29,7 @@ import {
 import { requireAuth } from "../middlewares/requireAuth";
 import { flagHighValueLead } from "../services/highValue";
 import { normalizePhone } from "../services/phone";
+import { publicLeadResponse } from "../services/publicLead";
 
 const router: IRouter = Router();
 const LGPD_CONSENT =
@@ -128,19 +129,9 @@ router.post("/leads", async (req, res): Promise<void> => {
       [lead] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
     }
   }
-  if (lead) await flagHighValueLead(lead);
-  // Never echo pre-existing identity data back to an anonymous visitor: the
-  // response carries only what this submission itself provided.
-  const safeLead = {
-    ...lead,
-    name: fields.name,
-    cpfCnpj: fields.cpfCnpj ?? null,
-    customerType: fields.customerType,
-    state: fields.state,
-    city: fields.city,
-    averageBill: fields.averageBill,
-  };
-  res.status(201).json(CreateLeadResponse.parse(safeLead));
+  if (!lead) throw new Error("Lead do site não foi gravado");
+  await flagHighValueLead(lead);
+  res.status(201).json(CreateLeadResponse.parse(publicLeadResponse(lead.id, phone, parsed.data, new Date())));
 });
 
 router.use(requireAuth);
