@@ -91,13 +91,18 @@ export const CreateLeadResponse = zod.object({
   "updatedAt": zod.coerce.date(),
   "nextFollowUpAt": zod.coerce.date().nullish(),
   "notes": zod.string().nullish()
-})
+}).describe('What the public site form gets back. It never carries internal fields.')
 
 
 /**
  * @summary List leads
  */
 export const listLeadsQueryMinBillMin = 0;
+
+export const listLeadsQueryResponsavelMembroIdMin = 0;
+export const listLeadsQueryResponsavelMembroIdMax = 2147483647;
+
+export const listLeadsQueryOrigemMax = 80;
 
 
 
@@ -106,7 +111,10 @@ export const ListLeadsQueryParams = zod.object({
   "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).optional(),
   "state": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']).optional(),
   "customerType": zod.enum(['CPF', 'CNPJ']).optional(),
-  "minBill": zod.coerce.number().min(listLeadsQueryMinBillMin).optional()
+  "minBill": zod.coerce.number().min(listLeadsQueryMinBillMin).optional(),
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']).optional(),
+  "responsavelMembroId": zod.coerce.number().int().min(listLeadsQueryResponsavelMembroIdMin).max(listLeadsQueryResponsavelMembroIdMax).optional().describe('Member id of the owner; `0` lists the leads without an owner.'),
+  "origem": zod.coerce.string().min(1).max(listLeadsQueryOrigemMax).optional()
 })
 
 export const ListLeadsResponseItem = zod.object({
@@ -125,8 +133,22 @@ export const ListLeadsResponseItem = zod.object({
   "averageBill": zod.number().nullish(),
   "estimatedMonthlySavings": zod.number().nullish(),
   "estimatedAnnualSavings": zod.number().nullish(),
-  "source": zod.string(),
-  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']),
+  "source": zod.string().describe('Use `origemDetalhe`.'),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).describe('Use `etapa`.'),
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']),
+  "origem": zod.string(),
+  "origemDetalhe": zod.string().describe('The raw attribution label (same as the legacy `source`).'),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "responsavelNome": zod.string().nullable(),
+  "ultimaMovimentacaoEm": zod.coerce.date(),
+  "diasParado": zod.number().int().nullable().describe('Whole days without movement; null when the lead is not stalled (or is closed).'),
+  "motivoPerda": zod.string().nullable(),
+  "observacaoPerda": zod.string().nullable(),
+  "clienteId": zod.number().int().nullable(),
+  "proximaAcao": zod.union([zod.object({
+  "titulo": zod.string(),
+  "em": zod.coerce.date()
+}),zod.null()]),
   "consentAt": zod.coerce.date().nullish(),
   "consentText": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
@@ -135,6 +157,108 @@ export const ListLeadsResponseItem = zod.object({
   "notes": zod.string().nullish()
 })
 export const ListLeadsResponse = zod.array(ListLeadsResponseItem)
+
+
+/**
+ * @summary Lead counts by stage, stalled and without owner (limited to the caller's portfolio)
+ */
+export const GetLeadsResumoResponse = zod.object({
+  "porEtapa": zod.object({
+  "novo_lead": zod.number().int(),
+  "fatura_recebida": zod.number().int(),
+  "proposta_enviada": zod.number().int(),
+  "assinatura": zod.number().int(),
+  "cliente_ativo": zod.number().int(),
+  "perdido": zod.number().int()
+}),
+  "parados": zod.number().int(),
+  "semResponsavel": zod.number().int()
+})
+
+
+/**
+ * A salesperson's lead always has origin `vendedor` and the salesperson as owner. An administrator must send an `origem` from the company list.
+ * @summary Register a lead by hand (administrators and salespeople)
+ */
+export const cadastrarLeadBodyNameMin = 2;
+export const cadastrarLeadBodyNameMax = 200;
+
+export const cadastrarLeadBodyPhoneMin = 8;
+export const cadastrarLeadBodyPhoneMax = 40;
+
+export const cadastrarLeadBodyOrigemMax = 80;
+
+export const cadastrarLeadBodyCpfCnpjMin = 5;
+export const cadastrarLeadBodyCpfCnpjMax = 30;
+
+export const cadastrarLeadBodyCompanyMin = 2;
+export const cadastrarLeadBodyCompanyMax = 200;
+
+export const cadastrarLeadBodyCityMin = 2;
+export const cadastrarLeadBodyCityMax = 120;
+
+export const cadastrarLeadBodyDistributorMin = 2;
+export const cadastrarLeadBodyDistributorMax = 120;
+
+export const cadastrarLeadBodyAverageBillMin = 0;
+
+export const cadastrarLeadBodyNotesMax = 5000;
+
+
+
+export const CadastrarLeadBody = zod.object({
+  "name": zod.string().min(cadastrarLeadBodyNameMin).max(cadastrarLeadBodyNameMax),
+  "phone": zod.string().min(cadastrarLeadBodyPhoneMin).max(cadastrarLeadBodyPhoneMax),
+  "origem": zod.string().min(1).max(cadastrarLeadBodyOrigemMax).optional(),
+  "customerType": zod.enum(['CPF', 'CNPJ']).optional(),
+  "cpfCnpj": zod.string().min(cadastrarLeadBodyCpfCnpjMin).max(cadastrarLeadBodyCpfCnpjMax).optional(),
+  "company": zod.string().min(cadastrarLeadBodyCompanyMin).max(cadastrarLeadBodyCompanyMax).optional(),
+  "state": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']).optional(),
+  "city": zod.string().min(cadastrarLeadBodyCityMin).max(cadastrarLeadBodyCityMax).optional(),
+  "distributor": zod.string().min(cadastrarLeadBodyDistributorMin).max(cadastrarLeadBodyDistributorMax).optional(),
+  "averageBill": zod.number().min(cadastrarLeadBodyAverageBillMin).optional(),
+  "notes": zod.string().max(cadastrarLeadBodyNotesMax).optional()
+})
+
+export const CadastrarLeadResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "customerType": zod.union([zod.enum(['CPF', 'CNPJ']),zod.null()]).optional(),
+  "cpfCnpj": zod.string().nullish(),
+  "company": zod.string().nullish(),
+  "jobTitle": zod.string().nullish(),
+  "segment": zod.union([zod.enum(['farmacia', 'clinica', 'mercado', 'outro']),zod.null()]).optional(),
+  "unitCount": zod.number().int().nullish(),
+  "state": zod.union([zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),zod.null()]).optional(),
+  "city": zod.string().nullish(),
+  "distributor": zod.string().nullish(),
+  "averageBill": zod.number().nullish(),
+  "estimatedMonthlySavings": zod.number().nullish(),
+  "estimatedAnnualSavings": zod.number().nullish(),
+  "source": zod.string().describe('Use `origemDetalhe`.'),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).describe('Use `etapa`.'),
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']),
+  "origem": zod.string(),
+  "origemDetalhe": zod.string().describe('The raw attribution label (same as the legacy `source`).'),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "responsavelNome": zod.string().nullable(),
+  "ultimaMovimentacaoEm": zod.coerce.date(),
+  "diasParado": zod.number().int().nullable().describe('Whole days without movement; null when the lead is not stalled (or is closed).'),
+  "motivoPerda": zod.string().nullable(),
+  "observacaoPerda": zod.string().nullable(),
+  "clienteId": zod.number().int().nullable(),
+  "proximaAcao": zod.union([zod.object({
+  "titulo": zod.string(),
+  "em": zod.coerce.date()
+}),zod.null()]),
+  "consentAt": zod.coerce.date().nullish(),
+  "consentText": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "nextFollowUpAt": zod.coerce.date().nullish(),
+  "notes": zod.string().nullish()
+})
 
 
 /**
@@ -164,8 +288,22 @@ export const GetLeadResponse = zod.object({
   "averageBill": zod.number().nullish(),
   "estimatedMonthlySavings": zod.number().nullish(),
   "estimatedAnnualSavings": zod.number().nullish(),
-  "source": zod.string(),
-  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']),
+  "source": zod.string().describe('Use `origemDetalhe`.'),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).describe('Use `etapa`.'),
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']),
+  "origem": zod.string(),
+  "origemDetalhe": zod.string().describe('The raw attribution label (same as the legacy `source`).'),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "responsavelNome": zod.string().nullable(),
+  "ultimaMovimentacaoEm": zod.coerce.date(),
+  "diasParado": zod.number().int().nullable().describe('Whole days without movement; null when the lead is not stalled (or is closed).'),
+  "motivoPerda": zod.string().nullable(),
+  "observacaoPerda": zod.string().nullable(),
+  "clienteId": zod.number().int().nullable(),
+  "proximaAcao": zod.union([zod.object({
+  "titulo": zod.string(),
+  "em": zod.coerce.date()
+}),zod.null()]),
   "consentAt": zod.coerce.date().nullish(),
   "consentText": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
@@ -176,7 +314,7 @@ export const GetLeadResponse = zod.object({
   "activities": zod.array(zod.object({
   "id": zod.number().int(),
   "leadId": zod.number().int(),
-  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email', 'mudanca_etapa']),
+  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email', 'mudanca_etapa', 'mudanca_responsavel']),
   "content": zod.string(),
   "authorId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
@@ -196,7 +334,7 @@ export const GetLeadResponse = zod.object({
 
 
 /**
- * @summary Update lead fields or funnel stage
+ * @summary Update lead contact data (the legacy `stage` is administrators only)
  */
 export const updateLeadPathIdMax = 2147483647;
 
@@ -207,15 +345,34 @@ export const UpdateLeadParams = zod.object({
 })
 
 export const updateLeadBodyNameMin = 2;
+export const updateLeadBodyNameMax = 200;
 
 export const updateLeadBodyPhoneMin = 8;
+export const updateLeadBodyPhoneMax = 40;
+
+export const updateLeadBodyCpfCnpjMax = 30;
+
+export const updateLeadBodyCompanyMax = 200;
+
+export const updateLeadBodyCityMax = 120;
+
+export const updateLeadBodyDistributorMax = 120;
+
+export const updateLeadBodyAverageBillMin = 0;
 
 
 
 export const UpdateLeadBody = zod.object({
-  "name": zod.string().min(updateLeadBodyNameMin).optional(),
-  "phone": zod.string().min(updateLeadBodyPhoneMin).optional(),
-  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).optional(),
+  "name": zod.string().min(updateLeadBodyNameMin).max(updateLeadBodyNameMax).optional(),
+  "phone": zod.string().min(updateLeadBodyPhoneMin).max(updateLeadBodyPhoneMax).optional(),
+  "customerType": zod.union([zod.enum(['CPF', 'CNPJ']),zod.null()]).optional(),
+  "cpfCnpj": zod.string().max(updateLeadBodyCpfCnpjMax).nullish(),
+  "company": zod.string().max(updateLeadBodyCompanyMax).nullish(),
+  "state": zod.union([zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),zod.null()]).optional(),
+  "city": zod.string().max(updateLeadBodyCityMax).nullish(),
+  "distributor": zod.string().max(updateLeadBodyDistributorMax).nullish(),
+  "averageBill": zod.number().min(updateLeadBodyAverageBillMin).nullish(),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).optional().describe('Legacy funnel stage; administrators only. Converted to the new stage.'),
   "nextFollowUpAt": zod.coerce.date().nullish(),
   "notes": zod.string().nullish()
 })
@@ -236,8 +393,22 @@ export const UpdateLeadResponse = zod.object({
   "averageBill": zod.number().nullish(),
   "estimatedMonthlySavings": zod.number().nullish(),
   "estimatedAnnualSavings": zod.number().nullish(),
-  "source": zod.string(),
-  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']),
+  "source": zod.string().describe('Use `origemDetalhe`.'),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).describe('Use `etapa`.'),
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']),
+  "origem": zod.string(),
+  "origemDetalhe": zod.string().describe('The raw attribution label (same as the legacy `source`).'),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "responsavelNome": zod.string().nullable(),
+  "ultimaMovimentacaoEm": zod.coerce.date(),
+  "diasParado": zod.number().int().nullable().describe('Whole days without movement; null when the lead is not stalled (or is closed).'),
+  "motivoPerda": zod.string().nullable(),
+  "observacaoPerda": zod.string().nullable(),
+  "clienteId": zod.number().int().nullable(),
+  "proximaAcao": zod.union([zod.object({
+  "titulo": zod.string(),
+  "em": zod.coerce.date()
+}),zod.null()]),
   "consentAt": zod.coerce.date().nullish(),
   "consentText": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
@@ -245,6 +416,214 @@ export const UpdateLeadResponse = zod.object({
   "nextFollowUpAt": zod.coerce.date().nullish(),
   "notes": zod.string().nullish()
 })
+
+
+/**
+ * @summary Delete a lead (administrators only)
+ */
+export const excluirLeadPathIdMax = 2147483647;
+
+
+
+export const ExcluirLeadParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(excluirLeadPathIdMax)
+})
+
+export const ExcluirLeadResponse = zod.void()
+
+
+/**
+ * @summary Move a lead to another funnel stage (administrators only)
+ */
+export const mudarEtapaDoLeadPathIdMax = 2147483647;
+
+
+
+export const MudarEtapaDoLeadParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(mudarEtapaDoLeadPathIdMax)
+})
+
+export const mudarEtapaDoLeadBodyMotivoPerdaMax = 80;
+
+export const mudarEtapaDoLeadBodyObservacaoPerdaMax = 2000;
+
+
+
+export const MudarEtapaDoLeadBody = zod.object({
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']),
+  "motivoPerda": zod.string().max(mudarEtapaDoLeadBodyMotivoPerdaMax).optional(),
+  "observacaoPerda": zod.string().max(mudarEtapaDoLeadBodyObservacaoPerdaMax).optional()
+})
+
+export const MudarEtapaDoLeadResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "customerType": zod.union([zod.enum(['CPF', 'CNPJ']),zod.null()]).optional(),
+  "cpfCnpj": zod.string().nullish(),
+  "company": zod.string().nullish(),
+  "jobTitle": zod.string().nullish(),
+  "segment": zod.union([zod.enum(['farmacia', 'clinica', 'mercado', 'outro']),zod.null()]).optional(),
+  "unitCount": zod.number().int().nullish(),
+  "state": zod.union([zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),zod.null()]).optional(),
+  "city": zod.string().nullish(),
+  "distributor": zod.string().nullish(),
+  "averageBill": zod.number().nullish(),
+  "estimatedMonthlySavings": zod.number().nullish(),
+  "estimatedAnnualSavings": zod.number().nullish(),
+  "source": zod.string().describe('Use `origemDetalhe`.'),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).describe('Use `etapa`.'),
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']),
+  "origem": zod.string(),
+  "origemDetalhe": zod.string().describe('The raw attribution label (same as the legacy `source`).'),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "responsavelNome": zod.string().nullable(),
+  "ultimaMovimentacaoEm": zod.coerce.date(),
+  "diasParado": zod.number().int().nullable().describe('Whole days without movement; null when the lead is not stalled (or is closed).'),
+  "motivoPerda": zod.string().nullable(),
+  "observacaoPerda": zod.string().nullable(),
+  "clienteId": zod.number().int().nullable(),
+  "proximaAcao": zod.union([zod.object({
+  "titulo": zod.string(),
+  "em": zod.coerce.date()
+}),zod.null()]),
+  "consentAt": zod.coerce.date().nullish(),
+  "consentText": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "nextFollowUpAt": zod.coerce.date().nullish(),
+  "notes": zod.string().nullish()
+})
+
+
+/**
+ * @summary Set or clear the lead owner (administrators only)
+ */
+export const definirResponsavelDoLeadPathIdMax = 2147483647;
+
+
+
+export const DefinirResponsavelDoLeadParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(definirResponsavelDoLeadPathIdMax)
+})
+
+export const definirResponsavelDoLeadBodyMembroIdMax = 2147483647;
+
+
+
+export const DefinirResponsavelDoLeadBody = zod.object({
+  "membroId": zod.number().int().min(1).max(definirResponsavelDoLeadBodyMembroIdMax).nullable()
+})
+
+export const DefinirResponsavelDoLeadResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "customerType": zod.union([zod.enum(['CPF', 'CNPJ']),zod.null()]).optional(),
+  "cpfCnpj": zod.string().nullish(),
+  "company": zod.string().nullish(),
+  "jobTitle": zod.string().nullish(),
+  "segment": zod.union([zod.enum(['farmacia', 'clinica', 'mercado', 'outro']),zod.null()]).optional(),
+  "unitCount": zod.number().int().nullish(),
+  "state": zod.union([zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),zod.null()]).optional(),
+  "city": zod.string().nullish(),
+  "distributor": zod.string().nullish(),
+  "averageBill": zod.number().nullish(),
+  "estimatedMonthlySavings": zod.number().nullish(),
+  "estimatedAnnualSavings": zod.number().nullish(),
+  "source": zod.string().describe('Use `origemDetalhe`.'),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']).describe('Use `etapa`.'),
+  "etapa": zod.enum(['novo_lead', 'fatura_recebida', 'proposta_enviada', 'assinatura', 'cliente_ativo', 'perdido']),
+  "origem": zod.string(),
+  "origemDetalhe": zod.string().describe('The raw attribution label (same as the legacy `source`).'),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "responsavelNome": zod.string().nullable(),
+  "ultimaMovimentacaoEm": zod.coerce.date(),
+  "diasParado": zod.number().int().nullable().describe('Whole days without movement; null when the lead is not stalled (or is closed).'),
+  "motivoPerda": zod.string().nullable(),
+  "observacaoPerda": zod.string().nullable(),
+  "clienteId": zod.number().int().nullable(),
+  "proximaAcao": zod.union([zod.object({
+  "titulo": zod.string(),
+  "em": zod.coerce.date()
+}),zod.null()]),
+  "consentAt": zod.coerce.date().nullish(),
+  "consentText": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "nextFollowUpAt": zod.coerce.date().nullish(),
+  "notes": zod.string().nullish()
+})
+
+
+/**
+ * @summary List notices to the administrator (administrators only)
+ */
+export const ListAvisosQueryParams = zod.object({
+  "abertos": zod.enum(['true', 'false']).optional().describe('`true` lists only the unresolved notices.')
+})
+
+export const ListAvisosResponseItem = zod.object({
+  "id": zod.number().int(),
+  "tipo": zod.string(),
+  "leadId": zod.number().int().nullable(),
+  "leadNome": zod.string().nullable(),
+  "solicitanteNome": zod.string().nullable(),
+  "criadoEm": zod.coerce.date(),
+  "resolvidoEm": zod.coerce.date().nullable()
+})
+export const ListAvisosResponse = zod.array(ListAvisosResponseItem)
+
+
+/**
+ * @summary Mark a notice as resolved (administrators only)
+ */
+export const resolverAvisoPathIdMax = 2147483647;
+
+
+
+export const ResolverAvisoParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(resolverAvisoPathIdMax)
+})
+
+export const ResolverAvisoResponse = zod.object({
+  "id": zod.number().int(),
+  "tipo": zod.string(),
+  "leadId": zod.number().int().nullable(),
+  "leadNome": zod.string().nullable(),
+  "solicitanteNome": zod.string().nullable(),
+  "criadoEm": zod.coerce.date(),
+  "resolvidoEm": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Audit trail of the company, newest first (administrators only)
+ */
+export const listAuditoriaQueryAntesDeMax = 9007199254740991;
+
+export const listAuditoriaQueryLimiteDefault = 50;
+export const listAuditoriaQueryLimiteMax = 100;
+
+
+
+export const ListAuditoriaQueryParams = zod.object({
+  "antesDe": zod.coerce.number().int().min(1).max(listAuditoriaQueryAntesDeMax).optional().describe('Return only entries with an id lower than this one.'),
+  "limite": zod.coerce.number().int().min(1).max(listAuditoriaQueryLimiteMax).default(listAuditoriaQueryLimiteDefault)
+})
+
+export const ListAuditoriaResponseItem = zod.object({
+  "id": zod.number().int(),
+  "quando": zod.coerce.date(),
+  "membroNome": zod.string().nullable(),
+  "perfil": zod.string(),
+  "acao": zod.string(),
+  "entidade": zod.string(),
+  "entidadeId": zod.string().nullable(),
+  "antes": zod.unknown(),
+  "depois": zod.unknown()
+})
+export const ListAuditoriaResponse = zod.array(ListAuditoriaResponseItem)
 
 
 /**
@@ -261,7 +640,7 @@ export const ListLeadActivitiesParams = zod.object({
 export const ListLeadActivitiesResponseItem = zod.object({
   "id": zod.number().int(),
   "leadId": zod.number().int(),
-  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email', 'mudanca_etapa']),
+  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email', 'mudanca_etapa', 'mudanca_responsavel']),
   "content": zod.string(),
   "authorId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
@@ -284,14 +663,14 @@ export const CreateLeadActivityParams = zod.object({
 
 
 export const CreateLeadActivityBody = zod.object({
-  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email', 'mudanca_etapa']),
+  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email']),
   "content": zod.string().min(1)
 })
 
 export const CreateLeadActivityResponse = zod.object({
   "id": zod.number().int(),
   "leadId": zod.number().int(),
-  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email', 'mudanca_etapa']),
+  "type": zod.enum(['nota', 'ligacao', 'whatsapp', 'email', 'mudanca_etapa', 'mudanca_responsavel']),
   "content": zod.string(),
   "authorId": zod.string().nullish(),
   "createdAt": zod.coerce.date()
@@ -816,7 +1195,10 @@ export const GetEuResponse = zod.object({
   "origensLead": zod.array(zod.string().min(1).max(getEuResponseEmpresaAtivaOneConfiguracoesOneOrigensLeadItemMax)).max(getEuResponseEmpresaAtivaOneConfiguracoesOneOrigensLeadMax),
   "motivosPerda": zod.array(zod.string().min(1).max(getEuResponseEmpresaAtivaOneConfiguracoesOneMotivosPerdaItemMax)).max(getEuResponseEmpresaAtivaOneConfiguracoesOneMotivosPerdaMax),
   "validadeConviteDias": zod.number().int().min(1).max(getEuResponseEmpresaAtivaOneConfiguracoesOneValidadeConviteDiasMax)
-}),zod.null()]),
+}),zod.object({
+  "origensLead": zod.array(zod.string()),
+  "diasLeadParado": zod.number().int()
+})]).optional().describe('Complete for administrators; only `origensLead` and `diasLeadParado` for salespeople; absent for the other profiles.'),
   "perfil": zod.enum(['administrador', 'vendedor', 'gerador', 'cliente']),
   "somenteLeitura": zod.boolean()
 }),zod.null()])

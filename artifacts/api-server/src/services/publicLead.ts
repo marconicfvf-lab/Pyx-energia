@@ -1,4 +1,4 @@
-import type { CreateLeadBody, CreateLeadResponse } from "@workspace/api-zod";
+import type { CreateLeadBody, LeadDoSite } from "@workspace/api-zod";
 
 export type PublicLeadSubmission = Pick<
   ReturnType<typeof CreateLeadBody.parse>,
@@ -21,7 +21,8 @@ export type PublicLeadSubmission = Pick<
 
 /**
  * Resposta do formulário público. Vai a um visitante anônimo, então é montada
- * só com o que esta submissão informou: do registro gravado entra apenas o id.
+ * só com o que esta submissão informou: do registro gravado entra apenas o id. O tipo é
+ * LeadDoSite, que não tem nenhum campo interno (etapa, responsável, origem, perda).
  * Assim nada de um lead que já existia com o mesmo telefone (anotações, etapa,
  * empresa, cargo) chega a quem só sabe o número.
  */
@@ -30,7 +31,7 @@ export function publicLeadResponse(
   phone: string,
   submission: PublicLeadSubmission,
   now: Date,
-): ReturnType<typeof CreateLeadResponse.parse> {
+): LeadDoSite {
   return {
     id: leadId,
     name: submission.name,

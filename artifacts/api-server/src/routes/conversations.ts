@@ -18,12 +18,15 @@ import { empresaTemCanal } from "../services/empresaDoCanal";
 import { recordMessage } from "../services/conversations";
 import { sendWhatsApp } from "../services/whatsapp";
 
-const router: IRouter = Router();
+/** Leitura: administrador e vendedor (o banco limita o vendedor às conversas da carteira dele). */
+export const conversasDaCarteira: IRouter = Router();
+/** Alterar a conversa e responder pelo WhatsApp: só o administrador. */
+export const conversasDoAdministrador: IRouter = Router();
 
-router.get("/conversations", async (req, res): Promise<void> => {
+conversasDaCarteira.get("/conversations", async (req, res): Promise<void> => {
   const query = ListConversationsQueryParams.safeParse(req.query);
   if (!query.success) {
-    res.status(400).json({ error: query.error.message });
+    responderErro(res, 400, "corpo_invalido");
     return;
   }
   const filters: SQL[] = [];
@@ -39,10 +42,10 @@ router.get("/conversations", async (req, res): Promise<void> => {
   res.json(ListConversationsResponse.parse(conversations));
 });
 
-router.get("/conversations/:id", async (req, res): Promise<void> => {
+conversasDaCarteira.get("/conversations/:id", async (req, res): Promise<void> => {
   const params = GetConversationParams.safeParse(req.params);
   if (!params.success) {
-    res.status(400).json({ error: "ID de conversa inválido" });
+    responderErro(res, 400, "corpo_invalido");
     return;
   }
   const detalhe = await acessoDe(req).run(async (tx) => {
@@ -59,17 +62,17 @@ router.get("/conversations/:id", async (req, res): Promise<void> => {
     return { ...conversation, messages };
   });
   if (!detalhe) {
-    res.status(404).json({ error: "Conversa não encontrada" });
+    responderErro(res, 404, "nao_encontrado");
     return;
   }
   res.json(GetConversationResponse.parse(detalhe));
 });
 
-router.patch("/conversations/:id", async (req, res): Promise<void> => {
+conversasDoAdministrador.patch("/conversations/:id", async (req, res): Promise<void> => {
   const params = UpdateConversationParams.safeParse(req.params);
   const parsed = UpdateConversationBody.safeParse(req.body);
   if (!params.success || !parsed.success) {
-    res.status(400).json({ error: "Requisição inválida" });
+    responderErro(res, 400, "corpo_invalido");
     return;
   }
   const [conversation] = await acessoDe(req).run((tx) =>
@@ -80,17 +83,17 @@ router.patch("/conversations/:id", async (req, res): Promise<void> => {
       .returning(),
   );
   if (!conversation) {
-    res.status(404).json({ error: "Conversa não encontrada" });
+    responderErro(res, 404, "nao_encontrado");
     return;
   }
   res.json(UpdateConversationResponse.parse(conversation));
 });
 
-router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
+conversasDoAdministrador.post("/conversations/:id/messages", async (req, res): Promise<void> => {
   const params = SendConversationMessageParams.safeParse(req.params);
   const parsed = SendConversationMessageBody.safeParse(req.body);
   if (!params.success || !parsed.success) {
-    res.status(400).json({ error: "Requisição inválida" });
+    responderErro(res, 400, "corpo_invalido");
     return;
   }
   const acesso = acessoDe(req);
@@ -101,7 +104,7 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
       .where(eq(conversationsTable.id, params.data.id)),
   );
   if (!conversation) {
-    res.status(404).json({ error: "Conversa não encontrada" });
+    responderErro(res, 404, "nao_encontrado");
     return;
   }
   if (!(await empresaTemCanal(acesso, conversation.channel))) {
@@ -124,4 +127,3 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
   res.status(201).json(SendConversationMessageResponse.parse(message));
 });
 
-export default router;

@@ -1,5 +1,5 @@
-import { Router, type IRouter, type Request } from "express";
-import { and, asc, count, desc, eq, gte, ilike, lte, or, sum, type SQL } from "drizzle-orm";
+import { Router, type IRouter, type Request, type Response } from "express";
+import { and, asc, count, desc, eq, lte, or, sum, type SQL } from "drizzle-orm";
 import {
   activitiesTable,
   followUpTasksTable,
@@ -8,6 +8,8 @@ import {
   type Tx,
 } from "@workspace/db";
 import {
+  CadastrarLeadBody,
+  CadastrarLeadResponse,
   CreateLeadActivityBody,
   CreateLeadActivityParams,
   CreateLeadActivityResponse,
@@ -16,15 +18,23 @@ import {
   CreateLeadTaskBody,
   CreateLeadTaskParams,
   CreateLeadTaskResponse,
+  DefinirResponsavelDoLeadBody,
+  DefinirResponsavelDoLeadParams,
+  DefinirResponsavelDoLeadResponse,
+  ExcluirLeadParams,
   GetDashboardKpisResponse,
   GetLeadParams,
   GetLeadResponse,
+  GetLeadsResumoResponse,
   ListLeadActivitiesParams,
   ListLeadActivitiesResponse,
   ListLeadTasksParams,
   ListLeadTasksResponse,
   ListLeadsQueryParams,
   ListLeadsResponse,
+  MudarEtapaDoLeadBody,
+  MudarEtapaDoLeadParams,
+  MudarEtapaDoLeadResponse,
   UpdateFollowUpTaskBody,
   UpdateFollowUpTaskParams,
   UpdateFollowUpTaskResponse,
@@ -32,13 +42,29 @@ import {
   UpdateLeadParams,
   UpdateLeadResponse,
 } from "@workspace/api-zod";
-import { acessoDe, acessoDoCanal } from "../middlewares/contexto";
+import { lerCorpo } from "../lib/corpo";
+import { acessoDe, acessoDoCanal, responderErro } from "../middlewares/contexto";
 import { flagHighValueLead } from "../services/highValue";
+import { RegraDoFunil } from "../services/funil";
+import {
+  alterarLead,
+  cadastrarLead,
+  definirResponsavel,
+  detalharLead,
+  excluirLead,
+  listarLeads,
+  mudarEtapaDoLead,
+  resumoDosLeads,
+} from "../services/leads";
 import { normalizePhone } from "../services/phone";
 import { publicLeadResponse } from "../services/publicLead";
 
 export const leadsDoSiteRouter: IRouter = Router();
-const router: IRouter = Router();
+/** Rotas de administrador e de vendedor; o banco limita o vendedor à carteira dele. */
+export const rotasDoCrmDaCarteira: IRouter = Router();
+/** Rotas só do administrador. */
+export const rotasDoCrmDoAdministrador: IRouter = Router();
+const router = rotasDoCrmDaCarteira;
 
 function parseId(req: Request, schema: typeof GetLeadParams): number | null {
   const parsed = schema.safeParse(req.params);
@@ -52,6 +78,20 @@ async function leadExists(tx: Tx, id: number): Promise<boolean> {
     .where(eq(leadsTable.id, id))
     .limit(1);
   return Boolean(lead);
+}
+
+function corpoInvalido(res: Response): void {
+  responderErro(res, 400, "corpo_invalido");
+}
+
+function naoEncontrado(res: Response): void {
+  responderErro(res, 404, "nao_encontrado");
+}
+
+/** Regra do funil vira 400 com o código dela; qualquer outro erro segue adiante. */
+function responderRegraDoFunil(res: Response, erro: unknown): void {
+  if (!(erro instanceof RegraDoFunil)) throw erro;
+  responderErro(res, 400, erro.codigo);
 }
 
 leadsDoSiteRouter.post("/leads", async (req, res): Promise<void> => {
@@ -148,99 +188,178 @@ leadsDoSiteRouter.post("/leads", async (req, res): Promise<void> => {
 router.get("/leads", async (req, res): Promise<void> => {
   const query = ListLeadsQueryParams.safeParse(req.query);
   if (!query.success) {
-    res.status(400).json({ error: query.error.message });
+    corpoInvalido(res);
     return;
   }
-  const filters: Array<SQL | undefined> = [];
-  if (query.data.search) {
-    const term = `%${query.data.search}%`;
-    filters.push(or(ilike(leadsTable.name, term), ilike(leadsTable.phone, term)));
-  }
-  if (query.data.stage) filters.push(eq(leadsTable.stage, query.data.stage));
-  if (query.data.state) filters.push(eq(leadsTable.state, query.data.state));
-  if (query.data.customerType) {
-    filters.push(eq(leadsTable.customerType, query.data.customerType));
-  }
-  if (query.data.minBill !== undefined) {
-    filters.push(gte(leadsTable.averageBill, query.data.minBill));
-  }
-  const leads = await acessoDe(req).run((tx) =>
-    tx
-      .select()
-      .from(leadsTable)
-      .where(filters.length ? and(...filters) : undefined)
-      .orderBy(desc(leadsTable.createdAt)),
-  );
+  const leads = await listarLeads(acessoDe(req), query.data);
   res.json(ListLeadsResponse.parse(leads));
+});
+
+// Antes de /leads/:id, para "resumo" e "cadastrar" não serem lidos como id.
+router.get("/leads/resumo", async (req, res): Promise<void> => {
+  res.json(GetLeadsResumoResponse.parse(await resumoDosLeads(acessoDe(req))));
+});
+
+const CAMPOS_DO_CADASTRO = [
+  "name",
+  "phone",
+  "origem",
+  "customerType",
+  "cpfCnpj",
+  "company",
+  "state",
+  "city",
+  "distributor",
+  "averageBill",
+  "notes",
+] as const;
+
+router.post("/leads/cadastrar", async (req, res): Promise<void> => {
+  const corpo = lerCorpo(CadastrarLeadBody, req.body, CAMPOS_DO_CADASTRO);
+  if (!corpo) {
+    corpoInvalido(res);
+    return;
+  }
+  const resultado = await cadastrarLead(acessoDe(req), corpo);
+  if (resultado.ok) {
+    res.status(201).json(CadastrarLeadResponse.parse(resultado.lead));
+    return;
+  }
+  switch (resultado.erro) {
+    case "lead_ja_existe":
+      responderErro(res, 409, "lead_ja_existe", { leadId: resultado.leadId });
+      return;
+    case "contato_em_atendimento":
+      // Nada do lead alheio: só o código e a mensagem.
+      responderErro(res, 409, "contato_em_atendimento");
+      return;
+    default:
+      responderErro(res, 400, resultado.erro);
+  }
 });
 
 router.get("/leads/:id", async (req, res): Promise<void> => {
   const id = parseId(req, GetLeadParams);
   if (!id) {
-    res.status(400).json({ error: "ID de lead inválido" });
+    corpoInvalido(res);
     return;
   }
-  const detalhe = await acessoDe(req).run(async (tx) => {
-    const [lead] = await tx.select().from(leadsTable).where(eq(leadsTable.id, id));
-    if (!lead) return null;
-    const activities = await tx
-      .select()
-      .from(activitiesTable)
-      .where(eq(activitiesTable.leadId, id))
-      .orderBy(desc(activitiesTable.createdAt));
-    const tasks = await tx
-      .select()
-      .from(followUpTasksTable)
-      .where(eq(followUpTasksTable.leadId, id))
-      .orderBy(asc(followUpTasksTable.dueAt));
-    return { ...lead, activities, tasks };
-  });
+  const detalhe = await detalharLead(acessoDe(req), id);
   if (!detalhe) {
-    res.status(404).json({ error: "Lead não encontrado" });
+    naoEncontrado(res);
     return;
   }
   res.json(GetLeadResponse.parse(detalhe));
 });
 
+const CAMPOS_DA_ALTERACAO = [
+  "name",
+  "phone",
+  "customerType",
+  "cpfCnpj",
+  "company",
+  "state",
+  "city",
+  "distributor",
+  "averageBill",
+  "stage",
+  "nextFollowUpAt",
+  "notes",
+] as const;
+
 router.patch("/leads/:id", async (req, res): Promise<void> => {
   const id = parseId(req, UpdateLeadParams);
-  if (!id) {
-    res.status(400).json({ error: "ID de lead inválido" });
+  const corpo = lerCorpo(UpdateLeadBody, req.body, CAMPOS_DA_ALTERACAO);
+  if (!id || !corpo) {
+    corpoInvalido(res);
     return;
   }
-  const parsed = UpdateLeadBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  let resultado;
+  try {
+    resultado = await alterarLead(acessoDe(req), id, corpo);
+  } catch (erro) {
+    responderRegraDoFunil(res, erro);
     return;
   }
-  const lead = await acessoDe(req).run(async (tx) => {
-    const [existing] = await tx.select().from(leadsTable).where(eq(leadsTable.id, id));
-    if (!existing) return null;
-    const [atualizado] = await tx
-      .update(leadsTable)
-      .set(parsed.data)
-      .where(eq(leadsTable.id, id))
-      .returning();
-    if (parsed.data.stage && parsed.data.stage !== existing.stage) {
-      await tx.insert(activitiesTable).values({
-        leadId: id,
-        type: "mudanca_etapa",
-        content: `Etapa alterada de ${existing.stage} para ${parsed.data.stage}.`,
-      });
-    }
-    return atualizado;
-  });
+  if (resultado.ok) {
+    res.json(UpdateLeadResponse.parse(resultado.lead));
+    return;
+  }
+  switch (resultado.erro) {
+    case "nao_encontrado":
+      naoEncontrado(res);
+      return;
+    case "perfil_sem_permissao":
+      responderErro(res, 403, "perfil_sem_permissao");
+      return;
+    case "lead_ja_existe":
+      responderErro(res, 409, "lead_ja_existe", { leadId: resultado.leadId });
+      return;
+    case "contato_em_atendimento":
+      responderErro(res, 409, "contato_em_atendimento");
+      return;
+    default:
+      responderErro(res, 400, resultado.erro);
+  }
+});
+
+rotasDoCrmDoAdministrador.post("/leads/:id/etapa", async (req, res): Promise<void> => {
+  const id = parseId(req, MudarEtapaDoLeadParams);
+  const corpo = lerCorpo(MudarEtapaDoLeadBody, req.body, ["etapa", "motivoPerda", "observacaoPerda"]);
+  if (!id || !corpo) {
+    corpoInvalido(res);
+    return;
+  }
+  let lead;
+  try {
+    lead = await mudarEtapaDoLead(acessoDe(req), id, corpo);
+  } catch (erro) {
+    responderRegraDoFunil(res, erro);
+    return;
+  }
   if (!lead) {
-    res.status(404).json({ error: "Lead não encontrado" });
+    naoEncontrado(res);
     return;
   }
-  res.json(UpdateLeadResponse.parse(lead));
+  res.json(MudarEtapaDoLeadResponse.parse(lead));
+});
+
+rotasDoCrmDoAdministrador.put("/leads/:id/responsavel", async (req, res): Promise<void> => {
+  const id = parseId(req, DefinirResponsavelDoLeadParams);
+  const corpo = lerCorpo(DefinirResponsavelDoLeadBody, req.body, ["membroId"]);
+  if (!id || !corpo) {
+    corpoInvalido(res);
+    return;
+  }
+  const resultado = await definirResponsavel(acessoDe(req), id, corpo.membroId);
+  if (resultado === "responsavel_invalido") {
+    responderErro(res, 400, "responsavel_invalido");
+    return;
+  }
+  if (!resultado) {
+    naoEncontrado(res);
+    return;
+  }
+  res.json(DefinirResponsavelDoLeadResponse.parse(resultado));
+});
+
+rotasDoCrmDoAdministrador.delete("/leads/:id", async (req, res): Promise<void> => {
+  const id = parseId(req, ExcluirLeadParams);
+  if (!id) {
+    corpoInvalido(res);
+    return;
+  }
+  if (!(await excluirLead(acessoDe(req), id))) {
+    naoEncontrado(res);
+    return;
+  }
+  res.status(204).end();
 });
 
 router.get("/leads/:id/activities", async (req, res): Promise<void> => {
   const id = parseId(req, ListLeadActivitiesParams);
   if (!id) {
-    res.status(400).json({ error: "ID de lead inválido" });
+    corpoInvalido(res);
     return;
   }
   const activities = await acessoDe(req).run(async (tx) => {
@@ -252,7 +371,7 @@ router.get("/leads/:id/activities", async (req, res): Promise<void> => {
       .orderBy(desc(activitiesTable.createdAt));
   });
   if (!activities) {
-    res.status(404).json({ error: "Lead não encontrado" });
+    naoEncontrado(res);
     return;
   }
   res.json(ListLeadActivitiesResponse.parse(activities));
@@ -261,25 +380,32 @@ router.get("/leads/:id/activities", async (req, res): Promise<void> => {
 router.post("/leads/:id/activities", async (req, res): Promise<void> => {
   const id = parseId(req, CreateLeadActivityParams);
   if (!id) {
-    res.status(400).json({ error: "ID de lead inválido" });
+    corpoInvalido(res);
     return;
   }
   const parsed = CreateLeadActivityBody.safeParse(req.body);
-  const resultado = await acessoDe(req).run(async (tx) => {
+  const acesso = acessoDe(req);
+  const resultado = await acesso.run(async (tx) => {
     if (!(await leadExists(tx, id))) return { status: 404 as const };
-    if (!parsed.success) return { status: 400 as const, error: parsed.error.message };
+    if (!parsed.success) return { status: 400 as const };
     const [activity] = await tx
       .insert(activitiesTable)
-      .values({ ...parsed.data, leadId: id, authorId: req.clerkUserId })
+      .values({
+        ...parsed.data,
+        empresaId: acesso.empresaId,
+        leadId: id,
+        authorId: req.clerkUserId,
+        autorMembroId: acesso.membroId,
+      })
       .returning();
     return { status: 201 as const, activity };
   });
   if (resultado.status === 404) {
-    res.status(404).json({ error: "Lead não encontrado" });
+    naoEncontrado(res);
     return;
   }
   if (resultado.status === 400) {
-    res.status(400).json({ error: resultado.error });
+    corpoInvalido(res);
     return;
   }
   res.status(201).json(CreateLeadActivityResponse.parse(resultado.activity));
@@ -288,7 +414,7 @@ router.post("/leads/:id/activities", async (req, res): Promise<void> => {
 router.get("/leads/:id/tasks", async (req, res): Promise<void> => {
   const id = parseId(req, ListLeadTasksParams);
   if (!id) {
-    res.status(400).json({ error: "ID de lead inválido" });
+    corpoInvalido(res);
     return;
   }
   const tasks = await acessoDe(req).run(async (tx) => {
@@ -300,7 +426,7 @@ router.get("/leads/:id/tasks", async (req, res): Promise<void> => {
       .orderBy(asc(followUpTasksTable.dueAt));
   });
   if (!tasks) {
-    res.status(404).json({ error: "Lead não encontrado" });
+    naoEncontrado(res);
     return;
   }
   res.json(ListLeadTasksResponse.parse(tasks));
@@ -309,13 +435,13 @@ router.get("/leads/:id/tasks", async (req, res): Promise<void> => {
 router.post("/leads/:id/tasks", async (req, res): Promise<void> => {
   const id = parseId(req, CreateLeadTaskParams);
   if (!id) {
-    res.status(400).json({ error: "ID de lead inválido" });
+    corpoInvalido(res);
     return;
   }
   const parsed = CreateLeadTaskBody.safeParse(req.body);
   const resultado = await acessoDe(req).run(async (tx) => {
     if (!(await leadExists(tx, id))) return { status: 404 as const };
-    if (!parsed.success) return { status: 400 as const, error: parsed.error.message };
+    if (!parsed.success) return { status: 400 as const };
     const [task] = await tx
       .insert(followUpTasksTable)
       .values({ ...parsed.data, leadId: id })
@@ -324,11 +450,11 @@ router.post("/leads/:id/tasks", async (req, res): Promise<void> => {
     return { status: 201 as const, task };
   });
   if (resultado.status === 404) {
-    res.status(404).json({ error: "Lead não encontrado" });
+    naoEncontrado(res);
     return;
   }
   if (resultado.status === 400) {
-    res.status(400).json({ error: resultado.error });
+    corpoInvalido(res);
     return;
   }
   res.status(201).json(CreateLeadTaskResponse.parse(resultado.task));
@@ -337,12 +463,8 @@ router.post("/leads/:id/tasks", async (req, res): Promise<void> => {
 router.patch("/tasks/:id", async (req, res): Promise<void> => {
   const params = UpdateFollowUpTaskParams.safeParse(req.params);
   const parsed = UpdateFollowUpTaskBody.safeParse(req.body);
-  if (!params.success) {
-    res.status(400).json({ error: params.error.message });
-    return;
-  }
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  if (!params.success || !parsed.success) {
+    corpoInvalido(res);
     return;
   }
   const [task] = await acessoDe(req).run((tx) =>
@@ -356,7 +478,7 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
       .returning(),
   );
   if (!task) {
-    res.status(404).json({ error: "Tarefa não encontrada" });
+    naoEncontrado(res);
     return;
   }
   res.json(UpdateFollowUpTaskResponse.parse(task));
@@ -384,7 +506,7 @@ router.get("/leads/:id/documents", async (req, res): Promise<void> => {
         .orderBy(desc(leadDocumentsTable.createdAt));
     }));
   if (!documents) {
-    res.status(404).json({ error: "Lead não encontrado" });
+    naoEncontrado(res);
     return;
   }
   res.json(documents);
@@ -395,7 +517,7 @@ const MIME_INLINE = new Set(["image/png", "image/jpeg", "image/webp", "image/gif
 router.get("/documents/:id/download", async (req, res): Promise<void> => {
   const parsed = GetLeadParams.safeParse(req.params);
   if (!parsed.success) {
-    res.status(400).json({ error: "Documento inválido" });
+    corpoInvalido(res);
     return;
   }
   const [document] = await acessoDe(req).run((tx) =>
@@ -406,7 +528,7 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
       .limit(1),
   );
   if (!document) {
-    res.status(404).json({ error: "Documento não encontrado" });
+    naoEncontrado(res);
     return;
   }
   // Customer-controlled bytes: only raster images and PDFs may open inline (SVG
@@ -438,7 +560,7 @@ async function contar(tx: Tx, tabela: typeof leadsTable, filtro?: SQL): Promise<
   return Number(linha?.value ?? 0);
 }
 
-router.get("/dashboard/kpis", async (req, res): Promise<void> => {
+rotasDoCrmDoAdministrador.get("/dashboard/kpis", async (req, res): Promise<void> => {
   const result = await acessoDe(req).run(async (tx) => {
     const [savings] = await tx.select({ value: sum(leadsTable.estimatedMonthlySavings) }).from(leadsTable);
     const [due] = await tx
@@ -471,4 +593,3 @@ router.get("/dashboard/kpis", async (req, res): Promise<void> => {
   res.json(GetDashboardKpisResponse.parse(result));
 });
 
-export default router;

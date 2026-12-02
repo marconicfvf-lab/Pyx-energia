@@ -15,4 +15,5 @@ export const ActivityType = {
   whatsapp: 'whatsapp',
   email: 'email',
   mudanca_etapa: 'mudanca_etapa',
+  mudanca_responsavel: 'mudanca_responsavel',
 } as const;

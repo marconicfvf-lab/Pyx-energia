@@ -75,6 +75,18 @@ export const BrazilState = {
   TO: 'TO',
 } as const;
 
+export type LeadEtapa = typeof LeadEtapa[keyof typeof LeadEtapa];
+
+
+export const LeadEtapa = {
+  novo_lead: 'novo_lead',
+  fatura_recebida: 'fatura_recebida',
+  proposta_enviada: 'proposta_enviada',
+  assinatura: 'assinatura',
+  cliente_ativo: 'cliente_ativo',
+  perdido: 'perdido',
+} as const;
+
 export type ActivityType = typeof ActivityType[keyof typeof ActivityType];
 
 
@@ -84,9 +96,23 @@ export const ActivityType = {
   whatsapp: 'whatsapp',
   email: 'email',
   mudanca_etapa: 'mudanca_etapa',
+  mudanca_responsavel: 'mudanca_responsavel',
 } as const;
 
-export interface Lead {
+export type ActivityInputType = typeof ActivityInputType[keyof typeof ActivityInputType];
+
+
+export const ActivityInputType = {
+  nota: 'nota',
+  ligacao: 'ligacao',
+  whatsapp: 'whatsapp',
+  email: 'email',
+} as const;
+
+/**
+ * What the public site form gets back. It never carries internal fields.
+ */
+export interface LeadDoSite {
   id: number;
   name: string;
   phone: string;
@@ -125,6 +151,202 @@ export interface Lead {
   notes?: string | null;
 }
 
+/**
+ * Use `etapa`.
+ * @deprecated
+ */
+export type LeadStageProperty = typeof LeadStageProperty[keyof typeof LeadStageProperty];
+
+
+export const LeadStageProperty = {
+  novo: 'novo',
+  qualificacao: 'qualificacao',
+  fatura: 'fatura',
+  proposta: 'proposta',
+  documentos: 'documentos',
+  assinatura: 'assinatura',
+  ativacao: 'ativacao',
+  ganho: 'ganho',
+  perdido: 'perdido',
+} as const;
+
+export type LeadProximaAcao = {
+  titulo: string;
+  em: string;
+} | null;
+
+export interface Lead {
+  id: number;
+  name: string;
+  phone: string;
+  customerType?: CustomerType | null;
+  /** @nullable */
+  cpfCnpj?: string | null;
+  /** @nullable */
+  company?: string | null;
+  /** @nullable */
+  jobTitle?: string | null;
+  segment?: LeadSegment | null;
+  /** @nullable */
+  unitCount?: number | null;
+  state?: BrazilState | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  distributor?: string | null;
+  /** @nullable */
+  averageBill?: number | null;
+  /** @nullable */
+  estimatedMonthlySavings?: number | null;
+  /** @nullable */
+  estimatedAnnualSavings?: number | null;
+  /**
+     * Use `origemDetalhe`.
+     * @deprecated
+     */
+  source: string;
+  /**
+     * Use `etapa`.
+     * @deprecated
+     */
+  stage: LeadStageProperty;
+  etapa: LeadEtapa;
+  origem: string;
+  /** The raw attribution label (same as the legacy `source`). */
+  origemDetalhe: string;
+  /** @nullable */
+  responsavelMembroId: number | null;
+  /** @nullable */
+  responsavelNome: string | null;
+  ultimaMovimentacaoEm: string;
+  /**
+     * Whole days without movement; null when the lead is not stalled (or is closed).
+     * @nullable
+     */
+  diasParado: number | null;
+  /** @nullable */
+  motivoPerda: string | null;
+  /** @nullable */
+  observacaoPerda: string | null;
+  /** @nullable */
+  clienteId: number | null;
+  proximaAcao: LeadProximaAcao;
+  /** @nullable */
+  consentAt?: string | null;
+  /** @nullable */
+  consentText?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  nextFollowUpAt?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export type LeadsResumoPorEtapa = {
+  novo_lead: number;
+  fatura_recebida: number;
+  proposta_enviada: number;
+  assinatura: number;
+  cliente_ativo: number;
+  perdido: number;
+};
+
+export interface LeadsResumo {
+  porEtapa: LeadsResumoPorEtapa;
+  parados: number;
+  semResponsavel: number;
+}
+
+export interface LeadCadastro {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  phone: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  origem?: string;
+  customerType?: CustomerType;
+  /**
+     * @minLength 5
+     * @maxLength 30
+     */
+  cpfCnpj?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  company?: string;
+  state?: BrazilState;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  city?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  distributor?: string;
+  /** @minimum 0 */
+  averageBill?: number;
+  /** @maxLength 5000 */
+  notes?: string;
+}
+
+export interface EtapaInput {
+  etapa: LeadEtapa;
+  /** @maxLength 80 */
+  motivoPerda?: string;
+  /** @maxLength 2000 */
+  observacaoPerda?: string;
+}
+
+export interface ResponsavelInput {
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     * @nullable
+     */
+  membroId: number | null;
+}
+
+export interface Aviso {
+  id: number;
+  tipo: string;
+  /** @nullable */
+  leadId: number | null;
+  /** @nullable */
+  leadNome: string | null;
+  /** @nullable */
+  solicitanteNome: string | null;
+  criadoEm: string;
+  /** @nullable */
+  resolvidoEm: string | null;
+}
+
+export interface EntradaDeAuditoria {
+  id: number;
+  quando: string;
+  /** @nullable */
+  membroNome: string | null;
+  perfil: string;
+  acao: string;
+  entidade: string;
+  /** @nullable */
+  entidadeId: string | null;
+  antes: unknown;
+  depois: unknown;
+}
+
 export interface LeadInput {
   /** @minLength 2 */
   name: string;
@@ -158,12 +380,68 @@ export interface LeadInput {
   consentText: string;
 }
 
+/**
+ * Legacy funnel stage; administrators only. Converted to the new stage.
+ * @deprecated
+ */
+export type LeadUpdateStage = typeof LeadUpdateStage[keyof typeof LeadUpdateStage];
+
+
+export const LeadUpdateStage = {
+  novo: 'novo',
+  qualificacao: 'qualificacao',
+  fatura: 'fatura',
+  proposta: 'proposta',
+  documentos: 'documentos',
+  assinatura: 'assinatura',
+  ativacao: 'ativacao',
+  ganho: 'ganho',
+  perdido: 'perdido',
+} as const;
+
 export interface LeadUpdate {
-  /** @minLength 2 */
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
   name?: string;
-  /** @minLength 8 */
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
   phone?: string;
-  stage?: LeadStage;
+  customerType?: CustomerType | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cpfCnpj?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  company?: string | null;
+  state?: BrazilState | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  city?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  distributor?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  averageBill?: number | null;
+  /**
+     * Legacy funnel stage; administrators only. Converted to the new stage.
+     * @deprecated
+     */
+  stage?: LeadUpdateStage;
   /** @nullable */
   nextFollowUpAt?: string | null;
   /** @nullable */
@@ -181,7 +459,7 @@ export interface Activity {
 }
 
 export interface ActivityInput {
-  type: ActivityType;
+  type: ActivityInputType;
   /** @minLength 1 */
   content: string;
 }
@@ -520,6 +798,11 @@ export interface Configuracoes {
   validadeConviteDias: number;
 }
 
+export interface ConfiguracoesDoVendedor {
+  origensLead: string[];
+  diasLeadParado: number;
+}
+
 export type EuUsuario = {
   id: number;
   email: string;
@@ -548,7 +831,8 @@ export type EuEmpresaAtiva = {
   id: number;
   nome: string;
   marca: Marca;
-  configuracoes: Configuracoes | null;
+  /** Complete for administrators; only `origensLead` and `diasLeadParado` for salespeople; absent for the other profiles. */
+  configuracoes?: Configuracoes | ConfiguracoesDoVendedor;
   perfil: Perfil;
   somenteLeitura: boolean;
 } | null;
@@ -781,6 +1065,47 @@ customerType?: CustomerType;
  * @minimum 0
  */
 minBill?: number;
+etapa?: LeadEtapa;
+/**
+ * Member id of the owner; `0` lists the leads without an owner.
+ * @minimum 0
+ * @maximum 2147483647
+ */
+responsavelMembroId?: number;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+origem?: string;
+};
+
+export type ListAvisosParams = {
+/**
+ * `true` lists only the unresolved notices.
+ */
+abertos?: ListAvisosAbertos;
+};
+
+export type ListAvisosAbertos = typeof ListAvisosAbertos[keyof typeof ListAvisosAbertos];
+
+
+export const ListAvisosAbertos = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+export type ListAuditoriaParams = {
+/**
+ * Return only entries with an id lower than this one.
+ * @minimum 1
+ * @maximum 9007199254740991
+ */
+antesDe?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limite?: number;
 };
 
 export type WhatsappWebhookParams = {

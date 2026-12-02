@@ -138,7 +138,7 @@ describe("GET /api/leads", () => {
       customerType: "CNPJ",
       averageBill: 6000,
     });
-    await app.agente.patch(`/api/leads/${idCarlos}`).send({ stage: "qualificacao" });
+    await app.agente.patch(`/api/leads/${idCarlos}`).send({ stage: "fatura" });
   });
 
   it("sem login responde 401", async () => {
@@ -159,7 +159,7 @@ describe("GET /api/leads", () => {
   });
 
   it("filtra por etapa", async () => {
-    const res = await app.agente.get("/api/leads").query({ stage: "qualificacao" });
+    const res = await app.agente.get("/api/leads").query({ stage: "fatura" });
 
     expect(res.status).toBe(200);
     expect((res.body as Array<{ id: number }>).map((l) => l.id)).toEqual([idCarlos]);
@@ -197,7 +197,7 @@ describe("GET /api/leads/:id", () => {
     expect(res.body).toMatchObject({ id, name: "Detalhe Teste", tasks: [] });
     expect(res.body.activities).toHaveLength(1);
     expect(inexistente.status).toBe(404);
-    expect(inexistente.body).toEqual({ error: "Lead não encontrado" });
+    expect(inexistente.body).toEqual({ erro: "nao_encontrado", error: "Não encontrado" });
     expect(semLogin.status).toBe(401);
   });
 });
@@ -217,7 +217,7 @@ describe("PATCH /api/leads/:id", () => {
       [id],
     );
     expect(atividades.rows).toEqual([
-      { type: "mudanca_etapa", content: "Etapa alterada de novo para proposta." },
+      { type: "mudanca_etapa", content: "Etapa alterada de Novo lead para Proposta enviada." },
     ]);
   });
 
@@ -355,7 +355,7 @@ describe("tarefas do lead", () => {
 
     expect(leadInexistente.status).toBe(404);
     expect(tarefaInexistente.status).toBe(404);
-    expect(tarefaInexistente.body).toEqual({ error: "Tarefa não encontrada" });
+    expect(tarefaInexistente.body).toEqual({ erro: "nao_encontrado", error: "Não encontrado" });
     expect(semLogin.status).toBe(401);
   });
 });
@@ -578,7 +578,7 @@ describe("documentos do lead", () => {
 
     expect(leadInexistente.status).toBe(404);
     expect(documentoInexistente.status).toBe(404);
-    expect(documentoInexistente.body).toEqual({ error: "Documento não encontrado" });
+    expect(documentoInexistente.body).toEqual({ erro: "nao_encontrado", error: "Não encontrado" });
     expect(listaSemLogin.status).toBe(401);
     expect(downloadSemLogin.status).toBe(401);
   });

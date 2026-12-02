@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Configuracoes } from './configuracoes';
+import type { ConfiguracoesDoVendedor } from './configuracoesDoVendedor';
 import type { Marca } from './marca';
 import type { Perfil } from './perfil';
 
@@ -13,7 +14,8 @@ export type EuEmpresaAtiva = {
   id: number;
   nome: string;
   marca: Marca;
-  configuracoes: Configuracoes | null;
+  /** Complete for administrators; only `origensLead` and `diasLeadParado` for salespeople; absent for the other profiles. */
+  configuracoes?: Configuracoes | ConfiguracoesDoVendedor;
   perfil: Perfil;
   somenteLeitura: boolean;
 } | null;

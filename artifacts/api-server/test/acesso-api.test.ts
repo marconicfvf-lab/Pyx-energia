@@ -68,8 +68,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const ROTAS_DE_DADOS: Array<["get" | "post" | "patch", string]> = [
+const ROTAS_DE_DADOS: Array<["get" | "post" | "patch" | "put" | "delete", string]> = [
   ["get", "/api/leads"],
+  ["get", "/api/leads/resumo"],
+  ["post", "/api/leads/cadastrar"],
+  ["post", "/api/leads/1/etapa"],
+  ["put", "/api/leads/1/responsavel"],
+  ["delete", "/api/leads/1"],
+  ["get", "/api/avisos"],
+  ["post", "/api/avisos/1/resolver"],
+  ["get", "/api/auditoria"],
   ["get", "/api/leads/1"],
   ["patch", "/api/leads/1"],
   ["get", "/api/leads/1/activities"],
@@ -176,11 +184,16 @@ describe("acesso às rotas de dados", () => {
     expect(res.body.erro).toBe("empresa_invalida");
   });
 
-  it("vendedor recebe 403 perfil_sem_permissao em /api/leads", async () => {
-    const res = await app.comoUsuario("vendedor_a").get("/api/leads");
+  it("vendedor lê só a própria carteira em /api/leads e recebe 403 perfil_sem_permissao fora dela", async () => {
+    const vendedor = app.comoUsuario("vendedor_a");
+    const leads = await vendedor.get("/api/leads");
+    const campanhas = await vendedor.get("/api/campaigns");
 
-    expect(res.status).toBe(403);
-    expect(res.body.erro).toBe("perfil_sem_permissao");
+    // Mudança consciente da Tarefa 6: a carteira do vendedor é dele; nenhum lead de A tem responsável.
+    expect(leads.status).toBe(200);
+    expect(leads.body).toEqual([]);
+    expect(campanhas.status).toBe(403);
+    expect(campanhas.body.erro).toBe("perfil_sem_permissao");
   });
 
   it("empresa suspensa: 403 empresa_suspensa", async () => {

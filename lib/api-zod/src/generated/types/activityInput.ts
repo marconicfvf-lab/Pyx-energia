@@ -5,10 +5,10 @@
  * PYX Energia CRM API
  * OpenAPI spec version: 0.1.0
  */
-import type { ActivityType } from './activityType';
+import type { ActivityInputType } from './activityInputType';
 
 export interface ActivityInput {
-  type: ActivityType;
+  type: ActivityInputType;
   /** @minLength 1 */
   content: string;
 }

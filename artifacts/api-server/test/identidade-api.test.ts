@@ -79,7 +79,7 @@ describe("GET /eu", () => {
     expect(vendedor.status).toBe(200);
     expect(vendedor.body.empresaAtiva.perfil).toBe("vendedor");
     expect(vendedor.body.empresaAtiva.marca.nomeExibicao).toBe("Empresa de Teste");
-    expect(vendedor.body.empresaAtiva.configuracoes).toBeNull();
+    expect(vendedor.body.empresaAtiva.configuracoes).toEqual({ origensLead: ["site"], diasLeadParado: 3 });
   });
 
   it("GET /eu com várias empresas: sem cabeçalho ou com cabeçalho ruim, empresaAtiva é null e os vínculos continuam", async () => {

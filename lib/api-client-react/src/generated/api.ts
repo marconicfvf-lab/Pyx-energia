@@ -22,6 +22,7 @@ import type {
 import type {
   Activity,
   ActivityInput,
+  Aviso,
   BadRequestResponse,
   Campaign,
   CampaignInput,
@@ -46,6 +47,9 @@ import type {
   EmpresaDaPlataformaUpdate,
   EmpresaNova,
   EmpresaUpdate,
+  EntradaDeAuditoria,
+  Error,
+  EtapaInput,
   Eu,
   FollowUpTask,
   FollowUpTaskInput,
@@ -53,9 +57,14 @@ import type {
   ForbiddenResponse,
   HealthStatus,
   Lead,
+  LeadCadastro,
   LeadDetail,
+  LeadDoSite,
   LeadInput,
   LeadUpdate,
+  LeadsResumo,
+  ListAuditoriaParams,
+  ListAvisosParams,
   ListConversationsParams,
   ListLeadsParams,
   Membro,
@@ -66,6 +75,7 @@ import type {
   Plano,
   PlanoNovo,
   PlanoUpdate,
+  ResponsavelInput,
   UnauthorizedResponse,
   WebhookAck,
   WhatsappWebhookParams,
@@ -188,7 +198,7 @@ export const getCreateLeadUrl = () => {
  * Public endpoint used before opening WhatsApp. Requires explicit LGPD consent.
  * @summary Capture a calculator lead
  */
-export const createLead = async (leadInput: LeadInput, options?: Parameters<typeof customFetch>[1]): Promise<Lead> => {
+export const createLead = async (leadInput: LeadInput, options?: Parameters<typeof customFetch>[1]): Promise<LeadDoSite> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -204,7 +214,7 @@ export const createLead = async (leadInput: LeadInput, options?: Parameters<type
     }
     return headers;
   };
-return customFetch<Lead>(getCreateLeadUrl(),
+return customFetch<LeadDoSite>(getCreateLeadUrl(),
   {
     ...options,
     method: 'POST',
@@ -305,7 +315,7 @@ export const getListLeadsQueryKey = (params?: ListLeadsParams,) => {
     }
 
 
-export const getListLeadsQueryOptions = <TData = Awaited<ReturnType<typeof listLeads>>, TError = ErrorType<UnauthorizedResponse>>(params?: ListLeadsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLeads>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListLeadsQueryOptions = <TData = Awaited<ReturnType<typeof listLeads>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(params?: ListLeadsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLeads>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -324,14 +334,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListLeadsQueryResult = NonNullable<Awaited<ReturnType<typeof listLeads>>>
-export type ListLeadsQueryError = ErrorType<UnauthorizedResponse>
+export type ListLeadsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>
 
 
 /**
  * @summary List leads
  */
 
-export function useListLeads<TData = Awaited<ReturnType<typeof listLeads>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListLeads<TData = Awaited<ReturnType<typeof listLeads>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(
  params?: ListLeadsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLeads>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -348,6 +358,172 @@ export function useListLeads<TData = Awaited<ReturnType<typeof listLeads>>, TErr
 
 
 
+
+export const getGetLeadsResumoUrl = () => {
+
+
+
+
+  return `/api/leads/resumo`
+}
+
+/**
+ * @summary Lead counts by stage, stalled and without owner (limited to the caller's portfolio)
+ */
+export const getLeadsResumo = async ( options?: Parameters<typeof customFetch>[1]): Promise<LeadsResumo> => {
+
+  return customFetch<LeadsResumo>(getGetLeadsResumoUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLeadsResumoQueryKey = () => {
+    return [
+    `/api/leads/resumo`
+    ] as const;
+    }
+
+
+export const getGetLeadsResumoQueryOptions = <TData = Awaited<ReturnType<typeof getLeadsResumo>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLeadsResumo>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeadsResumoQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadsResumo>>> = ({ signal }) => getLeadsResumo({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeadsResumo>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLeadsResumoQueryResult = NonNullable<Awaited<ReturnType<typeof getLeadsResumo>>>
+export type GetLeadsResumoQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary Lead counts by stage, stalled and without owner (limited to the caller's portfolio)
+ */
+
+export function useGetLeadsResumo<TData = Awaited<ReturnType<typeof getLeadsResumo>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLeadsResumo>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLeadsResumoQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCadastrarLeadUrl = () => {
+
+
+
+
+  return `/api/leads/cadastrar`
+}
+
+/**
+ * A salesperson's lead always has origin `vendedor` and the salesperson as owner. An administrator must send an `origem` from the company list.
+ * @summary Register a lead by hand (administrators and salespeople)
+ */
+export const cadastrarLead = async (leadCadastro: LeadCadastro, options?: Parameters<typeof customFetch>[1]): Promise<Lead> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Lead>(getCadastrarLeadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(leadCadastro)
+  }
+);}
+
+
+
+
+
+export const getCadastrarLeadMutationKey = () => ['cadastrarLead'] as const;
+
+export const getCadastrarLeadMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cadastrarLead>>, TError,CadastrarLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cadastrarLead>>, TError,CadastrarLeadMutationVariables, TContext> => {
+
+const mutationKey = getCadastrarLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cadastrarLead>>, CadastrarLeadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  cadastrarLead(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CadastrarLeadMutationResult = NonNullable<Awaited<ReturnType<typeof cadastrarLead>>>
+    export type CadastrarLeadMutationBody = BodyType<LeadCadastro>
+    export type CadastrarLeadMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | Error>
+    export type CadastrarLeadMutationVariables = {data: BodyType<LeadCadastro>}
+
+    /**
+ * @summary Register a lead by hand (administrators and salespeople)
+ */
+export const useCadastrarLead = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cadastrarLead>>, TError,CadastrarLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cadastrarLead>>,
+        TError,
+        CadastrarLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCadastrarLeadMutationOptions(options));
+    }
 
 export const getGetLeadUrl = (id: number,) => {
 
@@ -435,7 +611,7 @@ export const getUpdateLeadUrl = (id: number,) => {
 }
 
 /**
- * @summary Update lead fields or funnel stage
+ * @summary Update lead contact data (the legacy `stage` is administrators only)
  */
 export const updateLead = async (id: number,
     leadUpdate: LeadUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Lead> => {
@@ -469,7 +645,7 @@ return customFetch<Lead>(getUpdateLeadUrl(id),
 
 export const getUpdateLeadMutationKey = () => ['updateLead'] as const;
 
-export const getUpdateLeadMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+export const getUpdateLeadMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLead>>, TError,UpdateLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateLead>>, TError,UpdateLeadMutationVariables, TContext> => {
 
@@ -498,13 +674,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateLeadMutationResult = NonNullable<Awaited<ReturnType<typeof updateLead>>>
     export type UpdateLeadMutationBody = BodyType<LeadUpdate>
-    export type UpdateLeadMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type UpdateLeadMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
     export type UpdateLeadMutationVariables = {id: number;data: BodyType<LeadUpdate>}
 
     /**
- * @summary Update lead fields or funnel stage
+ * @summary Update lead contact data (the legacy `stage` is administrators only)
  */
-export const useUpdateLead = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+export const useUpdateLead = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLead>>, TError,UpdateLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updateLead>>,
@@ -514,6 +690,500 @@ export const useUpdateLead = <TError = ErrorType<BadRequestResponse | Unauthoriz
       > => {
       return useMutation(getUpdateLeadMutationOptions(options));
     }
+
+export const getExcluirLeadUrl = (id: number,) => {
+
+
+
+
+  return `/api/leads/${id}`
+}
+
+/**
+ * @summary Delete a lead (administrators only)
+ */
+export const excluirLead = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getExcluirLeadUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getExcluirLeadMutationKey = () => ['excluirLead'] as const;
+
+export const getExcluirLeadMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof excluirLead>>, TError,ExcluirLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof excluirLead>>, TError,ExcluirLeadMutationVariables, TContext> => {
+
+const mutationKey = getExcluirLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof excluirLead>>, ExcluirLeadMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  excluirLead(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExcluirLeadMutationResult = NonNullable<Awaited<ReturnType<typeof excluirLead>>>
+
+    export type ExcluirLeadMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type ExcluirLeadMutationVariables = {id: number}
+
+    /**
+ * @summary Delete a lead (administrators only)
+ */
+export const useExcluirLead = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof excluirLead>>, TError,ExcluirLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof excluirLead>>,
+        TError,
+        ExcluirLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExcluirLeadMutationOptions(options));
+    }
+
+export const getMudarEtapaDoLeadUrl = (id: number,) => {
+
+
+
+
+  return `/api/leads/${id}/etapa`
+}
+
+/**
+ * @summary Move a lead to another funnel stage (administrators only)
+ */
+export const mudarEtapaDoLead = async (id: number,
+    etapaInput: EtapaInput, options?: Parameters<typeof customFetch>[1]): Promise<Lead> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Lead>(getMudarEtapaDoLeadUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(etapaInput)
+  }
+);}
+
+
+
+
+
+export const getMudarEtapaDoLeadMutationKey = () => ['mudarEtapaDoLead'] as const;
+
+export const getMudarEtapaDoLeadMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mudarEtapaDoLead>>, TError,MudarEtapaDoLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mudarEtapaDoLead>>, TError,MudarEtapaDoLeadMutationVariables, TContext> => {
+
+const mutationKey = getMudarEtapaDoLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mudarEtapaDoLead>>, MudarEtapaDoLeadMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  mudarEtapaDoLead(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MudarEtapaDoLeadMutationResult = NonNullable<Awaited<ReturnType<typeof mudarEtapaDoLead>>>
+    export type MudarEtapaDoLeadMutationBody = BodyType<EtapaInput>
+    export type MudarEtapaDoLeadMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type MudarEtapaDoLeadMutationVariables = {id: number;data: BodyType<EtapaInput>}
+
+    /**
+ * @summary Move a lead to another funnel stage (administrators only)
+ */
+export const useMudarEtapaDoLead = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mudarEtapaDoLead>>, TError,MudarEtapaDoLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof mudarEtapaDoLead>>,
+        TError,
+        MudarEtapaDoLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMudarEtapaDoLeadMutationOptions(options));
+    }
+
+export const getDefinirResponsavelDoLeadUrl = (id: number,) => {
+
+
+
+
+  return `/api/leads/${id}/responsavel`
+}
+
+/**
+ * @summary Set or clear the lead owner (administrators only)
+ */
+export const definirResponsavelDoLead = async (id: number,
+    responsavelInput: ResponsavelInput, options?: Parameters<typeof customFetch>[1]): Promise<Lead> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Lead>(getDefinirResponsavelDoLeadUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(responsavelInput)
+  }
+);}
+
+
+
+
+
+export const getDefinirResponsavelDoLeadMutationKey = () => ['definirResponsavelDoLead'] as const;
+
+export const getDefinirResponsavelDoLeadMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof definirResponsavelDoLead>>, TError,DefinirResponsavelDoLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof definirResponsavelDoLead>>, TError,DefinirResponsavelDoLeadMutationVariables, TContext> => {
+
+const mutationKey = getDefinirResponsavelDoLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof definirResponsavelDoLead>>, DefinirResponsavelDoLeadMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  definirResponsavelDoLead(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DefinirResponsavelDoLeadMutationResult = NonNullable<Awaited<ReturnType<typeof definirResponsavelDoLead>>>
+    export type DefinirResponsavelDoLeadMutationBody = BodyType<ResponsavelInput>
+    export type DefinirResponsavelDoLeadMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type DefinirResponsavelDoLeadMutationVariables = {id: number;data: BodyType<ResponsavelInput>}
+
+    /**
+ * @summary Set or clear the lead owner (administrators only)
+ */
+export const useDefinirResponsavelDoLead = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof definirResponsavelDoLead>>, TError,DefinirResponsavelDoLeadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof definirResponsavelDoLead>>,
+        TError,
+        DefinirResponsavelDoLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDefinirResponsavelDoLeadMutationOptions(options));
+    }
+
+export const getListAvisosUrl = (params?: ListAvisosParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/avisos?${stringifiedParams}` : `/api/avisos`
+}
+
+/**
+ * @summary List notices to the administrator (administrators only)
+ */
+export const listAvisos = async (params?: ListAvisosParams, options?: Parameters<typeof customFetch>[1]): Promise<Aviso[]> => {
+
+  return customFetch<Aviso[]>(getListAvisosUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAvisosQueryKey = (params?: ListAvisosParams,) => {
+    return [
+    `/api/avisos`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAvisosQueryOptions = <TData = Awaited<ReturnType<typeof listAvisos>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(params?: ListAvisosParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAvisos>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAvisosQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAvisos>>> = ({ signal }) => listAvisos(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAvisos>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAvisosQueryResult = NonNullable<Awaited<ReturnType<typeof listAvisos>>>
+export type ListAvisosQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List notices to the administrator (administrators only)
+ */
+
+export function useListAvisos<TData = Awaited<ReturnType<typeof listAvisos>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListAvisosParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAvisos>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAvisosQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResolverAvisoUrl = (id: number,) => {
+
+
+
+
+  return `/api/avisos/${id}/resolver`
+}
+
+/**
+ * @summary Mark a notice as resolved (administrators only)
+ */
+export const resolverAviso = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Aviso> => {
+
+  return customFetch<Aviso>(getResolverAvisoUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResolverAvisoMutationKey = () => ['resolverAviso'] as const;
+
+export const getResolverAvisoMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolverAviso>>, TError,ResolverAvisoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolverAviso>>, TError,ResolverAvisoMutationVariables, TContext> => {
+
+const mutationKey = getResolverAvisoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolverAviso>>, ResolverAvisoMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  resolverAviso(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolverAvisoMutationResult = NonNullable<Awaited<ReturnType<typeof resolverAviso>>>
+
+    export type ResolverAvisoMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type ResolverAvisoMutationVariables = {id: number}
+
+    /**
+ * @summary Mark a notice as resolved (administrators only)
+ */
+export const useResolverAviso = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolverAviso>>, TError,ResolverAvisoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolverAviso>>,
+        TError,
+        ResolverAvisoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResolverAvisoMutationOptions(options));
+    }
+
+export const getListAuditoriaUrl = (params?: ListAuditoriaParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auditoria?${stringifiedParams}` : `/api/auditoria`
+}
+
+/**
+ * @summary Audit trail of the company, newest first (administrators only)
+ */
+export const listAuditoria = async (params?: ListAuditoriaParams, options?: Parameters<typeof customFetch>[1]): Promise<EntradaDeAuditoria[]> => {
+
+  return customFetch<EntradaDeAuditoria[]>(getListAuditoriaUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAuditoriaQueryKey = (params?: ListAuditoriaParams,) => {
+    return [
+    `/api/auditoria`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAuditoriaQueryOptions = <TData = Awaited<ReturnType<typeof listAuditoria>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(params?: ListAuditoriaParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAuditoria>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuditoriaQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuditoria>>> = ({ signal }) => listAuditoria(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuditoria>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAuditoriaQueryResult = NonNullable<Awaited<ReturnType<typeof listAuditoria>>>
+export type ListAuditoriaQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary Audit trail of the company, newest first (administrators only)
+ */
+
+export function useListAuditoria<TData = Awaited<ReturnType<typeof listAuditoria>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListAuditoriaParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAuditoria>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAuditoriaQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListLeadActivitiesUrl = (id: number,) => {
 

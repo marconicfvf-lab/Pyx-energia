@@ -38,7 +38,12 @@ export type CodigoDeErro =
   | "canal_nao_configurado"
   | "motivo_obrigatorio"
   | "motivo_invalido"
-  | "cliente_obrigatorio";
+  | "cliente_obrigatorio"
+  | "lead_ja_existe"
+  | "contato_em_atendimento"
+  | "origem_invalida"
+  | "telefone_invalido"
+  | "responsavel_invalido";
 
 const MENSAGENS: Record<CodigoDeErro, string> = {
   nao_autenticado: "Autenticação necessária",
@@ -65,14 +70,25 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
   motivo_obrigatorio: "Informe o motivo da perda",
   motivo_invalido: "Motivo de perda fora da lista da empresa",
   cliente_obrigatorio: "Converta o lead em cliente antes de marcar como cliente ativo",
+  lead_ja_existe: "Já existe um lead com este telefone",
+  contato_em_atendimento: "Este contato já está em atendimento na empresa",
+  origem_invalida: "Informe uma origem da lista da empresa",
+  telefone_invalido: "Telefone inválido",
+  responsavel_invalido: "O responsável precisa ser um administrador ou vendedor ativo da empresa",
 };
 
-export function responderErro(res: Response, status: number, erro: CodigoDeErro): void {
+/** `extras` entra no corpo ao lado de `erro` e `error`; use só com dados que o chamador pode ver. */
+export function responderErro(
+  res: Response,
+  status: number,
+  erro: CodigoDeErro,
+  extras?: Record<string, unknown>,
+): void {
   if (erro === "nao_autenticado") {
     res.status(status).json({ error: MENSAGENS[erro] });
     return;
   }
-  res.status(status).json({ erro, error: MENSAGENS[erro] });
+  res.status(status).json({ ...extras, erro, error: MENSAGENS[erro] });
 }
 
 /** O acesso definido por `exigirAcesso`; uma rota sem ele é erro de montagem. */

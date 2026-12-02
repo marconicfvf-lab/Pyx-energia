@@ -7,8 +7,10 @@
  */
 import type { BrazilState } from './brazilState';
 import type { CustomerType } from './customerType';
+import type { LeadEtapa } from './leadEtapa';
+import type { LeadProximaAcao } from './leadProximaAcao';
 import type { LeadSegment } from './leadSegment';
-import type { LeadStage } from './leadStage';
+import type { LeadStageProperty } from './leadStageProperty';
 
 export interface Lead {
   id: number;
@@ -35,8 +37,37 @@ export interface Lead {
   estimatedMonthlySavings?: number | null;
   /** @nullable */
   estimatedAnnualSavings?: number | null;
+  /**
+     * Use `origemDetalhe`.
+     * @deprecated
+     */
   source: string;
-  stage: LeadStage;
+  /**
+     * Use `etapa`.
+     * @deprecated
+     */
+  stage: LeadStageProperty;
+  etapa: LeadEtapa;
+  origem: string;
+  /** The raw attribution label (same as the legacy `source`). */
+  origemDetalhe: string;
+  /** @nullable */
+  responsavelMembroId: number | null;
+  /** @nullable */
+  responsavelNome: string | null;
+  ultimaMovimentacaoEm: Date;
+  /**
+     * Whole days without movement; null when the lead is not stalled (or is closed).
+     * @nullable
+     */
+  diasParado: number | null;
+  /** @nullable */
+  motivoPerda: string | null;
+  /** @nullable */
+  observacaoPerda: string | null;
+  /** @nullable */
+  clienteId: number | null;
+  proximaAcao: LeadProximaAcao;
   /** @nullable */
   consentAt?: Date | null;
   /** @nullable */

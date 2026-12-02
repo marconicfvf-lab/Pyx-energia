@@ -624,7 +624,7 @@ describe("mensagem enviada pelo painel", () => {
 
     expect(semLogin.status).toBe(401);
     expect(inexistente.status).toBe(404);
-    expect(inexistente.body).toEqual({ error: "Conversa não encontrada" });
+    expect(inexistente.body).toEqual({ erro: "nao_encontrado", error: "Não encontrado" });
     expect(listaSemLogin.status).toBe(401);
   });
 

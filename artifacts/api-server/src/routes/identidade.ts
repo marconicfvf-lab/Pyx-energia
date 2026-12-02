@@ -61,11 +61,19 @@ export function criarRotasDeIdentidade(deps: Dependencias): IRouter {
       const empresa = await lerEmpresaAtiva(acessoUsuario(contexto.contexto));
       if (empresa) {
         const { perfil, somenteLeitura } = contexto.contexto;
+        // Administrador: completo. Vendedor: só o que a tela de leads usa. Os demais perfis não recebem.
+        const { origensLead, diasLeadParado } = empresa.configuracoes;
+        const configuracoes =
+          perfil === "administrador"
+            ? empresa.configuracoes
+            : perfil === "vendedor"
+              ? { origensLead, diasLeadParado }
+              : undefined;
         empresaAtiva = {
           id: empresa.id,
           nome: empresa.nome,
           marca: empresa.marca,
-          configuracoes: perfil === "administrador" ? empresa.configuracoes : null,
+          ...(configuracoes ? { configuracoes } : {}),
           perfil,
           somenteLeitura,
         };

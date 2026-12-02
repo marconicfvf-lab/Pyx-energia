@@ -18,6 +18,8 @@ tags:
   - name: webhooks
   - name: identidade
   - name: plataforma
+  - name: avisos
+  - name: auditoria
 paths:
   /healthz:
     get:
@@ -49,7 +51,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Lead"
+                $ref: "#/components/schemas/LeadDoSite"
         "400":
           $ref: "#/components/responses/BadRequest"
     get:
@@ -73,15 +75,67 @@ paths:
         - name: minBill
           in: query
           schema: { type: number, minimum: 0 }
+        - name: etapa
+          in: query
+          schema: { $ref: "#/components/schemas/LeadEtapa" }
+        - name: responsavelMembroId
+          in: query
+          description: Member id of the owner; `0` lists the leads without an owner.
+          schema: { type: integer, minimum: 0, maximum: 2147483647 }
+        - name: origem
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 80 }
       responses:
         "200":
-          description: Leads
+          description: Stalled leads first (oldest movement first), then the others by creation date, newest first
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Lead" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /leads/resumo:
+    get:
+      operationId: getLeadsResumo
+      tags: [leads]
+      summary: Lead counts by stage, stalled and without owner (limited to the caller's portfolio)
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeadsResumo" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /leads/cadastrar:
+    post:
+      operationId: cadastrarLead
+      tags: [leads]
+      summary: Register a lead by hand (administrators and salespeople)
+      description: A salesperson's lead always has origin `vendedor` and the salesperson as owner. An administrator must send an `origem` from the company list.
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LeadCadastro" }
+      responses:
+        "201":
+          description: Created lead
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lead" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`lead_ja_existe` (with `leadId`) or `contato_em_atendimento` (no lead data)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /leads/{id}:
     get:
       operationId: getLead
@@ -100,7 +154,7 @@ paths:
     patch:
       operationId: updateLead
       tags: [leads]
-      summary: Update lead fields or funnel stage
+      summary: Update lead contact data (the legacy `stage` is administrators only)
       security: [{ clerkSession: [] }]
       parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       requestBody:
@@ -116,7 +170,129 @@ paths:
               schema: { $ref: "#/components/schemas/Lead" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: excluirLead
+      tags: [leads]
+      summary: Delete a lead (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /leads/{id}/etapa:
+    post:
+      operationId: mudarEtapaDoLead
+      tags: [leads]
+      summary: Move a lead to another funnel stage (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EtapaInput" }
+      responses:
+        "200":
+          description: Updated lead
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lead" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /leads/{id}/responsavel:
+    put:
+      operationId: definirResponsavelDoLead
+      tags: [leads]
+      summary: Set or clear the lead owner (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResponsavelInput" }
+      responses:
+        "200":
+          description: Updated lead
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lead" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /avisos:
+    get:
+      operationId: listAvisos
+      tags: [avisos]
+      summary: List notices to the administrator (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters:
+        - name: abertos
+          in: query
+          description: "`true` lists only the unresolved notices."
+          schema: { type: string, enum: ["true", "false"] }
+      responses:
+        "200":
+          description: Notices, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Aviso" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /avisos/{id}/resolver:
+    post:
+      operationId: resolverAviso
+      tags: [avisos]
+      summary: Mark a notice as resolved (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200":
+          description: Resolved notice
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Aviso" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /auditoria:
+    get:
+      operationId: listAuditoria
+      tags: [auditoria]
+      summary: Audit trail of the company, newest first (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters:
+        - name: antesDe
+          in: query
+          description: Return only entries with an id lower than this one.
+          schema: { type: integer, minimum: 1, maximum: 9007199254740991 }
+        - name: limite
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: Audit entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EntradaDeAuditoria" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /leads/{id}/activities:
     get:
       operationId: listLeadActivities
@@ -773,10 +949,17 @@ components:
           SP,
           TO,
         ]
+    LeadEtapa:
+      type: string
+      enum: [novo_lead, fatura_recebida, proposta_enviada, assinatura, cliente_ativo, perdido]
     ActivityType:
       type: string
-      enum: [nota, ligacao, whatsapp, email, mudanca_etapa]
-    Lead:
+      enum: [nota, ligacao, whatsapp, email, mudanca_etapa, mudanca_responsavel]
+    ActivityInputType:
+      type: string
+      enum: [nota, ligacao, whatsapp, email]
+    LeadDoSite:
+      description: What the public site form gets back. It never carries internal fields.
       type: object
       required: [id, name, phone, source, stage, createdAt, updatedAt]
       properties:
@@ -812,6 +995,147 @@ components:
         updatedAt: { type: string, format: date-time }
         nextFollowUpAt: { type: ["string", "null"], format: date-time }
         notes: { type: ["string", "null"] }
+    Lead:
+      type: object
+      required:
+        - id
+        - name
+        - phone
+        - source
+        - stage
+        - createdAt
+        - updatedAt
+        - etapa
+        - origem
+        - origemDetalhe
+        - responsavelMembroId
+        - responsavelNome
+        - ultimaMovimentacaoEm
+        - diasParado
+        - motivoPerda
+        - observacaoPerda
+        - clienteId
+        - proximaAcao
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        phone: { type: string }
+        customerType:
+          oneOf:
+            - $ref: "#/components/schemas/CustomerType"
+            - type: "null"
+        cpfCnpj: { type: ["string", "null"] }
+        company: { type: ["string", "null"] }
+        jobTitle: { type: ["string", "null"] }
+        segment:
+          oneOf:
+            - $ref: "#/components/schemas/LeadSegment"
+            - type: "null"
+        unitCount: { type: ["integer", "null"] }
+        state:
+          oneOf:
+            - $ref: "#/components/schemas/BrazilState"
+            - type: "null"
+        city: { type: ["string", "null"] }
+        distributor: { type: ["string", "null"] }
+        averageBill: { type: ["number", "null"] }
+        estimatedMonthlySavings: { type: ["number", "null"] }
+        estimatedAnnualSavings: { type: ["number", "null"] }
+        source: { type: string, deprecated: true, description: Use `origemDetalhe`. }
+        stage: { type: string, enum: [novo, qualificacao, fatura, proposta, documentos, assinatura, ativacao, ganho, perdido], deprecated: true, description: Use `etapa`. }
+        etapa: { $ref: "#/components/schemas/LeadEtapa" }
+        origem: { type: string }
+        origemDetalhe: { type: string, description: The raw attribution label (same as the legacy `source`). }
+        responsavelMembroId: { type: ["integer", "null"] }
+        responsavelNome: { type: ["string", "null"] }
+        ultimaMovimentacaoEm: { type: string, format: date-time }
+        diasParado:
+          type: ["integer", "null"]
+          description: Whole days without movement; null when the lead is not stalled (or is closed).
+        motivoPerda: { type: ["string", "null"] }
+        observacaoPerda: { type: ["string", "null"] }
+        clienteId: { type: ["integer", "null"] }
+        proximaAcao:
+          oneOf:
+            - type: object
+              required: [titulo, em]
+              properties:
+                titulo: { type: string }
+                em: { type: string, format: date-time }
+            - type: "null"
+        consentAt: { type: ["string", "null"], format: date-time }
+        consentText: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        nextFollowUpAt: { type: ["string", "null"], format: date-time }
+        notes: { type: ["string", "null"] }
+    LeadsResumo:
+      type: object
+      required: [porEtapa, parados, semResponsavel]
+      properties:
+        porEtapa:
+          type: object
+          required: [novo_lead, fatura_recebida, proposta_enviada, assinatura, cliente_ativo, perdido]
+          properties:
+            novo_lead: { type: integer }
+            fatura_recebida: { type: integer }
+            proposta_enviada: { type: integer }
+            assinatura: { type: integer }
+            cliente_ativo: { type: integer }
+            perdido: { type: integer }
+        parados: { type: integer }
+        semResponsavel: { type: integer }
+    LeadCadastro:
+      type: object
+      required: [name, phone]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 200 }
+        phone: { type: string, minLength: 8, maxLength: 40 }
+        origem: { type: string, minLength: 1, maxLength: 80 }
+        customerType: { $ref: "#/components/schemas/CustomerType" }
+        cpfCnpj: { type: string, minLength: 5, maxLength: 30 }
+        company: { type: string, minLength: 2, maxLength: 200 }
+        state: { $ref: "#/components/schemas/BrazilState" }
+        city: { type: string, minLength: 2, maxLength: 120 }
+        distributor: { type: string, minLength: 2, maxLength: 120 }
+        averageBill: { type: number, minimum: 0 }
+        notes: { type: string, maxLength: 5000 }
+    EtapaInput:
+      type: object
+      required: [etapa]
+      properties:
+        etapa: { $ref: "#/components/schemas/LeadEtapa" }
+        motivoPerda: { type: string, maxLength: 80 }
+        observacaoPerda: { type: string, maxLength: 2000 }
+    ResponsavelInput:
+      type: object
+      required: [membroId]
+      properties:
+        membroId: { type: ["integer", "null"], minimum: 1, maximum: 2147483647 }
+    Aviso:
+      type: object
+      required: [id, tipo, leadId, leadNome, solicitanteNome, criadoEm, resolvidoEm]
+      properties:
+        id: { type: integer }
+        tipo: { type: string }
+        leadId: { type: ["integer", "null"] }
+        leadNome: { type: ["string", "null"] }
+        solicitanteNome: { type: ["string", "null"] }
+        criadoEm: { type: string, format: date-time }
+        resolvidoEm: { type: ["string", "null"], format: date-time }
+    EntradaDeAuditoria:
+      type: object
+      required: [id, quando, membroNome, perfil, acao, entidade, entidadeId, antes, depois]
+      properties:
+        id: { type: integer }
+        quando: { type: string, format: date-time }
+        membroNome: { type: ["string", "null"] }
+        perfil: { type: string }
+        acao: { type: string }
+        entidade: { type: string }
+        entidadeId: { type: ["string", "null"] }
+        antes: {}
+        depois: {}
     LeadInput:
       type: object
       required: [name, phone, customerType, state, city, averageBill, estimatedMonthlySavings, estimatedAnnualSavings, source, consentAccepted, consentText]
@@ -836,9 +1160,26 @@ components:
     LeadUpdate:
       type: object
       properties:
-        name: { type: string, minLength: 2 }
-        phone: { type: string, minLength: 8 }
-        stage: { $ref: "#/components/schemas/LeadStage" }
+        name: { type: string, minLength: 2, maxLength: 200 }
+        phone: { type: string, minLength: 8, maxLength: 40 }
+        customerType:
+          oneOf:
+            - $ref: "#/components/schemas/CustomerType"
+            - type: "null"
+        cpfCnpj: { type: ["string", "null"], maxLength: 30 }
+        company: { type: ["string", "null"], maxLength: 200 }
+        state:
+          oneOf:
+            - $ref: "#/components/schemas/BrazilState"
+            - type: "null"
+        city: { type: ["string", "null"], maxLength: 120 }
+        distributor: { type: ["string", "null"], maxLength: 120 }
+        averageBill: { type: ["number", "null"], minimum: 0 }
+        stage:
+          type: string
+          enum: [novo, qualificacao, fatura, proposta, documentos, assinatura, ativacao, ganho, perdido]
+          deprecated: true
+          description: Legacy funnel stage; administrators only. Converted to the new stage.
         nextFollowUpAt: { type: ["string", "null"], format: date-time }
         notes: { type: ["string", "null"] }
     Activity:
@@ -855,7 +1196,7 @@ components:
       type: object
       required: [type, content]
       properties:
-        type: { $ref: "#/components/schemas/ActivityType" }
+        type: { $ref: "#/components/schemas/ActivityInputType" }
         content: { type: string, minLength: 1 }
     FollowUpTask:
       type: object
@@ -1118,6 +1459,15 @@ components:
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 80 }
         validadeConviteDias: { type: integer, minimum: 1, maximum: 90 }
+    ConfiguracoesDoVendedor:
+      type: object
+      additionalProperties: false
+      required: [origensLead, diasLeadParado]
+      properties:
+        origensLead:
+          type: array
+          items: { type: string }
+        diasLeadParado: { type: integer }
     Eu:
       type: object
       required: [usuario, vinculos, empresaAtiva]
@@ -1144,15 +1494,16 @@ components:
         empresaAtiva:
           oneOf:
             - type: object
-              required: [id, nome, marca, configuracoes, perfil, somenteLeitura]
+              required: [id, nome, marca, perfil, somenteLeitura]
               properties:
                 id: { type: integer }
                 nome: { type: string }
                 marca: { $ref: "#/components/schemas/Marca" }
                 configuracoes:
+                  description: Complete for administrators; only `origensLead` and `diasLeadParado` for salespeople; absent for the other profiles.
                   oneOf:
                     - $ref: "#/components/schemas/Configuracoes"
-                    - type: "null"
+                    - $ref: "#/components/schemas/ConfiguracoesDoVendedor"
                 perfil: { $ref: "#/components/schemas/Perfil" }
                 somenteLeitura: { type: boolean }
             - type: "null"
