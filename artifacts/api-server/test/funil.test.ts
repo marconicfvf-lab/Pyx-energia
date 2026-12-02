@@ -84,6 +84,10 @@ describe("diasParado", () => {
     expect(diasParado(ha(3, 1), "novo_lead", 3, agora)).toBe(3);
   });
 
+  it("exatamente no limite já conta", () => {
+    expect(diasParado(ha(3, 0), "novo_lead", 3, agora)).toBe(3);
+  });
+
   it("perdido e cliente_ativo nunca ficam parados", () => {
     expect(diasParado(ha(10, 0), "perdido", 3, agora)).toBeNull();
     expect(diasParado(ha(10, 0), "cliente_ativo", 3, agora)).toBeNull();

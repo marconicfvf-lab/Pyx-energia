@@ -111,6 +111,29 @@ describe("serviço do funil", () => {
     expect((await lerLead(leadId)).motivo_perda).toBe("Outro");
   });
 
+  it("mudança sem cliente_ativo não mexe no cliente vinculado", async () => {
+    const aberto = await criarLead("proposta_enviada", true);
+    await banco.sql.query("update clientes set situacao = 'inativo' where lead_id = $1", [aberto]);
+    await admin.run((tx) => funil.mudarEtapa(admin, tx, aberto, { etapa: "assinatura" }));
+    expect(await situacaoDoCliente(aberto)).toBe("inativo");
+
+    const perdido = await criarLead("assinatura", true);
+    await admin.run((tx) => funil.mudarEtapa(admin, tx, perdido, { etapa: "perdido", motivoPerda: "Outro" }));
+    expect(await situacaoDoCliente(perdido)).toBe("em_adesao");
+    await admin.run((tx) => funil.mudarEtapa(admin, tx, perdido, { etapa: "novo_lead" }));
+    expect(await situacaoDoCliente(perdido)).toBe("em_adesao");
+  });
+
+  it("motivo fora da lista da empresa lança e não grava nada", async () => {
+    const leadId = await criarLead();
+    await expect(
+      admin.run((tx) => funil.mudarEtapa(admin, tx, leadId, { etapa: "perdido", motivoPerda: "Inventado" })),
+    ).rejects.toMatchObject({ codigo: "motivo_invalido" });
+    expect((await lerLead(leadId)).etapa).toBe("novo_lead");
+    expect(await atividades(leadId)).toHaveLength(0);
+    expect(await auditorias(leadId)).toHaveLength(0);
+  });
+
   it("cliente_ativo sem cliente vinculado é recusado", async () => {
     const leadId = await criarLead("assinatura");
     await expect(admin.run((tx) => funil.mudarEtapa(admin, tx, leadId, { etapa: "cliente_ativo" }))).rejects.toMatchObject(

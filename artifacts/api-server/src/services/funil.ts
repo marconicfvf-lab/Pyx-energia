@@ -72,10 +72,11 @@ export function planejarMudanca(
 
 type SituacaoDoCliente = "em_adesao" | "ativo" | "inativo";
 
-function situacaoDoClienteNaEtapa(etapa: LeadEtapa): SituacaoDoCliente {
-  if (etapa === "cliente_ativo") return "ativo";
-  if (etapa === "perdido") return "inativo";
-  return "em_adesao";
+/** Só mudanças que entram ou saem de cliente_ativo mexem no cliente; as demais devolvem null. */
+function situacaoDoCliente(de: LeadEtapa, para: LeadEtapa): SituacaoDoCliente | null {
+  if (para === "cliente_ativo") return "ativo";
+  if (de !== "cliente_ativo") return null;
+  return para === "perdido" ? "inativo" : "em_adesao";
 }
 
 /** Grava a mudança já planejada, a atividade, o efeito no cliente e a auditoria; o lead já está travado. */
@@ -104,10 +105,13 @@ async function aplicar(
     autorMembroId: acesso.membroId,
   });
 
-  await tx
-    .update(clientesTable)
-    .set({ situacao: situacaoDoClienteNaEtapa(plano.etapa) })
-    .where(and(eq(clientesTable.leadId, lead.id), eq(clientesTable.empresaId, acesso.empresaId)));
+  const situacao = situacaoDoCliente(lead.etapa, plano.etapa);
+  if (situacao) {
+    await tx
+      .update(clientesTable)
+      .set({ situacao })
+      .where(and(eq(clientesTable.leadId, lead.id), eq(clientesTable.empresaId, acesso.empresaId)));
+  }
 
   await auditar(acesso, tx, {
     acao: "lead.etapa",
