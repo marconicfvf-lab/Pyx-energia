@@ -1,0 +1,54 @@
+/*
+ * Estilos da tela de auditoria. Importado só por Auditoria.tsx (nunca pelo site).
+ */
+
+@layer components {
+  .aud-coluna {
+    max-width: 960px;
+  }
+
+  .aud-lista {
+    gap: 8px;
+  }
+
+  .aud-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    background: var(--app-claro);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+  }
+
+  .aud-frase {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .aud-tabela td {
+    height: auto;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .aud-quando {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--app-texto-secundario);
+  }
+
+  .aud-quem {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .aud-rodape {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0;
+  }
+}

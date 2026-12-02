@@ -1,0 +1,275 @@
+/*
+ * Estilos da tela da empresa: dados, marca (cores e prévia) e configurações (listas). Importado só
+ * por Empresa.tsx (nunca pelo site). Usa as variáveis do app e a mesma camada do app.css.
+ */
+
+@layer components {
+  .emp-coluna {
+    max-width: 880px;
+  }
+
+  .emp-dados {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px 24px;
+    margin: 0 0 12px;
+  }
+
+  @media (min-width: 560px) {
+    .emp-dados {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .emp-dados dt {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .emp-dados dd {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  /* ------------------------------------------------------------------ marca */
+
+  .emp-cores {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (min-width: 768px) {
+    .emp-cores {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .emp-cor {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .emp-cor .app-campo {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* o seletor fica alinhado ao campo de texto (abaixo do rótulo) */
+  .emp-cor-seletor {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-top: 26px;
+    padding: 2px;
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+    background: var(--app-claro);
+    cursor: pointer;
+  }
+
+  .emp-caixa {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .emp-caixa input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    accent-color: var(--app-primaria);
+  }
+
+  .emp-avisos {
+    margin: 6px 0 8px;
+    padding-left: 18px;
+    font-weight: 400;
+  }
+
+  .emp-avisos li + li {
+    margin-top: 6px;
+  }
+
+  /* A prévia é um .app aninhado: ganha as cores candidatas e recalcula as derivadas. */
+  .app.emp-previa {
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+  }
+
+  .emp-previa-menu {
+    padding: 14px 16px;
+    background: var(--app-primaria);
+  }
+
+  .emp-previa-corpo {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .emp-previa-titulo {
+    margin: 0;
+    font-family: var(--app-fonte-titulo);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--app-sobre-fundo);
+  }
+
+  .emp-previa-linha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .emp-previa .app-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .emp-previa-etiqueta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--app-destaque);
+    color: var(--app-sobre-destaque);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .emp-previa .app-botao {
+    cursor: default;
+  }
+
+  .emp-previa-barra {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 8px;
+    background: var(--app-primaria);
+    border-radius: var(--app-raio-cartao);
+  }
+
+  .emp-previa-barra .app-barra-item {
+    cursor: default;
+    min-height: 52px;
+  }
+
+  /* ------------------------------------------------------------------ configurações */
+
+  .emp-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .emp-lista legend {
+    padding: 0;
+    margin-bottom: 4px;
+  }
+
+  .emp-ufs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+  }
+
+  .emp-uf {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+    background: var(--app-claro);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .emp-uf input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--app-primaria);
+  }
+
+  .emp-fichas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .emp-ficha {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 4px 0 14px;
+    border: 1px solid var(--app-borda);
+    border-radius: 999px;
+    background: var(--app-claro);
+    font-size: 15px;
+  }
+
+  .emp-ficha > span {
+    overflow-wrap: anywhere;
+  }
+
+  .emp-ficha-x {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--app-sobre-fundo);
+    cursor: pointer;
+  }
+
+  .emp-ficha-x:hover:not(:disabled) {
+    background: var(--app-realce);
+  }
+
+  .emp-nova {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  @media (min-width: 560px) {
+    .emp-nova {
+      flex-direction: row;
+      align-items: flex-end;
+    }
+
+    .emp-nova .app-campo {
+      flex: 1;
+    }
+  }
+}

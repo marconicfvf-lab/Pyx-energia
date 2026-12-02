@@ -14,7 +14,11 @@ import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
 import Campanhas from "./telas/campanhas/Campanhas";
 import Cliente from "./telas/clientes/Cliente";
 import Clientes from "./telas/clientes/Clientes";
+import Auditoria from "./telas/auditoria/Auditoria";
+import Avisos from "./telas/avisos/Avisos";
 import Conversas from "./telas/conversas/Conversas";
+import Empresa from "./telas/empresa/Empresa";
+import Equipe from "./telas/equipe/Equipe";
 import Gerador from "./telas/geradores/Gerador";
 import Geradores from "./telas/geradores/Geradores";
 import Lead from "./telas/lead/Lead";
@@ -47,10 +51,10 @@ const ROTAS: Rota[] = [
   { caminho: "/campanhas", item: "campanhas", titulo: "Campanhas", Tela: Campanhas },
   { caminho: "/geradores", item: "geradores", titulo: "Geradores", Tela: Geradores },
   { caminho: "/geradores/:id", item: "geradores", titulo: "Gerador", Tela: Gerador },
-  { caminho: "/equipe", item: "equipe", titulo: "Equipe", Tela: EmConstrucao },
-  { caminho: "/empresa", item: "empresa", titulo: "Empresa", Tela: EmConstrucao },
-  { caminho: "/avisos", item: "avisos", titulo: "Avisos", Tela: EmConstrucao },
-  { caminho: "/auditoria", item: "auditoria", titulo: "Auditoria", Tela: EmConstrucao },
+  { caminho: "/equipe", item: "equipe", titulo: "Equipe", Tela: Equipe },
+  { caminho: "/empresa", item: "empresa", titulo: "Empresa", Tela: Empresa },
+  { caminho: "/avisos", item: "avisos", titulo: "Avisos", Tela: Avisos },
+  { caminho: "/auditoria", item: "auditoria", titulo: "Auditoria", Tela: Auditoria },
   { caminho: "/plataforma", item: "plataforma", titulo: "Plataforma", Tela: EmConstrucao },
 ];
 

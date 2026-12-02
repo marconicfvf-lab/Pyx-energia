@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { criarTravaDeEnvio } from "../lib/envioUnico";
 import { mensagemDoErro } from "../lib/erros";
 import { Botao } from "./Botao";
 import { Campo } from "./Campo";
@@ -31,6 +32,8 @@ export function Confirmacao({
   const [digitado, setDigitado] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Trava síncrona: `ocupado` só muda na renderização seguinte, e um duplo clique rápido passa antes dela.
+  const trava = useRef(criarTravaDeEnvio());
 
   useEffect(() => {
     if (aberta) {
@@ -41,17 +44,19 @@ export function Confirmacao({
 
   const liberado = exigirTexto === undefined || digitado.trim() === exigirTexto.trim();
 
-  async function confirmar() {
-    setOcupado(true);
-    setErro(null);
-    try {
-      await aoConfirmar();
-      aoFechar();
-    } catch (e) {
-      setErro(mensagemDoErro(e));
-    } finally {
-      setOcupado(false);
-    }
+  function confirmar() {
+    return trava.current.executar(async () => {
+      setOcupado(true);
+      setErro(null);
+      try {
+        await aoConfirmar();
+        aoFechar();
+      } catch (e) {
+        setErro(mensagemDoErro(e));
+      } finally {
+        setOcupado(false);
+      }
+    });
   }
 
   return (
@@ -65,7 +70,7 @@ export function Confirmacao({
           <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao variante={perigo ? "perigo" : "primario"} onClick={confirmar} disabled={!liberado} ocupado={ocupado}>
+          <Botao variante={perigo ? "perigo" : "primario"} onClick={() => void confirmar()} disabled={!liberado} ocupado={ocupado}>
             {rotuloConfirmar}
           </Botao>
         </>

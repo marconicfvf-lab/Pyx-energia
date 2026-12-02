@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { Etiqueta } from "../componentes/Etiqueta";
 import { NomeDaMarca } from "../componentes/NomeDaMarca";
+import { useAvisosAbertos } from "../telas/avisos/useAvisosAbertos";
 import { useSessao } from "../sessao/Sessao";
 import { BarraInferior } from "./BarraInferior";
 import { itemDaRota, itensPara } from "./itens";
@@ -14,6 +15,8 @@ import { MenuLateral } from "./MenuLateral";
  */
 export function Moldura({ children }: { children: ReactNode }) {
   const { perfil, usuario, empresa, somenteLeitura } = useSessao();
+  const avisosAbertos = useAvisosAbertos();
+  const selos = { avisos: avisosAbertos };
   const [local] = useLocation();
   const [maisAberto, setMaisAberto] = useState(false);
   // De onde abriu: pela barra mostra as telas de "Mais"; pelo menu lateral, só a conta.
@@ -32,7 +35,7 @@ export function Moldura({ children }: { children: ReactNode }) {
       <a href="#conteudo" className="app-pular">
         Pular para o conteúdo
       </a>
-      <MenuLateral itens={todos} ativo={ativo} aoTrocarEmpresa={() => abrirMais("menu")} />
+      <MenuLateral itens={todos} ativo={ativo} selos={selos} aoTrocarEmpresa={() => abrirMais("menu")} />
       <div className="app-coluna">
         <header className="app-cabecalho">
           <NomeDaMarca nome={empresa.marca.nomeExibicao} />
@@ -61,6 +64,7 @@ export function Moldura({ children }: { children: ReactNode }) {
         aoMudar={setMaisAberto}
         itens={origem === "barra" ? itens.mais : []}
         ativo={ativo}
+        selos={selos}
       />
     </div>
   );

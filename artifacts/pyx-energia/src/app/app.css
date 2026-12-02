@@ -1081,6 +1081,32 @@
     box-shadow: inset 4px 0 0 var(--app-destaque);
   }
 
+  /* Selo de contagem no item de navegação (avisos abertos). O número é só visual: o nome do link diz "2 abertos". */
+  .app-selo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    margin-left: auto;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--app-primaria);
+    color: var(--app-sobre-primaria);
+    font: 700 13px/1 var(--app-fonte-texto);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-menu-item .app-selo {
+    background: var(--app-destaque);
+    color: var(--app-sobre-destaque);
+  }
+
+  .app-menu-item[aria-current="page"] .app-selo {
+    background: var(--app-primaria);
+    color: var(--app-sobre-primaria);
+  }
+
   .app-mais-sair {
     margin-top: 4px;
     background: transparent;

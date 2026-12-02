@@ -45,6 +45,9 @@ export function itensPara(perfil: Perfil, superAdmin: boolean): { principais: It
   return { principais: principais.map((id) => ITENS[id]), mais: mais.map((id) => ITENS[id]) };
 }
 
+/** Contagem mostrada como selo no item (hoje só os avisos abertos); 0 ou ausente: sem selo. */
+export type Selos = Partial<Record<IdDoItem, number>>;
+
 /** O item a que pertence um caminho relativo a /painel (`/leads/12` → `leads`), ou null. */
 export function itemDaRota(caminho: string): IdDoItem | null {
   const primeira = caminho.split("/")[1] ?? "";

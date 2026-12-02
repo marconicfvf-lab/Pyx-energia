@@ -1,0 +1,195 @@
+/*
+ * Estilos das quatro telas de administração (Equipe, Empresa, Avisos, Auditoria). Importado só por
+ * elas (nunca pelo site). Usa as variáveis da marca do app (`--app-*`) e a camada do app.css.
+ */
+
+@layer components {
+  .adm-pilha {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .avi-coluna {
+    max-width: 760px;
+  }
+
+  .adm-suave {
+    color: var(--app-texto-secundario);
+  }
+
+  .adm-nota {
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--app-texto-secundario);
+  }
+
+  .adm-aviso {
+    padding: 12px 14px;
+    border-radius: var(--app-raio);
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .adm-aviso[data-tom="vermelho"] {
+    background: var(--app-vermelho-fundo);
+    color: var(--app-vermelho-texto);
+  }
+
+  .adm-aviso[data-tom="ambar"] {
+    background: var(--app-ambar-fundo);
+    color: var(--app-ambar-texto);
+  }
+
+  .adm-aviso[data-tom="verde"] {
+    background: var(--app-verde-fundo);
+    color: var(--app-verde-texto);
+  }
+
+  .adm-aviso:focus-visible {
+    outline: 2px solid var(--app-sobre-fundo);
+    outline-offset: 2px;
+  }
+
+  .adm-formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .adm-formulario .app-controle {
+    scroll-margin-bottom: 110px;
+  }
+
+  .adm-duas {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (min-width: 560px) {
+    .adm-duas {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ------------------------------------------------------------------ listas (cartões no celular) */
+
+  .adm-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .adm-lista > li {
+    min-width: 0;
+  }
+
+  .adm-item {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px;
+    background: var(--app-claro);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+  }
+
+  .adm-item-topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .adm-item-nome {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .adm-item-linha {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+    overflow-wrap: anywhere;
+  }
+
+  .adm-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .adm-item-topo .adm-etiquetas {
+    justify-content: flex-end;
+    flex: none;
+  }
+
+  .adm-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  /* ------------------------------------------------------------------ tabelas (computador) */
+
+  .adm-tabela-caixa {
+    overflow: hidden;
+    background: var(--app-claro);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+  }
+
+  .adm-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .adm-tabela th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--app-texto-secundario);
+    border-bottom: 1px solid var(--app-borda);
+  }
+
+  .adm-tabela td {
+    padding: 10px 16px;
+    min-height: 56px;
+    border-top: 1px solid var(--app-borda-suave);
+    vertical-align: middle;
+  }
+
+  .adm-tabela tr:first-child td {
+    border-top: 0;
+  }
+
+  .adm-tabela td[data-acoes] {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .adm-tabela .app-controle {
+    min-width: 150px;
+    width: auto;
+  }
+
+  .adm-tabela-nome {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
