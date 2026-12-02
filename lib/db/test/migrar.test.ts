@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import pg from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 import { aplicarMigracoes, marcarBase, migracoesAplicadas } from "../src/migrar";
 import { criarBancoDeTeste, type BancoDeTeste } from "./banco";
@@ -88,6 +89,65 @@ describe("aplicarMigracoes", () => {
     expect(t.rows).toEqual([]);
     const boa = await b.sql.query("select to_regclass('public.boa') as t");
     expect(boa.rows[0].t).toBeNull();
+  });
+});
+
+describe("lock_timeout da migração", () => {
+  const original = process.env.MIGRAR_LOCK_TIMEOUT;
+  afterEach(() => {
+    if (original === undefined) delete process.env.MIGRAR_LOCK_TIMEOUT;
+    else process.env.MIGRAR_LOCK_TIMEOUT = original;
+  });
+
+  it("falha com mensagem clara quando a tabela está travada e funciona depois que a trava cai", async () => {
+    const pasta = await pastaCom({
+      "0000_altera.sql": "alter table public.leads add column coluna_nova_teste int;",
+    });
+    const b = await banco({ ate: "0000_base" });
+    await b.sql.query("delete from migracoes_aplicadas");
+    const outra = new pg.Client({ connectionString: b.url });
+    await outra.connect();
+    try {
+      await outra.query("begin");
+      await outra.query("lock table public.leads in access exclusive mode");
+      process.env.MIGRAR_LOCK_TIMEOUT = "200ms";
+      await expect(aplicarMigracoes(b.url, { pasta })).rejects.toThrow(
+        /0000_altera.*tempo limite.*Nada foi aplicado/s,
+      );
+      const t = await b.sql.query("select tag from migracoes_aplicadas where tag = '0000_altera'");
+      expect(t.rows).toEqual([]);
+    } finally {
+      await outra.query("rollback").catch(() => {});
+      await outra.end();
+    }
+    expect(await aplicarMigracoes(b.url, { pasta })).toEqual(["0000_altera"]);
+    const col = await b.sql.query(
+      "select 1 from information_schema.columns where table_name = 'leads' and column_name = 'coluna_nova_teste'",
+    );
+    expect(col.rows).toHaveLength(1);
+  });
+
+  it("recusa um valor fora do padrão antes de tocar no banco", async () => {
+    const b = await banco({ ate: "0000_base" });
+    for (const ruim of ["5; drop table leads", "abc", "-1s", "5 s", "1h"]) {
+      process.env.MIGRAR_LOCK_TIMEOUT = ruim;
+      await expect(aplicarMigracoes(b.url, { pasta: await pastaCom({}) })).rejects.toThrow(
+        /MIGRAR_LOCK_TIMEOUT/,
+      );
+    }
+  });
+
+  it("usa 5s quando a variável não está definida", async () => {
+    delete process.env.MIGRAR_LOCK_TIMEOUT;
+    const pasta = await pastaCom({
+      "0000_mostra.sql":
+        "create table mostra_lock as select current_setting('lock_timeout') as valor;",
+    });
+    const b = await banco({ ate: "0000_base" });
+    await b.sql.query("delete from migracoes_aplicadas");
+    await aplicarMigracoes(b.url, { pasta });
+    const r = await b.sql.query("select valor from mostra_lock");
+    expect(r.rows[0].valor).toBe("5s");
   });
 });
 

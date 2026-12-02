@@ -16,6 +16,22 @@ const CRIAR_TABELA = `create table if not exists public.migracoes_aplicadas (
   aplicada_em timestamptz not null default now()
 )`;
 
+const PADRAO_LOCK_TIMEOUT = /^\d+(ms|s|min)$/;
+const LOCK_TIMEOUT_PADRAO = "5s";
+const LOCK_NAO_DISPONIVEL = "55P03";
+
+// Uma migração que espera uma trava exclusiva numa tabela ocupada faz toda requisição de
+// produção entrar na fila atrás dela: melhor desistir logo e tentar de novo.
+function lerLockTimeout(): string {
+  const valor = process.env.MIGRAR_LOCK_TIMEOUT?.trim() || LOCK_TIMEOUT_PADRAO;
+  if (!PADRAO_LOCK_TIMEOUT.test(valor)) {
+    throw new Error(
+      `MIGRAR_LOCK_TIMEOUT="${valor}" é inválido: use um número seguido de ms, s ou min (por exemplo 5s). Nada foi aplicado.`,
+    );
+  }
+  return valor;
+}
+
 export type OpcoesMigracao = { ate?: string; pasta?: string };
 
 async function comCliente<T>(
@@ -56,6 +72,7 @@ export async function aplicarMigracoes(
   url: string,
   opcoes: OpcoesMigracao = {},
 ): Promise<string[]> {
+  const lockTimeout = lerLockTimeout();
   const pasta = opcoes.pasta ?? PASTA_PADRAO;
   const arquivos = await listarArquivos(pasta);
   const tags = arquivos.map((a) => a.replace(/\.sql$/, ""));
@@ -84,11 +101,20 @@ export async function aplicarMigracoes(
         );
         await c.query("begin");
         try {
+          // Validado por lerLockTimeout: só dígitos e uma unidade conhecida.
+          await c.query(`set local lock_timeout = '${lockTimeout}'`);
           await c.query(sql);
           await c.query("insert into public.migracoes_aplicadas (tag) values ($1)", [tag]);
           await c.query("commit");
         } catch (erro) {
           await c.query("rollback").catch(() => {});
+          if ((erro as { code?: unknown }).code === LOCK_NAO_DISPONIVEL) {
+            throw new Error(
+              `A migração ${tag} estourou o tempo limite de espera por uma trava (${lockTimeout}): ` +
+                "uma tabela que ela altera está em uso. Nada foi aplicado desta migração e ela não foi registrada. " +
+                "Tente de novo em um momento mais calmo ou aumente MIGRAR_LOCK_TIMEOUT.",
+            );
+          }
           throw new Error(
             `Falha ao aplicar ${tag}: ${erro instanceof Error ? erro.message : String(erro)}`,
           );
