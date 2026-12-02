@@ -1,0 +1,388 @@
+/*
+ * Estilos das telas de clientes e de unidades consumidoras. Importado só por Clientes.tsx e
+ * Cliente.tsx (nunca pelo site). Usa as variáveis da marca do app (`--app-*`) e a mesma camada
+ * do app.css.
+ */
+
+@layer components {
+  /* ------------------------------------------------------------------ esqueleto */
+
+  .cli-pilha {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .cli-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .cli-coluna {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .cli-voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--app-sobre-fundo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .cli-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    color: var(--app-sobre-fundo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .cli-nota {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  /* ------------------------------------------------------------------ avisos e formulários */
+
+  .cli-aviso {
+    padding: 12px 14px;
+    border-radius: var(--app-raio);
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .cli-aviso[data-tom="vermelho"] {
+    background: var(--app-vermelho-fundo);
+    color: var(--app-vermelho-texto);
+  }
+
+  .cli-aviso:focus-visible {
+    outline: 2px solid var(--app-sobre-fundo);
+    outline-offset: 2px;
+  }
+
+  .cli-formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .cli-duas {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (min-width: 560px) {
+    .cli-duas {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ------------------------------------------------------------------ busca e situação */
+
+  .cli-busca {
+    position: relative;
+    min-width: 0;
+  }
+
+  .cli-busca svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--app-texto-secundario);
+    pointer-events: none;
+  }
+
+  .cli-busca .app-controle {
+    padding-left: 40px;
+  }
+
+  .cli-situacoes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .cli-situacao {
+    min-height: 44px;
+    min-width: 0;
+    padding: 0 4px;
+    font: 600 14px/1.2 var(--app-fonte-texto);
+    color: var(--app-sobre-fundo);
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+    cursor: pointer;
+  }
+
+  .cli-situacao:hover {
+    border-color: var(--app-sobre-fundo);
+  }
+
+  .cli-situacao[aria-pressed="true"] {
+    background: var(--app-primaria);
+    border-color: var(--app-primaria);
+    color: var(--app-sobre-primaria);
+  }
+
+  .cli-contagem {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  /* ------------------------------------------------------------------ lista (cartões) */
+
+  .cli-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cli-lista > li {
+    min-width: 0;
+  }
+
+  .cli-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 14px 16px;
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+    color: var(--app-sobre-fundo);
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .cli-cartao:hover {
+    border-color: var(--app-sobre-fundo);
+    box-shadow: var(--app-sombra);
+  }
+
+  .cli-cartao-topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .cli-cartao-nome {
+    margin: 0;
+    font-family: var(--app-fonte-titulo);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .cli-cartao-topo .app-etiqueta {
+    flex: none;
+  }
+
+  .cli-cartao-doc {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cli-cartao-rodape {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+    overflow-wrap: anywhere;
+  }
+
+  .cli-mais {
+    display: flex;
+    justify-content: center;
+  }
+
+  /* ------------------------------------------------------------------ lista (tabela) */
+
+  .cli-tabela-caixa {
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+    overflow: hidden;
+  }
+
+  .cli-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .cli-tabela th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--app-texto-secundario);
+    border-bottom: 1px solid var(--app-borda);
+  }
+
+  .cli-tabela td {
+    padding: 0 16px;
+    height: 56px;
+    border-top: 1px solid var(--app-borda-suave);
+    vertical-align: middle;
+  }
+
+  .cli-tabela tr:first-child td {
+    border-top: 0;
+  }
+
+  .cli-tabela tbody tr {
+    position: relative;
+  }
+
+  .cli-tabela tbody tr:hover {
+    background: var(--app-realce);
+  }
+
+  .cli-tabela-nome {
+    font-weight: 600;
+    color: var(--app-sobre-fundo);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  /* o link do nome cobre a linha toda: a linha inteira é clicável */
+  .cli-tabela-nome::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .cli-tabela-nome:hover,
+  .cli-tabela-nome:focus-visible {
+    text-decoration: underline;
+  }
+
+  .cli-tabela td[data-numero],
+  .cli-tabela th[data-numero] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------------ ficha */
+
+  .cli-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cli-dados {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px 16px;
+    margin: 0;
+  }
+
+  @media (min-width: 560px) {
+    .cli-dados {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .cli-dado dt {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .cli-dado dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .cli-dado[data-largo] {
+    grid-column: 1 / -1;
+  }
+
+  /* ------------------------------------------------------------------ unidades */
+
+  .cli-unidades {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cli-unidade {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 12px 14px;
+    background: var(--app-claro);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+  }
+
+  .cli-unidade-topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .cli-unidade-titulo {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .cli-unidade-topo .app-etiqueta {
+    flex: none;
+  }
+
+  .cli-unidade-linha {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .cli-unidade-linha[data-suave] {
+    color: var(--app-texto-secundario);
+  }
+
+  .cli-unidade-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .cli-perigo {
+    border-color: var(--app-perigo);
+  }
+}

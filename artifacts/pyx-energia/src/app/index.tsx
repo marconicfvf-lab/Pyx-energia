@@ -11,6 +11,8 @@ import { itensPara, type IdDoItem } from "./navegacao/itens";
 import { Moldura } from "./navegacao/Moldura";
 import { EmConstrucao, NaoEncontrada, SemPermissao, SemTelas } from "./sessao/estados";
 import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
+import Cliente from "./telas/clientes/Cliente";
+import Clientes from "./telas/clientes/Clientes";
 import Lead from "./telas/lead/Lead";
 import Leads from "./telas/leads/Leads";
 import NovoLead from "./telas/leads/NovoLead";
@@ -34,8 +36,8 @@ const ROTAS: Rota[] = [
   { caminho: "/leads", item: "leads", titulo: "Leads", Tela: Leads },
   { caminho: "/leads/novo", item: "leads", titulo: "Novo lead", Tela: NovoLead },
   { caminho: "/leads/:id", item: "leads", titulo: "Lead", Tela: Lead },
-  { caminho: "/clientes", item: "clientes", titulo: "Clientes", Tela: EmConstrucao },
-  { caminho: "/clientes/:id", item: "clientes", titulo: "Cliente", Tela: EmConstrucao },
+  { caminho: "/clientes", item: "clientes", titulo: "Clientes", Tela: Clientes },
+  { caminho: "/clientes/:id", item: "clientes", titulo: "Cliente", Tela: Cliente },
   { caminho: "/conversas", item: "conversas", titulo: "Conversas", Tela: EmConstrucao },
   { caminho: "/conversas/:id", item: "conversas", titulo: "Conversa", Tela: EmConstrucao },
   { caminho: "/campanhas", item: "campanhas", titulo: "Campanhas", Tela: EmConstrucao },
