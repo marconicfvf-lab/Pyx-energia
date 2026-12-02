@@ -11,8 +11,11 @@ import { itensPara, type IdDoItem } from "./navegacao/itens";
 import { Moldura } from "./navegacao/Moldura";
 import { EmConstrucao, NaoEncontrada, SemPermissao, SemTelas } from "./sessao/estados";
 import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
+import Campanhas from "./telas/campanhas/Campanhas";
 import Cliente from "./telas/clientes/Cliente";
 import Clientes from "./telas/clientes/Clientes";
+import Conversa from "./telas/conversas/Conversa";
+import Conversas from "./telas/conversas/Conversas";
 import Gerador from "./telas/geradores/Gerador";
 import Geradores from "./telas/geradores/Geradores";
 import Lead from "./telas/lead/Lead";
@@ -40,9 +43,9 @@ const ROTAS: Rota[] = [
   { caminho: "/leads/:id", item: "leads", titulo: "Lead", Tela: Lead },
   { caminho: "/clientes", item: "clientes", titulo: "Clientes", Tela: Clientes },
   { caminho: "/clientes/:id", item: "clientes", titulo: "Cliente", Tela: Cliente },
-  { caminho: "/conversas", item: "conversas", titulo: "Conversas", Tela: EmConstrucao },
-  { caminho: "/conversas/:id", item: "conversas", titulo: "Conversa", Tela: EmConstrucao },
-  { caminho: "/campanhas", item: "campanhas", titulo: "Campanhas", Tela: EmConstrucao },
+  { caminho: "/conversas", item: "conversas", titulo: "Conversas", Tela: Conversas },
+  { caminho: "/conversas/:id", item: "conversas", titulo: "Conversa", Tela: Conversa },
+  { caminho: "/campanhas", item: "campanhas", titulo: "Campanhas", Tela: Campanhas },
   { caminho: "/geradores", item: "geradores", titulo: "Geradores", Tela: Geradores },
   { caminho: "/geradores/:id", item: "geradores", titulo: "Gerador", Tela: Gerador },
   { caminho: "/equipe", item: "equipe", titulo: "Equipe", Tela: EmConstrucao },

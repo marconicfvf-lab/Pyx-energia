@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Express, Request } from "express";
 import { criarApp } from "./app";
+import { env } from "./lib/env";
 import { logger } from "./lib/logger";
 
 // Ponto de entrada só para desenvolvimento local: o usuário vem do cabeçalho
@@ -25,7 +26,24 @@ export function usuarioDeDesenvolvimento(req: Request): string | null {
   return null;
 }
 
+/**
+ * Em desenvolvimento nenhuma mensagem sai de verdade: o provedor de WhatsApp fica sempre no modo
+ * "log" (services/whatsapp.ts), que só registra a mensagem como enviada, sem rede. Se o ambiente
+ * trouxer outro provedor (variável de ambiente esquecida no terminal), ele é trocado aqui.
+ * Devolve true quando precisou trocar. Só este arquivo faz isso: a produção não passa por aqui.
+ */
+export function garantirEnvioSemRede(ambiente: { whatsappProvider: string }): boolean {
+  if (ambiente.whatsappProvider === "log") return false;
+  logger.warn(
+    { provedor: ambiente.whatsappProvider },
+    "API de desenvolvimento: provedor de WhatsApp trocado por 'log'; nenhuma mensagem sai de verdade",
+  );
+  ambiente.whatsappProvider = "log";
+  return true;
+}
+
 export function criarAppDeDesenvolvimento(): Express {
+  garantirEnvioSemRede(env as unknown as { whatsappProvider: string });
   return criarApp({
     autenticar: usuarioDeDesenvolvimento,
     clerk: {

@@ -1,4 +1,6 @@
 // Componentes do app. As telas são montadas com eles (e com `src/components/ui` quando preciso).
+export { Aviso } from "./Aviso";
+export { AvisoDeCanal } from "./AvisoDeCanal";
 export { BotaoFlutuante } from "./BotaoFlutuante";
 export { Botao, BotaoLink, type BotaoProps, type Variante } from "./Botao";
 export { Campo, CampoSelecao, CampoTextoLongo, type Opcao } from "./Campo";

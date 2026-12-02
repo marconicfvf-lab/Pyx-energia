@@ -1085,4 +1085,20 @@
     margin-top: 4px;
     background: transparent;
   }
+
+  /* ------------------------------------------------------------------ aviso em linha */
+
+  .app-aviso {
+    padding: 12px 14px;
+    border-radius: var(--app-raio);
+    font-size: 15px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .app-aviso[data-tom="ambar"] { background: var(--app-ambar-fundo); color: var(--app-ambar-texto); }
+  .app-aviso[data-tom="vermelho"] { background: var(--app-vermelho-fundo); color: var(--app-vermelho-texto); }
+  .app-aviso[data-tom="verde"] { background: var(--app-verde-fundo); color: var(--app-verde-texto); }
+  .app-aviso[data-tom="neutro"] { background: var(--app-neutro-fundo); color: var(--app-neutro-texto); }
+
 }

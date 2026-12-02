@@ -1,0 +1,170 @@
+/*
+ * Estilos das campanhas (cartões, andamento, folhas). Importado só pela tela de campanhas
+ * (nunca pelo site). Usa as variáveis da marca do app (`--app-*`).
+ */
+
+@layer components {
+  .camp-grade {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (min-width: 1024px) {
+    .camp-grade {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* No celular o botão de nova campanha é o flutuante; no computador, o do topo. */
+  .camp-acao-do-topo {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    .camp-acao-do-topo {
+      display: inline-flex;
+    }
+  }
+
+  .camp-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .camp-topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .camp-nome {
+    min-width: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .camp-limites,
+  .camp-nota,
+  .camp-progresso {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .camp-andamento {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .camp-barra {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--app-borda);
+    overflow: hidden;
+  }
+
+  .camp-barra span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--app-primaria);
+  }
+
+  .camp-contagem {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .camp-detalhes {
+    font-size: 14px;
+  }
+
+  .camp-detalhes summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .camp-mensagem {
+    padding: 12px;
+    border-radius: var(--app-raio);
+    background: var(--app-borda-suave);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+
+  .camp-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .camp-acoes .app-botao {
+    flex: 1 1 140px;
+  }
+
+  .camp-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* folhas */
+
+  .camp-formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .camp-recusa {
+    outline: none;
+  }
+
+  .camp-modelos {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  .camp-modelos-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .camp-csv {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+  }
+
+  .camp-erros-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px;
+    border-radius: var(--app-raio);
+    background: var(--app-borda-suave);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+}
