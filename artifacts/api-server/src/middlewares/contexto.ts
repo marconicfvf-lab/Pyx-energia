@@ -47,6 +47,7 @@ export type CodigoDeErro =
   | "valores_invalidos"
   | "documento_invalido"
   | "documento_em_uso"
+  | "entidade_propria_existente"
   | "distribuidora_em_uso"
   | "limite_de_clientes"
   | "conversao_indisponivel"
@@ -88,6 +89,7 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
     "Margem e piso inválidos: o piso não pode ser negativo nem maior que a margem, e a margem não pode passar de 100%",
   documento_invalido: "CPF ou CNPJ inválido",
   documento_em_uso: "Já existe um cadastro com este documento nesta empresa",
+  entidade_propria_existente: "A empresa já tem uma entidade faturadora própria",
   distribuidora_em_uso: "Já existe uma distribuidora com este nome neste estado",
   limite_de_clientes: "O plano da empresa atingiu o limite de clientes",
   conversao_indisponivel: "O lead só pode virar cliente a partir de Proposta enviada",

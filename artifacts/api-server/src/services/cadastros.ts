@@ -19,6 +19,7 @@ export type ErroDeCadastro =
   | "corpo_invalido"
   | "documento_invalido"
   | "documento_em_uso"
+  | "entidade_propria_existente"
   | "valores_invalidos";
 
 export type Resultado<T> = { ok: true; valor: T } | { ok: false; erro: ErroDeCadastro };
@@ -41,7 +42,12 @@ function traduzirErroDoBanco(erro: unknown): { ok: false; erro: ErroDeCadastro }
     case "22003":
       return falha("valores_invalidos");
     case "23505":
-      return falha("documento_em_uso");
+      // A única restrição de unicidade de entidades_faturadoras é a da entidade própria.
+      return falha(
+        (erro as { cause?: { constraint?: string } }).cause?.constraint === "entidades_faturadoras_uma_propria_por_empresa"
+          ? "entidade_propria_existente"
+          : "documento_em_uso",
+      );
     case "23503":
       return falha("corpo_invalido");
     default:
@@ -352,6 +358,19 @@ function paraAuditoriaDaEntidade(e: EntidadeFaturadora, chaves: readonly string[
 // Chave do trinco que serializa a criação da entidade própria da empresa (par com o id da empresa).
 const TRINCO_DA_ENTIDADE_PROPRIA = 7001;
 
+async function temEntidadePropria(acesso: Acesso, tx: Tx): Promise<boolean> {
+  const linhas = await tx
+    .select({ id: entidadesFaturadorasTable.id })
+    .from(entidadesFaturadorasTable)
+    .where(and(eq(entidadesFaturadorasTable.tipo, "propria"), eq(entidadesFaturadorasTable.empresaId, acesso.empresaId)))
+    .limit(1);
+  return linhas.length > 0;
+}
+
+async function travarEntidadePropria(acesso: Acesso, tx: Tx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${TRINCO_DA_ENTIDADE_PROPRIA}, ${acesso.empresaId})`);
+}
+
 /**
  * Toda empresa tem uma entidade faturadora `propria`, com o nome dela. A plataforma não grava em
  * tabelas de negócio, então quem cria a entidade é o lado da empresa, aqui, na primeira leitura.
@@ -360,17 +379,12 @@ const TRINCO_DA_ENTIDADE_PROPRIA = 7001;
  */
 export async function garantirEntidadePropria(acesso: Acesso, tx: Tx): Promise<void> {
   if (acesso.perfil !== "administrador") return;
-  const jaTem = () =>
-    tx
-      .select({ id: entidadesFaturadorasTable.id })
-      .from(entidadesFaturadorasTable)
-      .where(eq(entidadesFaturadorasTable.tipo, "propria"))
-      .limit(1);
-  if ((await jaTem()).length > 0) return;
+  const jaTem = () => temEntidadePropria(acesso, tx);
+  if (await jaTem()) return;
   const [{ pode }] = (await tx.execute(sql`select app.pode_gravar() as pode`)).rows as Array<{ pode: boolean }>;
   if (!pode) return;
-  await tx.execute(sql`select pg_advisory_xact_lock(${TRINCO_DA_ENTIDADE_PROPRIA}, ${acesso.empresaId})`);
-  if ((await jaTem()).length > 0) return;
+  await travarEntidadePropria(acesso, tx);
+  if (await jaTem()) return;
   const [empresa] = await tx.select({ nome: empresasTable.nome }).from(empresasTable).where(eq(empresasTable.id, acesso.empresaId));
   if (!empresa) throw new Error("Empresa do acesso não encontrada");
   const [criada] = await tx
@@ -405,6 +419,11 @@ export function criarEntidadeFaturadora(acesso: Acesso, dados: DadosDaEntidade):
   if (!cnpj.ok) return Promise.resolve(falha("documento_invalido"));
   return comTraducao(() =>
     acesso.run(async (tx) => {
+      if (dados.tipo === "propria") {
+        // Mesmo trinco da criação automática: as duas vias se enfileiram e uma só vence.
+        await travarEntidadePropria(acesso, tx);
+        if (await temEntidadePropria(acesso, tx)) return falha("entidade_propria_existente");
+      }
       const [criada] = await tx
         .insert(entidadesFaturadorasTable)
         .values({ nome, tipo: dados.tipo, cnpj: cnpj.digitos ?? null })

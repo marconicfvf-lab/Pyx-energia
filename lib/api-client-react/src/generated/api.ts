@@ -4694,7 +4694,7 @@ return customFetch<EntidadeFaturadora>(getCreateEntidadeFaturadoraUrl(),
 
 export const getCreateEntidadeFaturadoraMutationKey = () => ['createEntidadeFaturadora'] as const;
 
-export const getCreateEntidadeFaturadoraMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>,
+export const getCreateEntidadeFaturadoraMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEntidadeFaturadora>>, TError,CreateEntidadeFaturadoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createEntidadeFaturadora>>, TError,CreateEntidadeFaturadoraMutationVariables, TContext> => {
 
@@ -4723,13 +4723,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateEntidadeFaturadoraMutationResult = NonNullable<Awaited<ReturnType<typeof createEntidadeFaturadora>>>
     export type CreateEntidadeFaturadoraMutationBody = BodyType<EntidadeFaturadoraNova>
-    export type CreateEntidadeFaturadoraMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>
+    export type CreateEntidadeFaturadoraMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>
     export type CreateEntidadeFaturadoraMutationVariables = {data: BodyType<EntidadeFaturadoraNova>}
 
     /**
  * @summary Register a billing entity (administrators only)
  */
-export const useCreateEntidadeFaturadora = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>,
+export const useCreateEntidadeFaturadora = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEntidadeFaturadora>>, TError,CreateEntidadeFaturadoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createEntidadeFaturadora>>,

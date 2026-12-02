@@ -438,6 +438,41 @@ describe("entidades faturadoras", () => {
     expect(JSON.stringify(alteracoes)).not.toContain("Cooperativa Renomeada");
   });
 
+  it("segunda entidade própria: 409 entidade_propria_existente; cooperativa segue livre; a própria continua única", async () => {
+    await admin().get("/api/entidades-faturadoras");
+
+    const segunda = await admin().post("/api/entidades-faturadoras").send({ nome: "Outra Própria", tipo: "propria" });
+    const coop = await admin().post("/api/entidades-faturadoras").send({ nome: "Mais Uma Cooperativa", tipo: "cooperativa" });
+
+    expect(segunda.status).toBe(409);
+    expect(segunda.body).toEqual({ erro: "entidade_propria_existente", error: "A empresa já tem uma entidade faturadora própria" });
+    expect(coop.status).toBe(201);
+    const [{ n }] = await consultar("select count(*)::int as n from entidades_faturadoras where empresa_id = $1 and tipo = 'propria'", [empresa]);
+    expect(n).toBe(1);
+    expect(await consultar("select 1 from entidades_faturadoras where nome = 'Outra Própria'")).toHaveLength(0);
+  });
+
+  it("empresa sem própria: criar uma explicitamente funciona uma vez; leituras simultâneas e criação deixam exatamente uma", async () => {
+    const id = await criarEmpresa(app.banco, "cadastros-propria-corrida");
+    await vincularUsuario(app.banco, "admin_corrida_cad", id, "administrador");
+    const quem = () => app.comoUsuario("admin_corrida_cad");
+
+    const respostas = await Promise.all([
+      quem().get("/api/entidades-faturadoras"),
+      quem().get("/api/entidades-faturadoras"),
+      quem().post("/api/entidades-faturadoras").send({ nome: "Própria Explícita", tipo: "propria" }),
+      quem().post("/api/entidades-faturadoras").send({ nome: "Própria Explícita 2", tipo: "propria" }),
+      quem().get("/api/entidades-faturadoras"),
+    ]);
+
+    expect(respostas[0]!.status).toBe(200);
+    expect([201, 409]).toContain(respostas[2]!.status);
+    expect([201, 409]).toContain(respostas[3]!.status);
+    expect(respostas.filter((r) => r.status >= 500)).toEqual([]);
+    const [{ n }] = await consultar("select count(*)::int as n from entidades_faturadoras where empresa_id = $1 and tipo = 'propria'", [id]);
+    expect(n).toBe(1);
+  });
+
   it("CNPJ inválido: 400 documento_invalido; corpo ruim: 400 corpo_invalido; outra empresa: 404 e nada muda", async () => {
     const criada = await admin().post("/api/entidades-faturadoras").send({ nome: "Entidade Alvo", tipo: "cooperativa" });
     const cnpj = cnpjNovo();

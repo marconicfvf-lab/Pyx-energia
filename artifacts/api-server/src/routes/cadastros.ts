@@ -80,7 +80,7 @@ function corpoInvalido(res: Response): void {
 /** Responde o erro do resultado; devolve o valor quando deu certo. */
 function valorOuErro<T>(res: Response, resultado: Resultado<T>): T | null {
   if (resultado.ok) return resultado.valor;
-  responderErro(res, resultado.erro === "nao_encontrado" ? 404 : resultado.erro === "documento_em_uso" ? 409 : 400, resultado.erro);
+  responderErro(res, resultado.erro === "nao_encontrado" ? 404 : resultado.erro === "documento_em_uso" || resultado.erro === "entidade_propria_existente" ? 409 : 400, resultado.erro);
   return null;
 }
 
