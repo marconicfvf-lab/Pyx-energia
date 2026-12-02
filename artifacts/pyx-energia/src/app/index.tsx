@@ -1,0 +1,162 @@
+// Entrada do app (/painel), carregada só por lazy() a partir do App.tsx: nada daqui vai para o
+// pacote do site. As rotas abaixo são relativas a /painel (o App.tsx monta esta árvore aninhada).
+import { useEffect, type ComponentType, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Redirect, Route, Switch } from "wouter";
+import { ProvedorDeAutenticacao, useAutenticacao } from "./autenticacao";
+import { CriarConta, Entrar } from "./autenticacao/Entrar";
+import { Carregando } from "./componentes/Carregando";
+import { statusDoErro } from "./lib/erros";
+import { itensPara, type IdDoItem } from "./navegacao/itens";
+import { Moldura } from "./navegacao/Moldura";
+import { EmConstrucao, NaoEncontrada, SemPermissao, SemTelas } from "./sessao/estados";
+import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
+import { Tema } from "./tema/Tema";
+import { MARCA_PADRAO } from "./tema/tema";
+import "./app.css";
+
+// ---------------------------------------------------------------------------------------------
+// Rotas de /painel. Cada tarefa troca a tela da sua rota: um import e uma linha aqui.
+// `item` decide quem pode abrir (pelos itens de navegação do perfil); `titulo` vai para a aba.
+// Ordem importa: rotas fixas (`/leads/novo`) antes das com parâmetro (`/leads/:id`).
+// ---------------------------------------------------------------------------------------------
+interface Rota {
+  caminho: string;
+  item: IdDoItem;
+  titulo: string;
+  Tela: ComponentType<{ titulo: string }>;
+}
+
+const ROTAS: Rota[] = [
+  { caminho: "/leads", item: "leads", titulo: "Leads", Tela: EmConstrucao },
+  { caminho: "/leads/novo", item: "leads", titulo: "Novo lead", Tela: EmConstrucao },
+  { caminho: "/leads/:id", item: "leads", titulo: "Lead", Tela: EmConstrucao },
+  { caminho: "/clientes", item: "clientes", titulo: "Clientes", Tela: EmConstrucao },
+  { caminho: "/clientes/:id", item: "clientes", titulo: "Cliente", Tela: EmConstrucao },
+  { caminho: "/conversas", item: "conversas", titulo: "Conversas", Tela: EmConstrucao },
+  { caminho: "/conversas/:id", item: "conversas", titulo: "Conversa", Tela: EmConstrucao },
+  { caminho: "/campanhas", item: "campanhas", titulo: "Campanhas", Tela: EmConstrucao },
+  { caminho: "/geradores", item: "geradores", titulo: "Geradores", Tela: EmConstrucao },
+  { caminho: "/geradores/:id", item: "geradores", titulo: "Gerador", Tela: EmConstrucao },
+  { caminho: "/equipe", item: "equipe", titulo: "Equipe", Tela: EmConstrucao },
+  { caminho: "/empresa", item: "empresa", titulo: "Empresa", Tela: EmConstrucao },
+  { caminho: "/avisos", item: "avisos", titulo: "Avisos", Tela: EmConstrucao },
+  { caminho: "/auditoria", item: "auditoria", titulo: "Auditoria", Tela: EmConstrucao },
+  { caminho: "/plataforma", item: "plataforma", titulo: "Plataforma", Tela: EmConstrucao },
+];
+
+const FONTES =
+  "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap";
+
+/** As fontes do app entram só quando o app abre (o HTML do site não carrega Space Grotesk). */
+function carregarFontes(): void {
+  if (document.querySelector("link[data-fontes-do-app]")) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = FONTES;
+  link.dataset.fontesDoApp = "";
+  document.head.appendChild(link);
+}
+carregarFontes();
+
+/** Cliente de consultas próprio do app: erro 4xx não se repete (é resposta, não falha de rede). */
+const clienteDoApp = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (tentativas, erro) => {
+        const status = statusDoErro(erro);
+        return (status === null || status >= 500) && tentativas < 2;
+      },
+    },
+  },
+});
+
+function useTituloDaAba(titulo: string) {
+  const { empresa } = useSessao();
+  useEffect(() => {
+    document.title = `${titulo} | ${empresa.marca.nomeExibicao}`;
+  }, [titulo, empresa.marca.nomeExibicao]);
+}
+
+function TelaDaRota({ rota, permitida }: { rota: Rota; permitida: boolean }) {
+  useTituloDaAba(permitida ? rota.titulo : "Sem permissão");
+  return permitida ? <rota.Tela titulo={rota.titulo} /> : <SemPermissao />;
+}
+
+function ComTitulo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  useTituloDaAba(titulo);
+  return <>{children}</>;
+}
+
+function Rotas() {
+  const { perfil, usuario } = useSessao();
+  const { principais, mais } = itensPara(perfil, usuario.superAdmin);
+  const permitidos = new Set([...principais, ...mais].map((i) => i.id));
+
+  // Gerador e cliente: nenhuma tela de dados ainda, em qualquer endereço.
+  if (permitidos.size === 0) {
+    return (
+      <ComTitulo titulo="Painel">
+        <SemTelas />
+      </ComTitulo>
+    );
+  }
+
+  const inicio = (principais[0] ?? mais[0]).caminho;
+  return (
+    <Switch>
+      <Route path="/">
+        <Redirect to={inicio} replace />
+      </Route>
+      {ROTAS.map((rota) => (
+        <Route key={rota.caminho} path={rota.caminho}>
+          <TelaDaRota rota={rota} permitida={permitidos.has(rota.item)} />
+        </Route>
+      ))}
+      <Route>
+        <ComTitulo titulo="Página não encontrada">
+          <NaoEncontrada />
+        </ComTitulo>
+      </Route>
+    </Switch>
+  );
+}
+
+/** Tudo o que exige login: a sessão, os estados de acesso e, pronta, a moldura com as rotas. */
+function Protegido() {
+  const { estado } = useAutenticacao();
+  if (estado === "carregando") return <Carregando cheio />;
+  if (estado === "anonimo") return <Redirect to="/entrar" replace />;
+  return (
+    <ProvedorDeSessao>
+      <SessaoPronta>
+        <Moldura>
+          <Rotas />
+        </Moldura>
+      </SessaoPronta>
+    </ProvedorDeSessao>
+  );
+}
+
+export default function AppPyx() {
+  return (
+    <QueryClientProvider client={clienteDoApp}>
+      {/* Antes de saber a empresa, a marca da plataforma. */}
+      <Tema marca={MARCA_PADRAO}>
+        <ProvedorDeAutenticacao>
+          <Switch>
+            <Route path="/entrar/*?">
+              <Entrar />
+            </Route>
+            <Route path="/criar-conta/*?">
+              <CriarConta />
+            </Route>
+            <Route>
+              <Protegido />
+            </Route>
+          </Switch>
+        </ProvedorDeAutenticacao>
+      </Tema>
+    </QueryClientProvider>
+  );
+}

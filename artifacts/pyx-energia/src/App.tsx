@@ -4,7 +4,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { trackPageView } from "@/lib/tracking";
-import { Route, Switch, useLocation, Router as WouterRouter } from "wouter";
+import { Redirect, Route, Switch, useLocation, useSearch, Router as WouterRouter } from "wouter";
 import { useBrowserLocation } from "wouter/use-browser-location";
 import Home from "@/pages/Home";
 import Empresas from "@/pages/Empresas";
@@ -14,7 +14,8 @@ import Recife from "@/pages/Recife";
 import Fortaleza from "@/pages/Fortaleza";
 import NotFound from "@/pages/not-found";
 
-const AuthShell = lazy(() => import("@/auth-shell"));
+// O app (/painel) é um pacote à parte: o site não carrega nada dele.
+const AppPyx = lazy(() => import("@/app"));
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -40,6 +41,12 @@ function HomeRoute() {
   return <Home />;
 }
 
+/** Endereços antigos do login: seguem para dentro do app, com a busca (o link do convite leva o ticket). */
+function ParaOApp({ destino, resto }: { destino: string; resto?: string }) {
+  const busca = useSearch();
+  return <Redirect to={`${destino}${resto ? `/${resto}` : ""}${busca ? `?${busca}` : ""}`} replace />;
+}
+
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
@@ -56,9 +63,9 @@ function Routes() {
           <Route path="/energia-solar-por-assinatura" component={EnergiaSolarPorAssinatura} />
           <Route path="/recife" component={Recife} />
           <Route path="/fortaleza" component={Fortaleza} />
-          <Route path="/painel" component={AuthShell} />
-          <Route path="/sign-in/*?" component={AuthShell} />
-          <Route path="/sign-up/*?" component={AuthShell} />
+          <Route path="/painel" nest component={AppPyx} />
+          <Route path="/sign-in/*?">{(params) => <ParaOApp destino="/painel/entrar" resto={params["*"]} />}</Route>
+          <Route path="/sign-up/*?">{(params) => <ParaOApp destino="/painel/criar-conta" resto={params["*"]} />}</Route>
           <Route component={NotFound} />
         </Switch>
       </Suspense>

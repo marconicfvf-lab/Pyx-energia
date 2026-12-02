@@ -1,0 +1,67 @@
+import { useState, type ReactNode } from "react";
+import { useLocation } from "wouter";
+import { Etiqueta } from "../componentes/Etiqueta";
+import { NomeDaMarca } from "../componentes/NomeDaMarca";
+import { useSessao } from "../sessao/Sessao";
+import { BarraInferior } from "./BarraInferior";
+import { itemDaRota, itensPara } from "./itens";
+import { Mais } from "./Mais";
+import { MenuLateral } from "./MenuLateral";
+
+/**
+ * O quadro de toda tela: até 1023 px, cabeçalho compacto e barra inferior fixa; a partir de
+ * 1024 px, menu lateral. Com a assinatura vencida, um aviso fixo de somente leitura.
+ */
+export function Moldura({ children }: { children: ReactNode }) {
+  const { perfil, usuario, empresa, somenteLeitura } = useSessao();
+  const [local] = useLocation();
+  const [maisAberto, setMaisAberto] = useState(false);
+  // De onde abriu: pela barra mostra as telas de "Mais"; pelo menu lateral, só a conta.
+  const [origem, setOrigem] = useState<"barra" | "menu">("barra");
+  const abrirMais = (de: "barra" | "menu") => {
+    setOrigem(de);
+    setMaisAberto(true);
+  };
+  const ativo = itemDaRota(local);
+  const itens = itensPara(perfil, usuario.superAdmin);
+  const todos = [...itens.principais, ...itens.mais];
+  const comBarra = itens.principais.length > 0;
+
+  return (
+    <div className="app-moldura" data-com-barra={comBarra ? "" : undefined}>
+      <a href="#conteudo" className="app-pular">
+        Pular para o conteúdo
+      </a>
+      <MenuLateral itens={todos} ativo={ativo} aoTrocarEmpresa={() => abrirMais("menu")} />
+      <div className="app-coluna">
+        <header className="app-cabecalho">
+          <NomeDaMarca nome={empresa.marca.nomeExibicao} />
+          {somenteLeitura && <Etiqueta tom="ambar">Somente leitura</Etiqueta>}
+        </header>
+        {somenteLeitura && (
+          <p className="app-aviso-leitura" role="status">
+            <strong>Assinatura vencida.</strong> Você pode consultar tudo, mas não gravar. Fale com o administrador da
+            empresa.
+          </p>
+        )}
+        <main id="conteudo" className="app-conteudo" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+      {comBarra && (
+        <BarraInferior
+          itens={itens.principais}
+          ativo={ativo}
+          maisAtivo={itens.mais.some((i) => i.id === ativo)}
+          aoAbrirMais={() => abrirMais("barra")}
+        />
+      )}
+      <Mais
+        aberta={maisAberto}
+        aoMudar={setMaisAberto}
+        itens={origem === "barra" ? itens.mais : []}
+        ativo={ativo}
+      />
+    </div>
+  );
+}
