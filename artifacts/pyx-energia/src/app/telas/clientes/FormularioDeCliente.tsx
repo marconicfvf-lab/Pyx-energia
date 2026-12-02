@@ -25,6 +25,7 @@ import {
   type ErrosDoCliente,
 } from "./formularioDeCliente";
 import { useAposGravarCliente } from "./useAposGravarCliente";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 interface FormularioDeClienteProps {
   /** Sem cliente: cadastro novo. Com cliente: edição. */
@@ -79,10 +80,16 @@ export function FormularioDeCliente({ cliente, aberta, aoFechar, aoGravar }: For
   const seletorDeResponsavel = opcoesDeMembro.length > 0;
   const seletorDeEntidade = opcoesDeEntidade.length > 0;
 
-  const ocupado = criar.isPending || atualizar.isPending;
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
 
-  async function enviar(evento: FormEvent) {
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     const resultado = cliente
       ? validarCliente(campos, { modo: "editar", original: cliente })

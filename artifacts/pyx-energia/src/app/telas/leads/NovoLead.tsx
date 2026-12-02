@@ -18,6 +18,7 @@ import {
   type ErrosDoCadastro,
 } from "./formulario";
 import "./leads.css";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 const VAZIO: CamposDoCadastro = {
   nome: "",
@@ -82,9 +83,17 @@ export default function NovoLead({ titulo }: { titulo: string }) {
     if (campo === "telefone" || campo === "origem") setAviso(null);
   };
 
-  const enviar = async (evento: FormEvent) => {
+  // A trava cobre a gravação e o recarregamento depois dela (até sair para a ficha).
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
-    if (somenteLeitura || cadastrar.isPending) return;
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
+    if (somenteLeitura) return;
     setAviso(null);
     setLeadExistente(null);
 
@@ -125,7 +134,7 @@ export default function NovoLead({ titulo }: { titulo: string }) {
         setFoco({ alvo: "aviso" });
       }
     }
-  };
+  }
 
   return (
     <Pagina titulo={titulo}>
@@ -282,7 +291,7 @@ export default function NovoLead({ titulo }: { titulo: string }) {
           </BotaoLink>
           <Botao
             type="submit"
-            ocupado={cadastrar.isPending}
+            ocupado={ocupado}
             disabled={somenteLeitura}
             title={somenteLeitura ? DICA_SOMENTE_LEITURA : undefined}
           >

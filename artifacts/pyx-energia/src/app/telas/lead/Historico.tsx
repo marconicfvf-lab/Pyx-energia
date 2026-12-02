@@ -9,6 +9,7 @@ import { useSessao } from "../../sessao/Sessao";
 import { montarLinhaDoTempo, type TipoDoItem } from "./linhaDoTempo";
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "./useFoco";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 const TOM: Record<TipoDoItem, Tom> = {
   nota: "neutro",
@@ -44,8 +45,16 @@ function FolhaDeRegistro({ lead, aberta, aoFechar }: { lead: LeadDetail; aberta:
     }
   }
 
-  async function enviar(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     const conteudo = texto.trim();
     if (!conteudo) {
@@ -66,15 +75,15 @@ function FolhaDeRegistro({ lead, aberta, aoFechar }: { lead: LeadDetail; aberta:
   return (
     <Folha
       aberta={aberta}
-      aoMudar={(a) => !a && !registrar.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo="Registrar no histórico"
       descricao="Anote uma conversa, uma ligação ou algo que combinaram com o lead."
       rodape={
         <>
-          <Botao variante="secundario" onClick={aoFechar} disabled={registrar.isPending}>
+          <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form={`registro-lead-${lead.id}`} ocupado={registrar.isPending}>
+          <Botao type="submit" form={`registro-lead-${lead.id}`} ocupado={ocupado}>
             Registrar
           </Botao>
         </>

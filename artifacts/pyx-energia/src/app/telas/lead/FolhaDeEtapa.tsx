@@ -15,6 +15,7 @@ import {
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "./useFoco";
 import "./lead.css";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 export interface FolhaDeEtapaProps {
   /** O lead que muda de etapa (a ficha e o cartão da lista passam o que já têm). */
@@ -63,8 +64,16 @@ export function FolhaDeEtapa({ lead, aberta, aoFechar, alvoInicial }: FolhaDeEta
   const motivosPerda = configuracoes.motivosPerda ?? [];
   const idDoFormulario = `etapa-lead-${lead.id}`;
 
-  async function enviar(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     if (!alvo) {
       setErros({ etapa: "Escolha a nova etapa." });
@@ -100,7 +109,7 @@ export function FolhaDeEtapa({ lead, aberta, aoFechar, alvoInicial }: FolhaDeEta
   return (
     <Folha
       aberta={aberta}
-      aoMudar={(a) => !a && !mudar.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo="Mudar etapa"
       descricao={
         alvoInicial
@@ -109,10 +118,10 @@ export function FolhaDeEtapa({ lead, aberta, aoFechar, alvoInicial }: FolhaDeEta
       }
       rodape={
         <>
-          <Botao variante="secundario" onClick={aoFechar} disabled={mudar.isPending}>
+          <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form={idDoFormulario} ocupado={mudar.isPending}>
+          <Botao type="submit" form={idDoFormulario} ocupado={ocupado}>
             Mudar etapa
           </Botao>
         </>

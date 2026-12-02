@@ -10,6 +10,7 @@ import { Aviso, Botao, CampoTextoLongo, Folha } from "../../componentes";
 import { mensagemDoErro } from "../../lib/erros";
 import { useFoco } from "../lead/useFoco";
 import { mensagemDaImportacao } from "./campanhas";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 const EXEMPLO = "nome,telefone,cidade,negocio\nMaria Silva,81999998888,Recife,Padaria";
 const LINHAS_DE_ERRO = 8;
@@ -39,8 +40,16 @@ export function ImportarContatos({ campanha, aoFechar }: Props) {
     setResultado(null);
   }, [campanha?.id]);
 
-  async function aoSubmeter(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function aoSubmeter(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     if (!campanha || csv.trim() === "") return;
     setErro(null);
     try {
@@ -62,7 +71,7 @@ export function ImportarContatos({ campanha, aoFechar }: Props) {
   return (
     <Folha
       aberta={campanha !== null}
-      aoMudar={(a) => !a && !importar.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo={campanha ? `Importar contatos: ${campanha.name}` : "Importar contatos"}
       descricao="Cole a lista com uma linha por contato. Aceita vírgula ou ponto e vírgula."
       rodape={
@@ -70,10 +79,10 @@ export function ImportarContatos({ campanha, aoFechar }: Props) {
           <Botao onClick={aoFechar}>Fechar</Botao>
         ) : (
           <>
-            <Botao variante="secundario" onClick={aoFechar} disabled={importar.isPending}>
+            <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
               Cancelar
             </Botao>
-            <Botao type="submit" form="form-importar" ocupado={importar.isPending} disabled={csv.trim() === ""}>
+            <Botao type="submit" form="form-importar" ocupado={ocupado} disabled={csv.trim() === ""}>
               Importar contatos
             </Botao>
           </>

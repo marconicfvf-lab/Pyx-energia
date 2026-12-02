@@ -6,6 +6,7 @@ import { mensagemDoErro } from "../../lib/erros";
 import { useSessao } from "../../sessao/Sessao";
 import { useFoco } from "../lead/useFoco";
 import { modeloPadrao, modelosProntos, validarCampanha } from "./campanhas";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 type Alvo = "nome" | "modelo" | "topo";
 
@@ -35,8 +36,16 @@ export function NovaCampanha({ aberta, aoFechar, aoCriar }: Props) {
     setRecusa(null);
   }, [aberta, nomeDaEmpresa]);
 
-  async function aoSubmeter(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function aoSubmeter(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     const encontrados = validarCampanha({ nome, modelo });
     setErros(encontrados);
     setRecusa(null);
@@ -57,7 +66,7 @@ export function NovaCampanha({ aberta, aoFechar, aoCriar }: Props) {
   return (
     <Folha
       aberta={aberta}
-      aoMudar={(a) => !a && !criar.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo="Nova campanha"
       descricao={
         <>
@@ -67,10 +76,10 @@ export function NovaCampanha({ aberta, aoFechar, aoCriar }: Props) {
       }
       rodape={
         <>
-          <Botao variante="secundario" onClick={aoFechar} disabled={criar.isPending}>
+          <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form="form-nova-campanha" ocupado={criar.isPending}>
+          <Botao type="submit" form="form-nova-campanha" ocupado={ocupado}>
             Criar campanha
           </Botao>
         </>

@@ -16,6 +16,7 @@ import {
 } from "./formularioDeGerador";
 import { LIMITES } from "./margens";
 import { useAposGravarGerador } from "./useAposGravarGerador";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 interface FormularioDeGeradorProps {
   /** Sem gerador: cadastro novo. Com gerador: edição (com as usinas, para conferir o novo padrão). */
@@ -67,10 +68,16 @@ export function FormularioDeGerador({ gerador, aberta, aoFechar, aoGravar }: For
     );
   };
 
-  const ocupado = criar.isPending || atualizar.isPending;
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
 
-  async function enviar(evento: FormEvent) {
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     const resultado = gerador
       ? validarGerador(campos, { modo: "editar", original: gerador, usinas: gerador.usinas })

@@ -13,6 +13,7 @@ import { useSessao } from "../../sessao/Sessao";
 import { ordenarTarefasAbertas, prazoPadrao, textoDoPrazo, tomDoPrazo, validarTarefa, type ErrosDaTarefa } from "./tarefas";
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "./useFoco";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 type Alvo = "titulo" | "prazo" | "geral";
 
@@ -37,8 +38,16 @@ function FolhaDeTarefa({ lead, aberta, aoFechar }: { lead: LeadDetail; aberta: b
     }
   }
 
-  async function enviar(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     const { erros: novos, dados } = validarTarefa({ titulo, prazo });
     setErros(novos);
@@ -59,15 +68,15 @@ function FolhaDeTarefa({ lead, aberta, aoFechar }: { lead: LeadDetail; aberta: b
   return (
     <Folha
       aberta={aberta}
-      aoMudar={(a) => !a && !criar.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo="Nova tarefa"
       descricao="O que precisa ser feito neste lead, e quando."
       rodape={
         <>
-          <Botao variante="secundario" onClick={aoFechar} disabled={criar.isPending}>
+          <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form={`tarefa-lead-${lead.id}`} ocupado={criar.isPending}>
+          <Botao type="submit" form={`tarefa-lead-${lead.id}`} ocupado={ocupado}>
             Agendar
           </Botao>
         </>
@@ -121,7 +130,7 @@ function BotaoConcluir({
   const { aposGravar } = useAposGravar();
   const [erro, setErro] = useState<string | null>(null);
 
-  async function aoConcluir() {
+  const conclusao = useEnvioUnico(async () => {
     setErro(null);
     try {
       await concluir.mutateAsync({ id: tarefa.id, data: { completed: true } });
@@ -129,14 +138,15 @@ function BotaoConcluir({
     } catch (e) {
       setErro(mensagemDoErro(e));
     }
-  }
+  });
+  const aoConcluir = () => void conclusao.enviar();
 
   return (
     <>
       <Botao
         variante={variante}
         onClick={aoConcluir}
-        ocupado={concluir.isPending}
+        ocupado={conclusao.ocupado}
         disabled={desabilitado}
         title={desabilitado ? DICA_SOMENTE_LEITURA : undefined}
         aria-label={`Concluir: ${tarefa.title}`}

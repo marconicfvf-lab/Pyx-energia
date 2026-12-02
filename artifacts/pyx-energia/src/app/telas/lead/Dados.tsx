@@ -12,6 +12,7 @@ import { mascararTelefone } from "../leads/formulario";
 import { alvoDaRecusaDaEdicao, camposDoLead, documentoParaExibir, validarEdicao, type CamposDoLead, type ErrosDoLead } from "./dados";
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "./useFoco";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 const TODAS_AS_UFS: readonly string[] = Object.values(BrazilState);
 
@@ -54,8 +55,16 @@ function FolhaDeDados({ lead, aberta, aoFechar }: { lead: LeadDetail; aberta: bo
     if (campo === "telefone") setExistente(null);
   };
 
-  async function enviar(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     setExistente(null);
     const { erros: novos, dados } = validarEdicao(campos, lead, { ufsValidas: ufs });
@@ -91,14 +100,14 @@ function FolhaDeDados({ lead, aberta, aoFechar }: { lead: LeadDetail; aberta: bo
   return (
     <Folha
       aberta={aberta}
-      aoMudar={(a) => !a && !atualizar.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo="Editar dados do lead"
       rodape={
         <>
-          <Botao variante="secundario" onClick={aoFechar} disabled={atualizar.isPending}>
+          <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form={idDoFormulario} ocupado={atualizar.isPending}>
+          <Botao type="submit" form={idDoFormulario} ocupado={ocupado}>
             Salvar
           </Botao>
         </>

@@ -14,6 +14,7 @@ import { Aviso, AvisoDeCanal, Botao, BotaoLink, Carregando, ErroDeTela, EstadoVa
 import { statusDoErro, mensagemDoErro } from "../../lib/erros";
 import { horaDoDia, telefone } from "../../lib/formato";
 import { useCanal } from "../../lib/useCanal";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
 import {
@@ -331,17 +332,8 @@ export function Fio({ id, grande }: FioProps) {
   // A conversa de antes não deixa erro da troca na seguinte.
   useEffect(() => setErroDaTroca(null), [id]);
 
-  if (!idValido) return <NaoEncontrada grande={grande} />;
-  if (consulta.isLoading) return <Carregando rotulo="Abrindo a conversa…" />;
-  if (consulta.isError) {
-    const status = statusDoErro(consulta.error);
-    // 404: não existe ou é de outro vendedor; 400: número de conversa impossível.
-    if (status === 404 || status === 400) return <NaoEncontrada grande={grande} />;
-    return <ErroDeTela erro={consulta.error} tentarDeNovo={() => void consulta.refetch()} />;
-  }
-  if (!conversa) return <Carregando rotulo="Abrindo a conversa…" />;
-
-  async function alternar() {
+  // Robô/atendente: a trava cobre a troca e o recarregamento da conversa e da lista.
+  const troca = useEnvioUnico(async () => {
     if (!conversa) return;
     setErroDaTroca(null);
     try {
@@ -353,7 +345,17 @@ export function Fio({ id, grande }: FioProps) {
     } catch (e) {
       setErroDaTroca(mensagemDoErro(e));
     }
+  });
+
+  if (!idValido) return <NaoEncontrada grande={grande} />;
+  if (consulta.isLoading) return <Carregando rotulo="Abrindo a conversa…" />;
+  if (consulta.isError) {
+    const status = statusDoErro(consulta.error);
+    // 404: não existe ou é de outro vendedor; 400: número de conversa impossível.
+    if (status === 404 || status === 400) return <NaoEncontrada grande={grande} />;
+    return <ErroDeTela erro={consulta.error} tentarDeNovo={() => void consulta.refetch()} />;
   }
+  if (!conversa) return <Carregando rotulo="Abrindo a conversa…" />;
 
   return (
     <div className="conv-fio" data-grande={grande ? "" : undefined}>
@@ -362,8 +364,8 @@ export function Fio({ id, grande }: FioProps) {
         grande={grande}
         desabilitar={controles.desabilitar}
         mostrarAlternar={controles.mostrarAlternar}
-        aoAlternar={() => void alternar()}
-        alternando={atualizar.isPending}
+        aoAlternar={() => void troca.enviar()}
+        alternando={troca.ocupado}
       />
       {(canal.semCanal || erroDaTroca) && (
         <div className="conv-avisos">

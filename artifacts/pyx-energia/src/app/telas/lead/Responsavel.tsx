@@ -12,6 +12,7 @@ import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "./useFoco";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 type Alvo = "membro" | "geral";
 
@@ -34,8 +35,16 @@ function FolhaDeResponsavel({ lead, aberta, aoFechar }: { lead: LeadDetail; aber
 
   const possiveis = (membros.data ?? []).filter((m) => m.ativo && (m.perfil === "administrador" || m.perfil === "vendedor"));
 
-  async function enviar(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setErro(null);
     try {
       await definir.mutateAsync({ id: lead.id, data: { membroId: escolhido === "" ? null : Number(escolhido) } });
@@ -50,15 +59,15 @@ function FolhaDeResponsavel({ lead, aberta, aoFechar }: { lead: LeadDetail; aber
   return (
     <Folha
       aberta={aberta}
-      aoMudar={(a) => !a && !definir.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo="Responsável pelo lead"
       descricao="Quem acompanha este lead. O vendedor só enxerga os leads da própria carteira."
       rodape={
         <>
-          <Botao variante="secundario" onClick={aoFechar} disabled={definir.isPending}>
+          <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form={`responsavel-lead-${lead.id}`} ocupado={definir.isPending} disabled={membros.isLoading}>
+          <Botao type="submit" form={`responsavel-lead-${lead.id}`} ocupado={ocupado} disabled={membros.isLoading}>
             Salvar
           </Botao>
         </>

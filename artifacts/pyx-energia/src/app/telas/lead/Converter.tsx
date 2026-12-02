@@ -22,6 +22,7 @@ import {
 } from "./conversao";
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "./useFoco";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 type Alvo = keyof CamposDaConversao | "geral";
 
@@ -67,8 +68,16 @@ export function FolhaDeConversao({ lead, aberta, aoFechar, aoConverter }: FolhaD
   // Com uma só entidade (a da própria empresa) não há o que escolher: o servidor usa a dela.
   const opcoesDeEntidade = entidades.data && entidades.data.length > 1 ? entidades.data : [];
 
-  async function enviar(evento: FormEvent) {
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
+
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     const { erros: novos, dados } = validarConversao(campos);
     setErros(novos);
@@ -100,15 +109,15 @@ export function FolhaDeConversao({ lead, aberta, aoFechar, aoConverter }: FolhaD
   return (
     <Folha
       aberta={aberta}
-      aoMudar={(a) => !a && !converter.isPending && aoFechar()}
+      aoMudar={(a) => !a && !ocupado && aoFechar()}
       titulo="Converter em cliente"
       descricao="Confira os dados que vão para o cadastro do cliente. O histórico do lead continua na ficha dele."
       rodape={
         <>
-          <Botao variante="secundario" onClick={aoFechar} disabled={converter.isPending}>
+          <Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form={idDoFormulario} ocupado={converter.isPending}>
+          <Botao type="submit" form={idDoFormulario} ocupado={ocupado}>
             Converter
           </Botao>
         </>

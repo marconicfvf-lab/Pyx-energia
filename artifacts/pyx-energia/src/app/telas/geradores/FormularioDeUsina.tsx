@@ -25,6 +25,7 @@ import {
 } from "./formularioDeUsina";
 import { LIMITES } from "./margens";
 import { useAposGravarGerador } from "./useAposGravarGerador";
+import { useEnvioUnico } from "../../lib/useEnvioUnico";
 
 const UFS: readonly string[] = Object.values(BrazilState);
 
@@ -87,10 +88,16 @@ export function FormularioDeUsina({ gerador, usina, aberta, aoFechar }: Formular
     setErros((atual) => ({ ...atual, uf: undefined, distribuidoraId: undefined }));
   };
 
-  const ocupado = criar.isPending || atualizar.isPending;
+  // A trava cobre a gravação e o recarregamento depois dela: a folha só reabilita no fim.
+  const envioUnico = useEnvioUnico(gravar);
+  const ocupado = envioUnico.ocupado;
 
-  async function enviar(evento: FormEvent) {
+  function enviar(evento: FormEvent) {
     evento.preventDefault();
+    void envioUnico.enviar();
+  }
+
+  async function gravar() {
     setGeral(null);
     const resultado = usina
       ? validarUsina(campos, { modo: "editar", original: usina, gerador })
