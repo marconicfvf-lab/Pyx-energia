@@ -1,0 +1,184 @@
+/*
+ * Estilos da Plataforma (super administrador). Importado só por essa tela (nunca pelo site). As
+ * listas, tabelas e formulários usam as classes `adm-*` de ../administracao.css.
+ */
+
+@layer components {
+  .plat-abas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    border-bottom: 1px solid var(--app-borda-suave);
+  }
+
+  .plat-aba {
+    min-height: 48px;
+    padding: 0 6px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--app-texto-secundario);
+    font: 600 15px/1.2 var(--app-fonte-texto);
+    cursor: pointer;
+  }
+
+  .plat-aba[aria-selected="true"] {
+    color: var(--app-sobre-fundo);
+    border-bottom-color: var(--app-sobre-fundo);
+  }
+
+  .plat-aba:focus-visible {
+    outline: 2px solid var(--app-sobre-fundo);
+    outline-offset: -2px;
+    border-radius: var(--app-raio);
+  }
+
+  @media (min-width: 640px) {
+    .plat-abas {
+      display: flex;
+      gap: 8px;
+    }
+
+    .plat-aba {
+      padding: 0 16px;
+    }
+  }
+
+  .plat-painel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .plat-barra-de-ferramentas {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .plat-barra-de-ferramentas .adm-nota {
+    margin: 0;
+  }
+
+  @media (min-width: 640px) {
+    .plat-barra-de-ferramentas {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    .plat-barra-de-ferramentas .app-botao {
+      flex: none;
+    }
+  }
+
+  .plat-filtro {
+    min-width: 0;
+  }
+
+  @media (min-width: 640px) {
+    .plat-filtro {
+      width: 280px;
+    }
+  }
+
+  .plat-linha {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .plat-slug,
+  .plat-slug-celular {
+    display: block;
+    font-size: 13px;
+    color: var(--app-texto-secundario);
+    overflow-wrap: anywhere;
+  }
+
+  .plat-celula-nome {
+    min-width: 180px;
+  }
+
+  .plat-celula-acoes .adm-acoes {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    max-width: 320px;
+    margin-left: auto;
+  }
+
+  .plat-tabela td {
+    vertical-align: top;
+  }
+
+  /* ------------------------------------------------------------------ uso contra os limites */
+
+  .plat-uso {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+  }
+
+  .plat-uso li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .plat-uso-texto {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .plat-uso li[data-tom="ambar"] .plat-uso-texto {
+    color: var(--app-ambar-texto);
+    font-weight: 600;
+  }
+
+  .plat-barra {
+    display: block;
+    height: 6px;
+    min-width: 120px;
+    border-radius: 999px;
+    background: var(--app-borda-suave);
+    overflow: hidden;
+  }
+
+  .plat-barra > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--app-texto-secundario);
+  }
+
+  .plat-barra[data-tom="ambar"] > span {
+    background: var(--app-ambar-texto);
+  }
+
+  /* ------------------------------------------------------------------ planos no celular */
+
+  .plat-limites {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+  }
+
+  .plat-limites dt {
+    font-size: 13px;
+    color: var(--app-texto-secundario);
+  }
+
+  .plat-limites dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}

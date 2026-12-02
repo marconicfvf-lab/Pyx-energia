@@ -9,7 +9,7 @@ import { Carregando } from "./componentes/Carregando";
 import { statusDoErro } from "./lib/erros";
 import { itensPara, type IdDoItem } from "./navegacao/itens";
 import { Moldura } from "./navegacao/Moldura";
-import { EmConstrucao, NaoEncontrada, SemPermissao, SemTelas } from "./sessao/estados";
+import { NaoEncontrada, SemPermissao, SemTelas } from "./sessao/estados";
 import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
 import Campanhas from "./telas/campanhas/Campanhas";
 import Cliente from "./telas/clientes/Cliente";
@@ -24,6 +24,7 @@ import Geradores from "./telas/geradores/Geradores";
 import Lead from "./telas/lead/Lead";
 import Leads from "./telas/leads/Leads";
 import NovoLead from "./telas/leads/NovoLead";
+import Plataforma from "./telas/plataforma/Plataforma";
 import { Tema } from "./tema/Tema";
 import { MARCA_PADRAO } from "./tema/tema";
 import "./app.css";
@@ -55,7 +56,7 @@ const ROTAS: Rota[] = [
   { caminho: "/empresa", item: "empresa", titulo: "Empresa", Tela: Empresa },
   { caminho: "/avisos", item: "avisos", titulo: "Avisos", Tela: Avisos },
   { caminho: "/auditoria", item: "auditoria", titulo: "Auditoria", Tela: Auditoria },
-  { caminho: "/plataforma", item: "plataforma", titulo: "Plataforma", Tela: EmConstrucao },
+  { caminho: "/plataforma", item: "plataforma", titulo: "Plataforma", Tela: Plataforma },
 ];
 
 const FONTES =
