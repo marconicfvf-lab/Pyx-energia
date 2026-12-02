@@ -58,9 +58,15 @@ export function validarConversao(campos: CamposDaConversao): ResultadoDaConversa
   return { erros, dados };
 }
 
-/** Onde a recusa do servidor aparece: no campo certo, ou no topo da folha (o limite do plano, por exemplo). */
-export function alvoDaRecusaDaConversao(codigo: string | null): "cpfCnpj" | "entidadeId" | "geral" {
+/**
+ * Onde a recusa do servidor aparece: no campo certo, ou no topo da folha (o limite do plano, por
+ * exemplo). A entidade só tem campo quando o seletor está na tela; sem ele a mensagem vai ao topo.
+ */
+export function alvoDaRecusaDaConversao(
+  codigo: string | null,
+  tela: { seletorDeEntidade: boolean },
+): "cpfCnpj" | "entidadeId" | "geral" {
   if (codigo === "documento_invalido" || codigo === "documento_em_uso") return "cpfCnpj";
-  if (codigo === "entidade_invalida") return "entidadeId";
+  if (codigo === "entidade_invalida" && tela.seletorDeEntidade) return "entidadeId";
   return "geral";
 }

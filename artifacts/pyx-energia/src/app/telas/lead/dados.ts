@@ -41,6 +41,11 @@ export function camposDoLead(lead: LeadParaEdicao): CamposDoLead {
   };
 }
 
+/** O número do CPF/CNPJ como está no lead, ou null quando não há (o tipo de pessoa é outro dado). */
+export function documentoParaExibir(lead: Pick<Lead, "cpfCnpj">): string | null {
+  return lead.cpfCnpj?.trim() || null;
+}
+
 export interface ResultadoDaEdicao {
   erros: ErrosDoLead;
   /** Presente só quando não há erro; só traz o que mudou (vazio = nada mudou). */

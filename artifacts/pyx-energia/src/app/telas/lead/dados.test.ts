@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { alvoDaRecusaDaEdicao, camposDoLead, validarEdicao, type LeadParaEdicao } from "./dados.ts";
+import { alvoDaRecusaDaEdicao, camposDoLead, documentoParaExibir, validarEdicao, type LeadParaEdicao } from "./dados.ts";
 
 const LEAD: LeadParaEdicao = {
   name: "Padaria Pão Dourado",
@@ -93,5 +93,13 @@ describe("alvoDaRecusaDaEdicao", () => {
     assert.equal(alvoDaRecusaDaEdicao("contato_em_atendimento"), "telefone");
     assert.equal(alvoDaRecusaDaEdicao("corpo_invalido"), "geral");
     assert.equal(alvoDaRecusaDaEdicao(null), "geral");
+  });
+});
+
+describe("documentoParaExibir", () => {
+  it("mostra o número do documento; sem número, nada (a tela põe o travessão), nunca o tipo", () => {
+    assert.equal(documentoParaExibir({ cpfCnpj: "12.345.678/0001-95" }), "12.345.678/0001-95");
+    assert.equal(documentoParaExibir({ cpfCnpj: null }), null);
+    assert.equal(documentoParaExibir({ cpfCnpj: "  " }), null);
   });
 });

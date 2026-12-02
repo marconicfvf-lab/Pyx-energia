@@ -9,7 +9,7 @@ import { pode } from "../../lib/permissoes";
 import { DICA_SOMENTE_LEITURA } from "../../lib/somenteLeitura";
 import { useSessao } from "../../sessao/Sessao";
 import { mascararTelefone } from "../leads/formulario";
-import { alvoDaRecusaDaEdicao, camposDoLead, validarEdicao, type CamposDoLead, type ErrosDoLead } from "./dados";
+import { alvoDaRecusaDaEdicao, camposDoLead, documentoParaExibir, validarEdicao, type CamposDoLead, type ErrosDoLead } from "./dados";
 import { useAposGravar } from "./useAposGravar";
 import { useFoco } from "./useFoco";
 
@@ -231,7 +231,6 @@ export function Dados({ lead }: { lead: LeadDetail }) {
   const podeEditar = pode(perfil, "lead.editar");
 
   const local = [lead.city, lead.state].filter(Boolean).join(" / ");
-  const documento = [lead.customerType, lead.cpfCnpj].filter(Boolean).join(" ");
 
   return (
     <Cartao
@@ -253,7 +252,8 @@ export function Dados({ lead }: { lead: LeadDetail }) {
       <dl className="lead-dados">
         <Dado rotulo="Telefone" valor={telefone(lead.phone)} />
         <Dado rotulo="Empresa" valor={lead.company} />
-        <Dado rotulo="Documento" valor={documento} />
+        <Dado rotulo="Tipo de cliente" valor={lead.customerType === "CPF" ? "Pessoa física (CPF)" : lead.customerType === "CNPJ" ? "Pessoa jurídica (CNPJ)" : null} />
+        <Dado rotulo="CPF ou CNPJ" valor={documentoParaExibir(lead)} />
         <Dado rotulo="Cidade / UF" valor={local} />
         <Dado rotulo="Distribuidora" valor={lead.distributor} />
         <Dado rotulo="Valor médio da conta" valor={typeof lead.averageBill === "number" ? dinheiro(lead.averageBill) : null} />

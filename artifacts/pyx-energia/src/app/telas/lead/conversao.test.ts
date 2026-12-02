@@ -100,14 +100,22 @@ describe("validarConversao", () => {
 });
 
 describe("alvoDaRecusaDaConversao", () => {
+  const COM = { seletorDeEntidade: true };
+  const SEM = { seletorDeEntidade: false };
+
   it("cada recusa do servidor vai para o campo certo; o limite e o resto vão ao topo", () => {
-    assert.equal(alvoDaRecusaDaConversao("documento_invalido"), "cpfCnpj");
-    assert.equal(alvoDaRecusaDaConversao("documento_em_uso"), "cpfCnpj");
-    assert.equal(alvoDaRecusaDaConversao("entidade_invalida"), "entidadeId");
-    assert.equal(alvoDaRecusaDaConversao("limite_de_clientes"), "geral");
-    assert.equal(alvoDaRecusaDaConversao("lead_ja_convertido"), "geral");
-    assert.equal(alvoDaRecusaDaConversao("conversao_indisponivel"), "geral");
-    assert.equal(alvoDaRecusaDaConversao("responsavel_invalido"), "geral");
-    assert.equal(alvoDaRecusaDaConversao(null), "geral");
+    assert.equal(alvoDaRecusaDaConversao("documento_invalido", COM), "cpfCnpj");
+    assert.equal(alvoDaRecusaDaConversao("documento_em_uso", COM), "cpfCnpj");
+    assert.equal(alvoDaRecusaDaConversao("entidade_invalida", COM), "entidadeId");
+    assert.equal(alvoDaRecusaDaConversao("limite_de_clientes", COM), "geral");
+    assert.equal(alvoDaRecusaDaConversao("lead_ja_convertido", COM), "geral");
+    assert.equal(alvoDaRecusaDaConversao("conversao_indisponivel", COM), "geral");
+    assert.equal(alvoDaRecusaDaConversao("responsavel_invalido", COM), "geral");
+    assert.equal(alvoDaRecusaDaConversao(null, COM), "geral");
+  });
+
+  it("sem o seletor de entidade na tela, entidade_invalida vai ao topo (o campo não existe)", () => {
+    assert.equal(alvoDaRecusaDaConversao("entidade_invalida", SEM), "geral");
+    assert.equal(alvoDaRecusaDaConversao("documento_em_uso", SEM), "cpfCnpj");
   });
 });

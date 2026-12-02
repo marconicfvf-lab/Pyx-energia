@@ -64,6 +64,9 @@ export function FolhaDeConversao({ lead, aberta, aoFechar, aoConverter }: FolhaD
     setErros((atual) => (atual[campo] ? { ...atual, [campo]: undefined } : atual));
   };
 
+  // Com uma só entidade (a da própria empresa) não há o que escolher: o servidor usa a dela.
+  const opcoesDeEntidade = entidades.data && entidades.data.length > 1 ? entidades.data : [];
+
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     setGeral(null);
@@ -80,7 +83,7 @@ export function FolhaDeConversao({ lead, aberta, aoFechar, aoConverter }: FolhaD
       aoConverter?.(cliente.id);
       aoFechar();
     } catch (e) {
-      const alvo = alvoDaRecusaDaConversao(codigoDoErro(e));
+      const alvo = alvoDaRecusaDaConversao(codigoDoErro(e), { seletorDeEntidade: opcoesDeEntidade.length > 0 });
       const mensagem = mensagemDoErro(e);
       if (alvo === "geral") {
         setGeral(mensagem);
@@ -92,8 +95,6 @@ export function FolhaDeConversao({ lead, aberta, aoFechar, aoConverter }: FolhaD
     }
   }
 
-  // Com uma só entidade (a da própria empresa) não há o que escolher: o servidor usa a dela.
-  const opcoesDeEntidade = entidades.data && entidades.data.length > 1 ? entidades.data : [];
   const idDoFormulario = `converter-lead-${lead.id}`;
 
   return (
