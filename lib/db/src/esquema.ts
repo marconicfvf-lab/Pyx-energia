@@ -1,6 +1,6 @@
 import { obterPool } from "./conexao";
 
-export const ESQUEMA_REQUERIDO: string = "0004_acessos_e_politicas";
+export const ESQUEMA_REQUERIDO: string = "0006_funil_e_carteira";
 
 const TABELA_INEXISTENTE = "42P01";
 

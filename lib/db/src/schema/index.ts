@@ -9,3 +9,4 @@ export * from "./outbound";
 export * from "./documents";
 export * from "./cadastros";
 export * from "./clientes";
+export * from "./avisos";

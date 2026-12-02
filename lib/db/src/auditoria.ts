@@ -69,6 +69,11 @@ export const CAMPOS_COM_VALOR: ReadonlySet<string> = new Set([
   "geracao_prevista_kwh_mes",
   "energiaLivreKwhMes",
   "energia_livre_kwh_mes",
+  "responsavelMembroId",
+  "responsavel_membro_id",
+  "motivoPerda",
+  "motivo_perda",
+  "origem",
 ]);
 
 export interface EventoDeAuditoria {

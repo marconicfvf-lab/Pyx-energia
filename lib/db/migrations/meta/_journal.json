@@ -43,6 +43,13 @@
       "when": 1796181324177,
       "tag": "0005_cadastros",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796181746463,
+      "tag": "0006_funil_e_carteira",
+      "breakpoints": true
     }
   ]
 }

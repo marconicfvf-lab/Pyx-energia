@@ -147,3 +147,74 @@ describe("migração sobre os dados atuais", () => {
     expect((await b.sql.query("select count(*)::int n from contacts")).rows[0].n).toBe(0);
   });
 });
+
+describe("migração do funil sobre leads gravados antes da 0006", () => {
+  const ETAPAS: [string, string][] = [
+    ["novo", "novo_lead"],
+    ["qualificacao", "novo_lead"],
+    ["fatura", "fatura_recebida"],
+    ["proposta", "proposta_enviada"],
+    ["documentos", "assinatura"],
+    ["assinatura", "assinatura"],
+    ["ativacao", "assinatura"],
+    ["ganho", "cliente_ativo"],
+    ["perdido", "perdido"],
+  ];
+  // Rótulos no formato de withAttribution (artifacts/pyx-energia/src/lib/tracking.ts).
+  const ORIGENS: [string, string][] = [
+    ["calculator", "site"],
+    ["chat-site", "site"],
+    ["empresas:google", "site"],
+    ["calculator | utm_source=google utm_medium=cpc", "anúncio"],
+    ["calculator | gclid=abc", "anúncio"],
+    ["empresas | fbclid=x", "anúncio"],
+    ["indicacao", "indicação"],
+    ["whatsapp", "WhatsApp"],
+    ["campanha:Clientes PE", "campanha"],
+  ];
+  let c: BancoDeTeste;
+
+  beforeAll(async () => {
+    c = await criarBancoDeTeste({ ate: "0005_cadastros" });
+    let n = 0;
+    for (const [stage] of ETAPAS) {
+      await c.sql.query("insert into leads (name, phone, stage) values ($1, $2, $3)", [
+        `Etapa ${stage}`,
+        `+558190001${String(++n).padStart(4, "0")}`,
+        stage,
+      ]);
+    }
+    for (const [source] of ORIGENS) {
+      await c.sql.query("insert into leads (name, phone, source) values ($1, $2, $3)", [
+        `Origem ${source}`,
+        `+558190001${String(++n).padStart(4, "0")}`,
+        source,
+      ]);
+    }
+    await aplicarMigracoes(c.url);
+  });
+
+  afterAll(async () => {
+    await c?.destruir();
+  });
+
+  it("cada etapa antiga vira a etapa nova da conversão e o stage não muda", async () => {
+    const r = await c.sql.query("select stage, etapa from leads where name like 'Etapa %' order by id");
+    expect(r.rows.map((l) => [l.stage, l.etapa])).toEqual(ETAPAS);
+  });
+
+  it("cada origem antiga vira a origem da conversão e o source não muda", async () => {
+    const r = await c.sql.query("select source, origem from leads where name like 'Origem %' order by id");
+    expect(r.rows.map((l) => [l.source, l.origem])).toEqual(ORIGENS);
+  });
+
+  it("a última movimentação parte da data de atualização e nenhum lead fica sem origem", async () => {
+    const r = await c.sql.query(
+      `select count(*)::int n,
+              count(*) filter (where ultima_movimentacao_em <> updated_at)::int diferentes,
+              count(*) filter (where origem = '')::int sem_origem
+         from leads`,
+    );
+    expect(r.rows[0]).toEqual({ n: ETAPAS.length + ORIGENS.length, diferentes: 0, sem_origem: 0 });
+  });
+});

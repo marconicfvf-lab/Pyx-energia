@@ -62,11 +62,12 @@ const COM_VALOR = [
   "limiteUsuarios", "limite_usuarios", "limiteClientes", "limite_clientes",
   "limiteMensagensMes", "limite_mensagens_mes",
   "margemPadrao", "margem_padrao", "pisoSpreadPadrao", "piso_spread_padrao", "margemMaxima", "margem_maxima", "pisoSpread", "piso_spread", "modalidade", "tipo", "tipoPessoa", "tipo_pessoa", "geradorId", "gerador_id", "distribuidoraId", "distribuidora_id", "entidadeFaturadoraId", "entidade_faturadora_id", "clienteId", "cliente_id", "uf", "capacidadeKwp", "capacidade_kwp", "geracaoPrevistaKwhMes", "geracao_prevista_kwh_mes", "energiaLivreKwhMes", "energia_livre_kwh_mes",
+  "responsavelMembroId", "responsavel_membro_id", "motivoPerda", "motivo_perda", "origem",
 ];
 
 const SEM_VALOR = [
   "name", "phone", "email", "cpfCnpj", "body", "company", "contactKey", "token", "notes",
-  "business", "generatorName", "jobTitle", "fileName", "consentText", "valor", "origem",
+  "business", "generatorName", "jobTitle", "fileName", "consentText", "valor",
 ];
 
 describe("diferença de auditoria (função pura)", () => {

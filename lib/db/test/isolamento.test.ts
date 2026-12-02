@@ -24,6 +24,19 @@ const CADASTROS = [
 ] as const;
 const TODAS = [...NEGOCIO, ...CADASTROS] as const;
 type Tabela = (typeof TODAS)[number];
+// avisos só tem leitura e resolução pelo administrador; a inclusão é pela função
+// app.avisar_contato_repetido, então fica fora dos testes genéricos de escrita.
+const LEITURA = [...TODAS, "avisos"] as const;
+// O vendedor lê, nas tabelas abaixo, nada: nas demais ele tem a carteira (carteira.test.ts).
+const SEM_LEITURA_DO_VENDEDOR = [
+  "campaigns",
+  "contacts",
+  "opt_outs",
+  "avisos",
+  "geradores",
+  "usinas",
+  "entidades_faturadoras",
+] as const;
 const ehCadastro = (t: string) => (CADASTROS as readonly string[]).includes(t);
 
 const IDENTIDADE = ["planos", "empresas", "usuarios", "membros", "convites", "auditoria"] as const;
@@ -154,6 +167,7 @@ async function semearEmpresa(empresa: number) {
     [empresa, documento(), entidade],
   )).id;
   pais[empresa] = { lead, conversa, campanha, entidade, gerador, cliente };
+  await b.sql.query("insert into avisos (empresa_id, tipo, lead_id) values ($1, 'contato_repetido', $2)", [empresa, lead]);
   for (const t of ["activities", "follow_up_tasks", "lead_documents", "messages", "contacts", "opt_outs", "usinas", "unidades_consumidoras"] as const) {
     await b.sql.query(insercao(t, empresa, pais[empresa]));
   }
@@ -217,7 +231,7 @@ afterAll(async () => {
 const adminPyx = () => ({ empresa: pyx, membro: membro.adminPyx, perfil: "administrador" });
 
 describe("tabelas de negócio", () => {
-  it.each(TODAS)("%s: administrador só enxerga a própria empresa", async (t) => {
+  it.each(LEITURA)("%s: administrador só enxerga a própria empresa", async (t) => {
     const n = await comoApp(adminPyx(), (c) =>
       c.query(`select count(*)::int n, count(*) filter (where empresa_id <> $1)::int fora from ${t}`, [pyx]),
     );
@@ -231,23 +245,32 @@ describe("tabelas de negócio", () => {
     expect(n.rows[0]).toEqual({ n: 1, fora: 0 });
   });
 
-  it.each(TODAS)("%s: sem contexto nenhuma linha aparece", async (t) => {
+  it.each(LEITURA)("%s: sem contexto nenhuma linha aparece", async (t) => {
     const n = await comoApp({}, (c) => c.query(`select count(*)::int n from ${t}`));
     expect(n.rows[0].n).toBe(0);
   });
 
-  it.each(TODAS)("%s: empresa sem perfil não lê", async (t) => {
+  it.each(LEITURA)("%s: empresa sem perfil não lê", async (t) => {
     const n = await comoApp({ empresa: pyx }, (c) => c.query(`select count(*)::int n from ${t}`));
     expect(n.rows[0].n).toBe(0);
   });
 
-  it.each(TODAS)("%s: vendedor, gerador e cliente não leem", async (t) => {
-    for (const perfil of ["vendedor", "gerador", "cliente"]) {
+  it.each(LEITURA)("%s: gerador e cliente não leem", async (t) => {
+    for (const perfil of ["gerador", "cliente"]) {
       const n = await comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil }, (c) =>
         c.query(`select count(*)::int n from ${t}`),
       );
       expect(n.rows[0].n, perfil).toBe(0);
     }
+  });
+
+  // Mudança consciente da 0006: nas tabelas da carteira o vendedor lê o que é dele
+  // (casos em carteira.test.ts); nas demais continua sem ler nada.
+  it.each(SEM_LEITURA_DO_VENDEDOR)("%s: vendedor não lê", async (t) => {
+    const n = await comoApp({ empresa: pyx, membro: membro.vendedorPyx, perfil: "vendedor" }, (c) =>
+      c.query(`select count(*)::int n from ${t}`),
+    );
+    expect(n.rows[0].n).toBe(0);
   });
 
   it.each(TODAS)("%s: vendedor não inclui", async (t) => {
@@ -327,9 +350,9 @@ describe("tabelas de negócio", () => {
     const r = await b.sql.query(
       `select relname, relrowsecurity, relforcerowsecurity from pg_class
        where relnamespace = 'public'::regnamespace and relkind = 'r' and relname = any($1) order by relname`,
-      [[...TODAS, ...IDENTIDADE, "distribuidoras"]],
+      [[...LEITURA, ...IDENTIDADE, "distribuidoras"]],
     );
-    expect(r.rows).toHaveLength(TODAS.length + IDENTIDADE.length + 1);
+    expect(r.rows).toHaveLength(LEITURA.length + IDENTIDADE.length + 1);
     for (const linha of r.rows) {
       expect(linha, linha.relname).toMatchObject({ relrowsecurity: true, relforcerowsecurity: false });
     }
@@ -444,6 +467,37 @@ describe("tabelas de negócio", () => {
       "opt_outs_empresa_id_phone",
       "opt_outs_phone",
     ]);
+  });
+});
+
+describe("avisos", () => {
+  it("o administrador resolve o aviso da própria empresa e só isso", async () => {
+    const r = await comoApp(adminPyx(), async (c) => {
+      const resolveu = await c.query(
+        "update avisos set resolvido_em = now(), resolvido_por_membro_id = $1 where empresa_id = $2",
+        [membro.adminPyx, pyx],
+      );
+      const alheio = await c.query("update avisos set resolvido_em = now() where empresa_id = $1", [outra]);
+      return [resolveu.rowCount, alheio.rowCount];
+    });
+    expect(r).toEqual([1, 0]);
+    await expect(
+      comoApp(adminPyx(), (c) => c.query("update avisos set tipo = 'x'")),
+    ).rejects.toThrow(ERRO_PERMISSAO);
+    const lido = await comoApp({ ...adminPyx(), somenteLeitura: "1" }, (c) =>
+      c.query("update avisos set resolvido_em = now()"),
+    );
+    expect(lido.rowCount).toBe(0);
+  });
+
+  it("ninguém inclui nem apaga avisos direto; o sistema não lê", async () => {
+    const lead = pais[pyx].lead;
+    await expect(
+      comoApp(adminPyx(), (c) => c.query("insert into avisos (tipo, lead_id) values ('x', $1)", [lead])),
+    ).rejects.toThrow(ERRO_PERMISSAO);
+    await expect(comoApp(adminPyx(), (c) => c.query("delete from avisos"))).rejects.toThrow(ERRO_PERMISSAO);
+    const n = await comoApp({ empresa: pyx, perfil: "sistema" }, (c) => c.query("select count(*)::int n from avisos"));
+    expect(n.rows[0].n).toBe(0);
   });
 });
 
@@ -762,8 +816,10 @@ describe("auditoria", () => {
 
 describe("plataforma_pyx", () => {
   it("plataforma_pyx não lê leads nem mensagens", async () => {
-    for (const t of TODAS) {
+    for (const t of LEITURA) {
       await expect(comoPlataforma((c) => c.query(`select count(*) from ${t}`)), t).rejects.toThrow(ERRO_PERMISSAO);
+    }
+    for (const t of TODAS) {
       await expect(comoPlataforma((c) => c.query(insercao(t, pyx, pais[pyx]))), t).rejects.toThrow(
         ERRO_PERMISSAO,
       );
@@ -812,7 +868,7 @@ describe("plataforma_pyx", () => {
 
   it("plataforma_pyx executa app.uso_da_empresa", async () => {
     const r = await comoPlataforma((c) => c.query("select * from app.uso_da_empresa($1)", [pyx]));
-    expect(r.rows).toEqual([{ usuarios: 2, leads: 1 }]);
+    expect(r.rows).toEqual([{ usuarios: 2, leads: 1, clientes: 1 }]);
   });
 
   it("app_pyx não executa app.uso_da_empresa", async () => {

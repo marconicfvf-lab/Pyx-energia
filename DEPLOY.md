@@ -142,7 +142,7 @@ segurança por linha) e a API passa a exigir esse esquema. Na ordem:
 5. **Conexão direta para migrar**, não um pooler em modo transação (como o
    PgBouncer na porta de transação do Supabase): cada arquivo roda numa
    transação e o executor usa trava consultiva de sessão.
-6. **Migrar ANTES de publicar o código.** Sem a migração `0004_acessos_e_politicas`
+6. **Migrar ANTES de publicar o código.** Sem a migração `0006_funil_e_carteira`
    registrada (ou sem o papel da API conseguir assumir `app_pyx` e
    `plataforma_pyx`), toda rota `/api` responde `503` (exceto `/api/healthz`); o webhook do WhatsApp
    responde `200` e não processa a mensagem.
