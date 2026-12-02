@@ -23,6 +23,10 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH;
 
+// Só em desenvolvimento: com VITE_API_PROXY (por exemplo http://localhost:8080) o servidor do
+// Vite repassa /api para a API local. Sem a variável, nada muda.
+const apiProxy = process.env.VITE_API_PROXY?.trim();
+
 if (!basePath) {
   throw new Error(
     'BASE_PATH environment variable is required but was not provided.',
@@ -78,6 +82,9 @@ export default defineConfig({
     fs: {
       strict: true,
     },
+    ...(apiProxy
+      ? { proxy: { '/api': { target: apiProxy, changeOrigin: true } } }
+      : {}),
   },
   preview: {
     port,

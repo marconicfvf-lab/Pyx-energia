@@ -736,6 +736,44 @@ export const CreateLeadTaskResponse = zod.object({
 
 
 /**
+ * Metadata only, newest first; the bytes come from the download endpoint. A lead that does not exist, or that the caller cannot see, answers 404.
+ * @summary List the bills and documents a lead sent
+ */
+export const listLeadDocumentsPathIdMax = 2147483647;
+
+
+
+export const ListLeadDocumentsParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(listLeadDocumentsPathIdMax)
+})
+
+export const ListLeadDocumentsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "kind": zod.enum(['fatura', 'documento', 'outro']),
+  "mimeType": zod.string(),
+  "fileName": zod.string().nullish(),
+  "caption": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListLeadDocumentsResponse = zod.array(ListLeadDocumentsResponseItem)
+
+
+/**
+ * Raw file bytes with the stored content type. Raster images and PDFs are served inline; anything else (SVG included) as an attachment. The file name comes in Content-Disposition.
+ * @summary Download a lead document
+ */
+export const downloadDocumentPathIdMax = 2147483647;
+
+
+
+export const DownloadDocumentParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(downloadDocumentPathIdMax)
+})
+
+export const DownloadDocumentResponse = zod.unknown()
+
+
+/**
  * @summary Complete or edit a follow-up
  */
 export const updateFollowUpTaskPathIdMax = 2147483647;

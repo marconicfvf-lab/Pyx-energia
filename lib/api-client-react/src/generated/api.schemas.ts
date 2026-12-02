@@ -458,6 +458,26 @@ export interface Activity {
   createdAt: string;
 }
 
+export type DocumentKind = typeof DocumentKind[keyof typeof DocumentKind];
+
+
+export const DocumentKind = {
+  fatura: 'fatura',
+  documento: 'documento',
+  outro: 'outro',
+} as const;
+
+export interface LeadDocument {
+  id: number;
+  kind: DocumentKind;
+  mimeType: string;
+  /** @nullable */
+  fileName?: string | null;
+  /** @nullable */
+  caption?: string | null;
+  createdAt: string;
+}
+
 export interface ActivityInput {
   type: ActivityInputType;
   /** @minLength 1 */

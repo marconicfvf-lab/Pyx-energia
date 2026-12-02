@@ -50,3 +50,6 @@ Thumbs.db
 .vercel
 .env*
 !.env.example
+
+# Capturas de tela geradas por artifacts/pyx-energia/e2e/capturar.mjs
+artifacts/pyx-energia/e2e/capturas/

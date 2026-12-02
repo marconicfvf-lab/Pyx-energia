@@ -369,6 +369,50 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /leads/{id}/documents:
+    get:
+      operationId: listLeadDocuments
+      tags: [leads]
+      summary: List the bills and documents a lead sent
+      description: >
+        Metadata only, newest first; the bytes come from the download endpoint. A lead that
+        does not exist, or that the caller cannot see, answers 404.
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200":
+          description: Documents of the lead
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LeadDocument" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /documents/{id}/download:
+    get:
+      operationId: downloadDocument
+      tags: [leads]
+      summary: Download a lead document
+      description: >
+        Raw file bytes with the stored content type. Raster images and PDFs are served inline;
+        anything else (SVG included) as an attachment. The file name comes in Content-Disposition.
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200":
+          description: The file
+          headers:
+            Content-Disposition:
+              description: inline or attachment, with the original file name
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /tasks/{id}:
     patch:
       operationId: updateFollowUpTask
@@ -1610,6 +1654,19 @@ components:
         type: { $ref: "#/components/schemas/ActivityType" }
         content: { type: string }
         authorId: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    DocumentKind:
+      type: string
+      enum: [fatura, documento, outro]
+    LeadDocument:
+      type: object
+      required: [id, kind, mimeType, createdAt]
+      properties:
+        id: { type: integer }
+        kind: { $ref: "#/components/schemas/DocumentKind" }
+        mimeType: { type: string }
+        fileName: { type: ["string", "null"] }
+        caption: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
     ActivityInput:
       type: object

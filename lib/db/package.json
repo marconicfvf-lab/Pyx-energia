@@ -11,6 +11,7 @@
   },
   "scripts": {
     "migrar": "tsx ./src/migrar.ts",
+    "semear": "tsx ./scripts/semear.ts",
     "pg-teste": "bash ./scripts/pg-teste.sh",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.test.json",

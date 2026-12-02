@@ -75,6 +75,7 @@ import type {
   LeadCadastro,
   LeadDetail,
   LeadDoSite,
+  LeadDocument,
   LeadInput,
   LeadUpdate,
   LeadsResumo,
@@ -1539,6 +1540,162 @@ export const useCreateLeadTask = <TError = ErrorType<BadRequestResponse | Unauth
       > => {
       return useMutation(getCreateLeadTaskMutationOptions(options));
     }
+
+export const getListLeadDocumentsUrl = (id: number,) => {
+
+
+
+
+  return `/api/leads/${id}/documents`
+}
+
+/**
+ * Metadata only, newest first; the bytes come from the download endpoint. A lead that does not exist, or that the caller cannot see, answers 404.
+ * @summary List the bills and documents a lead sent
+ */
+export const listLeadDocuments = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<LeadDocument[]> => {
+
+  return customFetch<LeadDocument[]>(getListLeadDocumentsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLeadDocumentsQueryKey = (id: number,) => {
+    return [
+    `/api/leads/${id}/documents`
+    ] as const;
+    }
+
+
+export const getListLeadDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listLeadDocuments>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLeadDocuments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLeadDocumentsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLeadDocuments>>> = ({ signal }) => listLeadDocuments(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLeadDocuments>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLeadDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listLeadDocuments>>>
+export type ListLeadDocumentsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * @summary List the bills and documents a lead sent
+ */
+
+export function useListLeadDocuments<TData = Awaited<ReturnType<typeof listLeadDocuments>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLeadDocuments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLeadDocumentsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadDocumentUrl = (id: number,) => {
+
+
+
+
+  return `/api/documents/${id}/download`
+}
+
+/**
+ * Raw file bytes with the stored content type. Raster images and PDFs are served inline; anything else (SVG included) as an attachment. The file name comes in Content-Disposition.
+ * @summary Download a lead document
+ */
+export const downloadDocument = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadDocumentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadDocumentQueryKey = (id: number,) => {
+    return [
+    `/api/documents/${id}/download`
+    ] as const;
+    }
+
+
+export const getDownloadDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadDocument>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadDocumentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadDocument>>> = ({ signal }) => downloadDocument(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadDocument>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadDocument>>>
+export type DownloadDocumentQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * @summary Download a lead document
+ */
+
+export function useDownloadDocument<TData = Awaited<ReturnType<typeof downloadDocument>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadDocumentQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUpdateFollowUpTaskUrl = (id: number,) => {
 
