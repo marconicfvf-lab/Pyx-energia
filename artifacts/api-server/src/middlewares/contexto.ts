@@ -47,7 +47,12 @@ export type CodigoDeErro =
   | "valores_invalidos"
   | "documento_invalido"
   | "documento_em_uso"
-  | "distribuidora_em_uso";
+  | "distribuidora_em_uso"
+  | "limite_de_clientes"
+  | "conversao_indisponivel"
+  | "lead_ja_convertido"
+  | "entidade_invalida"
+  | "unidade_em_uso";
 
 const MENSAGENS: Record<CodigoDeErro, string> = {
   nao_autenticado: "Autenticação necessária",
@@ -81,9 +86,14 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
   responsavel_invalido: "O responsável precisa ser um administrador ou vendedor ativo da empresa",
   valores_invalidos:
     "Margem e piso inválidos: o piso não pode ser negativo nem maior que a margem, e a margem não pode passar de 100%",
-  documento_invalido: "CNPJ inválido",
-  documento_em_uso: "Já existe um cadastro com este CNPJ nesta empresa",
+  documento_invalido: "CPF ou CNPJ inválido",
+  documento_em_uso: "Já existe um cadastro com este documento nesta empresa",
   distribuidora_em_uso: "Já existe uma distribuidora com este nome neste estado",
+  limite_de_clientes: "O plano da empresa atingiu o limite de clientes",
+  conversao_indisponivel: "O lead só pode virar cliente a partir de Proposta enviada",
+  lead_ja_convertido: "Este lead já foi convertido em cliente",
+  entidade_invalida: "A entidade faturadora não existe nesta empresa",
+  unidade_em_uso: "Já existe uma unidade consumidora com este número nesta distribuidora",
 };
 
 /** `extras` entra no corpo ao lado de `erro` e `error`; use só com dados que o chamador pode ver. */

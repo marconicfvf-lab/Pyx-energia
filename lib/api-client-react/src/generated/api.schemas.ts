@@ -1288,6 +1288,251 @@ export interface EntidadeFaturadoraUpdate {
   cnpj?: string | null;
 }
 
+export type ClienteSituacao = typeof ClienteSituacao[keyof typeof ClienteSituacao];
+
+
+export const ClienteSituacao = {
+  em_adesao: 'em_adesao',
+  ativo: 'ativo',
+  inativo: 'inativo',
+} as const;
+
+export type PessoaTipo = typeof PessoaTipo[keyof typeof PessoaTipo];
+
+
+export const PessoaTipo = {
+  fisica: 'fisica',
+  juridica: 'juridica',
+} as const;
+
+export interface Cliente {
+  id: number;
+  tipoPessoa: PessoaTipo;
+  nome: string;
+  /** Digits only */
+  cpfCnpj: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  telefone: string | null;
+  /** @nullable */
+  responsavelMembroId: number | null;
+  entidadeFaturadoraId: number;
+  /** @nullable */
+  leadId: number | null;
+  situacao: ClienteSituacao;
+  /** @nullable */
+  consentimentoEm: string | null;
+  /** @nullable */
+  consentimentoTexto: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface UnidadeConsumidora {
+  id: number;
+  clienteId: number;
+  numero: string;
+  distribuidoraId: number;
+  uf: BrazilState;
+  cidade: string;
+  /** @nullable */
+  endereco: string | null;
+  /** @nullable */
+  classe: string | null;
+  /** @nullable */
+  subgrupo: string | null;
+  /** @nullable */
+  titularNome: string | null;
+  /**
+     * Digits only
+     * @nullable
+     */
+  titularDocumento: string | null;
+  situacao: CadastroSituacao;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export type ClienteDetalhe = Cliente & {
+  unidades: UnidadeConsumidora[];
+};
+
+export interface ClienteNovo {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /** @maxLength 30 */
+  cpfCnpj: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  telefone?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     * @nullable
+     */
+  responsavelMembroId?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  entidadeFaturadoraId?: number;
+}
+
+export interface ClienteUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /** @maxLength 30 */
+  cpfCnpj?: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  telefone?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     * @nullable
+     */
+  responsavelMembroId?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  entidadeFaturadoraId?: number;
+  situacao?: ClienteSituacao;
+}
+
+/**
+ * Anything left out comes from the lead.
+ */
+export interface ConversaoInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /** @maxLength 30 */
+  cpfCnpj?: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  entidadeFaturadoraId?: number;
+}
+
+export interface UnidadeNova {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  numero: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId: number;
+  uf: BrazilState;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  cidade: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  endereco?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  classe?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  subgrupo?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  titularNome?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  titularDocumento?: string | null;
+}
+
+export interface UnidadeUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  numero?: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId?: number;
+  uf?: BrazilState;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  cidade?: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  endereco?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  classe?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  subgrupo?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  titularNome?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  titularDocumento?: string | null;
+  situacao?: CadastroSituacao;
+}
+
 /**
  * Authentication required
  */
@@ -1376,5 +1621,13 @@ status?: ConversationStatus;
 
 export type ListDistribuidorasParams = {
 uf?: BrazilState;
+};
+
+export type ListClientesParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+situacao?: ClienteSituacao;
 };
 

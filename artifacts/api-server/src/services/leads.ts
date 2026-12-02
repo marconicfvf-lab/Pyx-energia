@@ -442,6 +442,27 @@ async function nomeDeQuemRespondia(tx: Tx, empresaId: number, membroId: number |
   return membro?.nome ?? null;
 }
 
+/** Membro ativo da empresa com perfil de administrador ou vendedor: quem pode responder por um lead ou cliente. */
+export async function responsavelValido(
+  tx: Tx,
+  empresaId: number,
+  membroId: number,
+): Promise<{ nome: string | null } | undefined> {
+  const [membro] = await tx
+    .select({ nome: nomeDoMembro })
+    .from(membrosTable)
+    .innerJoin(usuariosTable, eq(usuariosTable.id, membrosTable.usuarioId))
+    .where(
+      and(
+        eq(membrosTable.id, membroId),
+        eq(membrosTable.empresaId, empresaId),
+        eq(membrosTable.ativo, true),
+        inArray(membrosTable.perfil, ["administrador", "vendedor"]),
+      ),
+    );
+  return membro;
+}
+
 export function definirResponsavel(
   acesso: Acesso,
   leadId: number,
@@ -457,18 +478,7 @@ export function definirResponsavel(
 
     let novoNome: string | null = null;
     if (membroId !== null) {
-      const [membro] = await tx
-        .select({ nome: nomeDoMembro })
-        .from(membrosTable)
-        .innerJoin(usuariosTable, eq(usuariosTable.id, membrosTable.usuarioId))
-        .where(
-          and(
-            eq(membrosTable.id, membroId),
-            eq(membrosTable.empresaId, acesso.empresaId),
-            eq(membrosTable.ativo, true),
-            inArray(membrosTable.perfil, ["administrador", "vendedor"]),
-          ),
-        );
+      const membro = await responsavelValido(tx, acesso.empresaId, membroId);
       if (!membro) return "responsavel_invalido";
       novoNome = membro.nome;
     }

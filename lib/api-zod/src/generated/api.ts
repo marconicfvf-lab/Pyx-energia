@@ -1978,3 +1978,373 @@ export const UpdateEntidadeFaturadoraResponse = zod.object({
 })
 
 
+/**
+ * @summary List clients; a seller only sees the clients they are responsible for (administrators and sellers)
+ */
+export const listClientesQuerySearchMax = 120;
+
+
+
+export const ListClientesQueryParams = zod.object({
+  "search": zod.coerce.string().max(listClientesQuerySearchMax).optional(),
+  "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']).optional()
+})
+
+export const ListClientesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "tipoPessoa": zod.enum(['fisica', 'juridica']),
+  "nome": zod.string(),
+  "cpfCnpj": zod.string().describe('Digits only'),
+  "email": zod.string().nullable(),
+  "telefone": zod.string().nullable(),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "entidadeFaturadoraId": zod.number().int(),
+  "leadId": zod.number().int().nullable(),
+  "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']),
+  "consentimentoEm": zod.coerce.date().nullable(),
+  "consentimentoTexto": zod.string().nullable(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+export const ListClientesResponse = zod.array(ListClientesResponseItem)
+
+
+/**
+ * @summary Register a client; the plan client limit applies (administrators only)
+ */
+export const createClienteBodyNomeMin = 2;
+export const createClienteBodyNomeMax = 120;
+
+export const createClienteBodyCpfCnpjMax = 30;
+
+export const createClienteBodyEmailMax = 254;
+
+export const createClienteBodyTelefoneMax = 40;
+
+export const createClienteBodyResponsavelMembroIdMax = 2147483647;
+
+export const createClienteBodyEntidadeFaturadoraIdMax = 2147483647;
+
+
+
+export const CreateClienteBody = zod.object({
+  "nome": zod.string().min(createClienteBodyNomeMin).max(createClienteBodyNomeMax),
+  "cpfCnpj": zod.string().max(createClienteBodyCpfCnpjMax),
+  "email": zod.string().email().max(createClienteBodyEmailMax).nullish(),
+  "telefone": zod.string().max(createClienteBodyTelefoneMax).nullish(),
+  "responsavelMembroId": zod.number().int().min(1).max(createClienteBodyResponsavelMembroIdMax).nullish(),
+  "entidadeFaturadoraId": zod.number().int().min(1).max(createClienteBodyEntidadeFaturadoraIdMax).optional()
+})
+
+export const CreateClienteResponse = zod.object({
+  "id": zod.number().int(),
+  "tipoPessoa": zod.enum(['fisica', 'juridica']),
+  "nome": zod.string(),
+  "cpfCnpj": zod.string().describe('Digits only'),
+  "email": zod.string().nullable(),
+  "telefone": zod.string().nullable(),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "entidadeFaturadoraId": zod.number().int(),
+  "leadId": zod.number().int().nullable(),
+  "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']),
+  "consentimentoEm": zod.coerce.date().nullable(),
+  "consentimentoTexto": zod.string().nullable(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a client with its consumer units (administrators and the responsible seller)
+ */
+export const getClientePathIdMax = 2147483647;
+
+
+
+export const GetClienteParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(getClientePathIdMax)
+})
+
+export const GetClienteResponse = zod.object({
+  "id": zod.number().int(),
+  "tipoPessoa": zod.enum(['fisica', 'juridica']),
+  "nome": zod.string(),
+  "cpfCnpj": zod.string().describe('Digits only'),
+  "email": zod.string().nullable(),
+  "telefone": zod.string().nullable(),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "entidadeFaturadoraId": zod.number().int(),
+  "leadId": zod.number().int().nullable(),
+  "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']),
+  "consentimentoEm": zod.coerce.date().nullable(),
+  "consentimentoTexto": zod.string().nullable(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+}).and(zod.object({
+  "unidades": zod.array(zod.object({
+  "id": zod.number().int(),
+  "clienteId": zod.number().int(),
+  "numero": zod.string(),
+  "distribuidoraId": zod.number().int(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "cidade": zod.string(),
+  "endereco": zod.string().nullable(),
+  "classe": zod.string().nullable(),
+  "subgrupo": zod.string().nullable(),
+  "titularNome": zod.string().nullable(),
+  "titularDocumento": zod.string().nullable().describe('Digits only'),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary Change a client; only the keys sent change; reactivating counts against the plan limit (administrators only)
+ */
+export const updateClientePathIdMax = 2147483647;
+
+
+
+export const UpdateClienteParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updateClientePathIdMax)
+})
+
+export const updateClienteBodyNomeMin = 2;
+export const updateClienteBodyNomeMax = 120;
+
+export const updateClienteBodyCpfCnpjMax = 30;
+
+export const updateClienteBodyEmailMax = 254;
+
+export const updateClienteBodyTelefoneMax = 40;
+
+export const updateClienteBodyResponsavelMembroIdMax = 2147483647;
+
+export const updateClienteBodyEntidadeFaturadoraIdMax = 2147483647;
+
+
+
+export const UpdateClienteBody = zod.object({
+  "nome": zod.string().min(updateClienteBodyNomeMin).max(updateClienteBodyNomeMax).optional(),
+  "cpfCnpj": zod.string().max(updateClienteBodyCpfCnpjMax).optional(),
+  "email": zod.string().email().max(updateClienteBodyEmailMax).nullish(),
+  "telefone": zod.string().max(updateClienteBodyTelefoneMax).nullish(),
+  "responsavelMembroId": zod.number().int().min(1).max(updateClienteBodyResponsavelMembroIdMax).nullish(),
+  "entidadeFaturadoraId": zod.number().int().min(1).max(updateClienteBodyEntidadeFaturadoraIdMax).optional(),
+  "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']).optional()
+})
+
+export const UpdateClienteResponse = zod.object({
+  "id": zod.number().int(),
+  "tipoPessoa": zod.enum(['fisica', 'juridica']),
+  "nome": zod.string(),
+  "cpfCnpj": zod.string().describe('Digits only'),
+  "email": zod.string().nullable(),
+  "telefone": zod.string().nullable(),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "entidadeFaturadoraId": zod.number().int(),
+  "leadId": zod.number().int().nullable(),
+  "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']),
+  "consentimentoEm": zod.coerce.date().nullable(),
+  "consentimentoTexto": zod.string().nullable(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a client and its units; a lead in Cliente ativo goes back to Assinatura (administrators only)
+ */
+export const excluirClientePathIdMax = 2147483647;
+
+
+
+export const ExcluirClienteParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(excluirClientePathIdMax)
+})
+
+export const ExcluirClienteResponse = zod.void()
+
+
+/**
+ * @summary Turn a lead in Proposta enviada or Assinatura into a client; what is missing comes from the lead (administrators only)
+ */
+export const converterLeadEmClientePathIdMax = 2147483647;
+
+
+
+export const ConverterLeadEmClienteParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(converterLeadEmClientePathIdMax)
+})
+
+export const converterLeadEmClienteBodyNomeMin = 2;
+export const converterLeadEmClienteBodyNomeMax = 120;
+
+export const converterLeadEmClienteBodyCpfCnpjMax = 30;
+
+export const converterLeadEmClienteBodyEmailMax = 254;
+
+export const converterLeadEmClienteBodyEntidadeFaturadoraIdMax = 2147483647;
+
+
+
+export const ConverterLeadEmClienteBody = zod.object({
+  "nome": zod.string().min(converterLeadEmClienteBodyNomeMin).max(converterLeadEmClienteBodyNomeMax).optional(),
+  "cpfCnpj": zod.string().max(converterLeadEmClienteBodyCpfCnpjMax).optional(),
+  "email": zod.string().email().max(converterLeadEmClienteBodyEmailMax).nullish(),
+  "entidadeFaturadoraId": zod.number().int().min(1).max(converterLeadEmClienteBodyEntidadeFaturadoraIdMax).optional()
+}).describe('Anything left out comes from the lead.')
+
+export const ConverterLeadEmClienteResponse = zod.object({
+  "id": zod.number().int(),
+  "tipoPessoa": zod.enum(['fisica', 'juridica']),
+  "nome": zod.string(),
+  "cpfCnpj": zod.string().describe('Digits only'),
+  "email": zod.string().nullable(),
+  "telefone": zod.string().nullable(),
+  "responsavelMembroId": zod.number().int().nullable(),
+  "entidadeFaturadoraId": zod.number().int(),
+  "leadId": zod.number().int().nullable(),
+  "situacao": zod.enum(['em_adesao', 'ativo', 'inativo']),
+  "consentimentoEm": zod.coerce.date().nullable(),
+  "consentimentoTexto": zod.string().nullable(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Register a consumer unit of a client (administrators only)
+ */
+export const createUnidadePathIdMax = 2147483647;
+
+
+
+export const CreateUnidadeParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(createUnidadePathIdMax)
+})
+
+export const createUnidadeBodyNumeroMax = 40;
+
+export const createUnidadeBodyDistribuidoraIdMax = 2147483647;
+
+export const createUnidadeBodyCidadeMax = 120;
+
+export const createUnidadeBodyEnderecoMax = 300;
+
+export const createUnidadeBodyClasseMax = 60;
+
+export const createUnidadeBodySubgrupoMax = 60;
+
+export const createUnidadeBodyTitularNomeMax = 120;
+
+export const createUnidadeBodyTitularDocumentoMax = 30;
+
+
+
+export const CreateUnidadeBody = zod.object({
+  "numero": zod.string().min(1).max(createUnidadeBodyNumeroMax),
+  "distribuidoraId": zod.number().int().min(1).max(createUnidadeBodyDistribuidoraIdMax),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "cidade": zod.string().min(1).max(createUnidadeBodyCidadeMax),
+  "endereco": zod.string().max(createUnidadeBodyEnderecoMax).nullish(),
+  "classe": zod.string().max(createUnidadeBodyClasseMax).nullish(),
+  "subgrupo": zod.string().max(createUnidadeBodySubgrupoMax).nullish(),
+  "titularNome": zod.string().max(createUnidadeBodyTitularNomeMax).nullish(),
+  "titularDocumento": zod.string().max(createUnidadeBodyTitularDocumentoMax).nullish()
+})
+
+export const CreateUnidadeResponse = zod.object({
+  "id": zod.number().int(),
+  "clienteId": zod.number().int(),
+  "numero": zod.string(),
+  "distribuidoraId": zod.number().int(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "cidade": zod.string(),
+  "endereco": zod.string().nullable(),
+  "classe": zod.string().nullable(),
+  "subgrupo": zod.string().nullable(),
+  "titularNome": zod.string().nullable(),
+  "titularDocumento": zod.string().nullable().describe('Digits only'),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Change a consumer unit; only the keys sent change (administrators only)
+ */
+export const updateUnidadePathIdMax = 2147483647;
+
+
+
+export const UpdateUnidadeParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updateUnidadePathIdMax)
+})
+
+export const updateUnidadeBodyNumeroMax = 40;
+
+export const updateUnidadeBodyDistribuidoraIdMax = 2147483647;
+
+export const updateUnidadeBodyCidadeMax = 120;
+
+export const updateUnidadeBodyEnderecoMax = 300;
+
+export const updateUnidadeBodyClasseMax = 60;
+
+export const updateUnidadeBodySubgrupoMax = 60;
+
+export const updateUnidadeBodyTitularNomeMax = 120;
+
+export const updateUnidadeBodyTitularDocumentoMax = 30;
+
+
+
+export const UpdateUnidadeBody = zod.object({
+  "numero": zod.string().min(1).max(updateUnidadeBodyNumeroMax).optional(),
+  "distribuidoraId": zod.number().int().min(1).max(updateUnidadeBodyDistribuidoraIdMax).optional(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']).optional(),
+  "cidade": zod.string().min(1).max(updateUnidadeBodyCidadeMax).optional(),
+  "endereco": zod.string().max(updateUnidadeBodyEnderecoMax).nullish(),
+  "classe": zod.string().max(updateUnidadeBodyClasseMax).nullish(),
+  "subgrupo": zod.string().max(updateUnidadeBodySubgrupoMax).nullish(),
+  "titularNome": zod.string().max(updateUnidadeBodyTitularNomeMax).nullish(),
+  "titularDocumento": zod.string().max(updateUnidadeBodyTitularDocumentoMax).nullish(),
+  "situacao": zod.enum(['ativo', 'inativo']).optional()
+})
+
+export const UpdateUnidadeResponse = zod.object({
+  "id": zod.number().int(),
+  "clienteId": zod.number().int(),
+  "numero": zod.string(),
+  "distribuidoraId": zod.number().int(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "cidade": zod.string(),
+  "endereco": zod.string().nullable(),
+  "classe": zod.string().nullable(),
+  "subgrupo": zod.string().nullable(),
+  "titularNome": zod.string().nullable(),
+  "titularDocumento": zod.string().nullable().describe('Digits only'),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a consumer unit (administrators only)
+ */
+export const excluirUnidadePathIdMax = 2147483647;
+
+
+
+export const ExcluirUnidadeParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(excluirUnidadePathIdMax)
+})
+
+export const ExcluirUnidadeResponse = zod.void()
+
+
