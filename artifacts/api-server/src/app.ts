@@ -127,15 +127,15 @@ export function criarApp(deps?: Partial<Dependencias>): Express {
 // A mensagem do Drizzle carrega os parâmetros da consulta (e-mails, telefones): o log leva só
 // nome, código e rota.
 const tratadorDeErros: ErrorRequestHandler = (erro, req, res, next) => {
-  // Erros do body-parser (JSON quebrado, corpo grande demais) são do cliente, não da aplicação.
-  const status = (erro as { status?: unknown; statusCode?: unknown } | null)?.status ??
-    (erro as { statusCode?: unknown } | null)?.statusCode;
-  if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 499) {
+  // Só erros do leitor de corpo (body-parser: expose + type) são do cliente; qualquer outro
+  // erro, mesmo com status 4xx, é falha da aplicação e segue como 500 registrado.
+  const { expose, type } = erro as { expose?: unknown; type?: unknown };
+  if (expose === true && typeof type === "string") {
     if (res.headersSent) {
       next(erro);
       return;
     }
-    if (status === 413) responderErro(res, 413, "corpo_grande_demais");
+    if (type === "entity.too.large") responderErro(res, 413, "corpo_grande_demais");
     else responderErro(res, 400, "corpo_invalido");
     return;
   }

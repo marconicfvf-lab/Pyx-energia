@@ -153,4 +153,24 @@ describe("erros 4xx do corpo da requisição", () => {
     expect(res.body).toEqual({ erro: "erro_interno", error: "Erro interno." });
     expect(erros).toHaveBeenCalledTimes(1);
   });
+
+  it("erro com status 4xx que não vem do leitor de corpo continua 500 erro_interno e é registrado", async () => {
+    const { logger } = await appCom(banco.url, "admin_status_422");
+    const erros = vi.spyOn(logger, "error");
+    const { criarApp } = await import("../src/app");
+    const falha = request(
+      criarApp({
+        autenticar: () => {
+          throw Object.assign(new Error("falha de biblioteca"), { status: 422 });
+        },
+        clerk: clerkFalso(),
+      }),
+    );
+
+    const res = await falha.get("/api/leads");
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ erro: "erro_interno", error: "Erro interno." });
+    expect(erros).toHaveBeenCalledTimes(1);
+  });
 });

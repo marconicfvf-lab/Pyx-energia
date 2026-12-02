@@ -414,7 +414,8 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
   // the sandbox CSP keeps scripts off the CRM origin either way. The filename
   // gets an ASCII fallback plus the RFC 5987 encoded form because headers are
   // Latin-1 only.
-  const inline = MIME_INLINE.has(document.mimeType.toLowerCase());
+  const mime = document.mimeType.toLowerCase();
+  const inline = MIME_INLINE.has(mime);
   const rawName = document.fileName ?? "documento-" + document.id;
   const asciiName = rawName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "'");
   const encodedName = encodeURIComponent(rawName).replace(/'/g, "%27");
@@ -422,7 +423,7 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
   res.setHeader("x-content-type-options", "nosniff");
   // O visualizador de PDF do navegador não abre dentro de um iframe com sandbox; o PDF já é
   // exibido pelo leitor interno, sem scripts da origem do CRM.
-  if (document.mimeType.toLowerCase() !== "application/pdf") {
+  if (mime !== "application/pdf") {
     res.setHeader("content-security-policy", "sandbox");
   }
   res.setHeader(
