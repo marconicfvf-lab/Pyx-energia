@@ -40,3 +40,27 @@ export function estadoPorCodigo(codigo: string | null): "sem_acesso" | "empresa_
   if (codigo === "empresa_invalida") return "escolher_empresa";
   return null;
 }
+
+export type EntradaDaSessao = "normal" | "estado" | "estado_com_plataforma" | "so_plataforma";
+
+/**
+ * Qual das quatro entradas vale agora:
+ * - `normal`: o fluxo de sempre (carregando, escolher empresa, pronta…);
+ * - `estado`: a tela de estado (sem acesso ou empresa suspensa);
+ * - `estado_com_plataforma`: a mesma tela, com o atalho "Abrir a plataforma" (só super administrador);
+ * - `so_plataforma`: a Plataforma sozinha, numa moldura mínima, em `/plataforma` (só super administrador).
+ * O super administrador sempre alcança a plataforma, mesmo com a empresa suspensa ou sem vínculo: as
+ * chamadas da plataforma não dependem de empresa. `forcado` é o estado imposto por um erro da API.
+ */
+export function entradaDaSessao(
+  eu: Eu | undefined,
+  guardada: number | null,
+  caminho: string,
+  forcado: string | null = null,
+): EntradaDaSessao {
+  if (!eu) return "normal";
+  const bloqueio = forcado === "sem_acesso" || forcado === "empresa_suspensa" ? forcado : estadoDoEu(eu, guardada).tipo;
+  if (bloqueio !== "sem_acesso" && bloqueio !== "empresa_suspensa") return "normal";
+  if (!eu.usuario.superAdmin) return "estado";
+  return /^\/plataforma\/?$/.test(caminho) ? "so_plataforma" : "estado_com_plataforma";
+}

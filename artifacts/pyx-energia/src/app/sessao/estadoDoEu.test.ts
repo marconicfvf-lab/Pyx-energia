@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Eu, EuVinculosItem } from "@workspace/api-client-react";
-import { estadoDoEu, estadoPorCodigo } from "./estadoDoEu.ts";
+import { entradaDaSessao, estadoDoEu, estadoPorCodigo } from "./estadoDoEu.ts";
 
 const MARCA = {
   nomeExibicao: "PYX",
@@ -84,5 +84,54 @@ describe("estadoPorCodigo", () => {
     assert.equal(estadoPorCodigo("assinatura_vencida"), null);
     assert.equal(estadoPorCodigo("perfil_sem_permissao"), null);
     assert.equal(estadoPorCodigo(null), null);
+  });
+});
+
+describe("entradaDaSessao (acesso à plataforma com a empresa bloqueada)", () => {
+  const suspensa = [vinculo(1, { situacao: "suspensa" })];
+  const comSuper = (e: Eu, superAdmin = true): Eu => ({ ...e, usuario: { ...e.usuario, superAdmin } });
+
+  it("super com a empresa suspensa em /plataforma: só a plataforma", () => {
+    assert.equal(entradaDaSessao(comSuper(eu(suspensa, null)), 1, "/plataforma"), "so_plataforma");
+    assert.equal(entradaDaSessao(comSuper(eu(suspensa, null)), null, "/plataforma/"), "so_plataforma");
+  });
+
+  it("super com a empresa suspensa em outra rota: tela de estado com o atalho", () => {
+    assert.equal(entradaDaSessao(comSuper(eu(suspensa, null)), 1, "/leads"), "estado_com_plataforma");
+    assert.equal(entradaDaSessao(comSuper(eu(suspensa, null)), 1, "/"), "estado_com_plataforma");
+    assert.equal(entradaDaSessao(comSuper(eu(suspensa, null)), 1, "/plataformax"), "estado_com_plataforma");
+  });
+
+  it("super sem nenhum vínculo: só a plataforma em /plataforma, atalho no resto", () => {
+    assert.equal(entradaDaSessao(comSuper(eu([], null)), null, "/plataforma"), "so_plataforma");
+    assert.equal(entradaDaSessao(comSuper(eu([], null)), null, "/leads"), "estado_com_plataforma");
+  });
+
+  it("quem não é super vê a tela de estado de sempre, sem atalho e sem acesso", () => {
+    assert.equal(entradaDaSessao(comSuper(eu(suspensa, null), false), 1, "/plataforma"), "estado");
+    assert.equal(entradaDaSessao(comSuper(eu([], null), false), null, "/plataforma"), "estado");
+    assert.equal(entradaDaSessao(comSuper(eu(suspensa, null), false), 1, "/leads"), "estado");
+  });
+
+  it("super com empresa ativa: o app normal (também com a assinatura vencida)", () => {
+    assert.equal(entradaDaSessao(comSuper(eu([vinculo(1)], 1)), 1, "/plataforma"), "normal");
+    assert.equal(entradaDaSessao(comSuper(eu([vinculo(1, { assinaturaVencida: true })], 1)), 1, "/leads"), "normal");
+  });
+
+  it("vários vínculos: escolher empresa e troca em andamento seguem como antes", () => {
+    assert.equal(entradaDaSessao(comSuper(eu([vinculo(1), vinculo(2)], null)), null, "/plataforma"), "normal");
+    assert.equal(entradaDaSessao(comSuper(eu([vinculo(1), vinculo(2)], 1)), 2, "/leads"), "normal");
+  });
+
+  it("estado forçado por erro da API (suspensa/sem acesso) vale como bloqueio para o super; escolher empresa não", () => {
+    const ativa = comSuper(eu([vinculo(1)], 1));
+    assert.equal(entradaDaSessao(ativa, 1, "/plataforma", "empresa_suspensa"), "so_plataforma");
+    assert.equal(entradaDaSessao(ativa, 1, "/leads", "sem_acesso"), "estado_com_plataforma");
+    assert.equal(entradaDaSessao(ativa, 1, "/leads", "escolher_empresa"), "normal");
+    assert.equal(entradaDaSessao(comSuper(eu([vinculo(1)], 1), false), 1, "/plataforma", "empresa_suspensa"), "estado");
+  });
+
+  it("sem o /eu ainda: o fluxo normal (carregando)", () => {
+    assert.equal(entradaDaSessao(undefined, null, "/plataforma"), "normal");
   });
 });

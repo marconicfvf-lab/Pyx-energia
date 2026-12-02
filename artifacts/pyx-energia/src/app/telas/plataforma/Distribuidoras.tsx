@@ -3,7 +3,8 @@ import { Pencil, Plus } from "lucide-react";
 import { getListDistribuidorasQueryKey, useListDistribuidoras, type Distribuidora } from "@workspace/api-client-react";
 import { Aviso, Botao, CampoSelecao, Carregando, ErroDeTela, EstadoVazio, useTelaGrande } from "../../componentes";
 import type { Uf } from "../../lib/ufs";
-import { filtrarPorUf, opcoesDeUf } from "./distribuidoras";
+import { codigoDoErro } from "../../lib/erros";
+import { filtrarPorUf, mensagemDoCatalogoRecusado, NOTA_SEM_EMPRESA, opcoesDeUf } from "./distribuidoras";
 import { FolhaDeDistribuidora } from "./FolhaDeDistribuidora";
 
 function BotaoDeEditar({ d, aoClicar }: { d: Distribuidora; aoClicar: () => void }) {
@@ -65,13 +66,15 @@ function Lista({ lista, aoEditar }: { lista: Distribuidora[]; aoEditar: (d: Dist
 }
 
 interface Props {
+  /** Sem empresa ativa (modo só a plataforma): o catálogo não está disponível. */
+  semEmpresa: boolean;
   /** Filtro de estado (vem da URL). */
   uf: Uf | "";
   aoMudarUf: (uf: string) => void;
 }
 
-/** O catálogo de distribuidoras, listado por estado: incluir e corrigir nome e estado. */
-export function Distribuidoras({ uf, aoMudarUf }: Props) {
+/** Incluir e corrigir nome e estado, listado por estado. */
+function Catalogo({ uf, aoMudarUf }: Omit<Props, "semEmpresa">) {
   // Uma consulta só, sem filtro: o filtro e as contagens por estado são feitos aqui (o catálogo é pequeno).
   const consulta = useListDistribuidoras(undefined, { query: { queryKey: getListDistribuidorasQueryKey() } });
   const [aberta, setAberta] = useState(false);
@@ -101,6 +104,10 @@ export function Distribuidoras({ uf, aoMudarUf }: Props) {
       <div>
         {consulta.isLoading ? (
           <Carregando rotulo="Carregando as distribuidoras…" />
+        ) : consulta.isError && mensagemDoCatalogoRecusado(codigoDoErro(consulta.error)) ? (
+          <Aviso tom="neutro" titulo="Catálogo indisponível para o seu perfil.">
+            {mensagemDoCatalogoRecusado(codigoDoErro(consulta.error))}
+          </Aviso>
         ) : consulta.isError ? (
           <ErroDeTela erro={consulta.error} tentarDeNovo={() => void consulta.refetch()} />
         ) : visiveis.length === 0 ? (
@@ -115,4 +122,10 @@ export function Distribuidoras({ uf, aoMudarUf }: Props) {
       <FolhaDeDistribuidora aberta={aberta} aoFechar={() => setAberta(false)} distribuidora={editando} ufInicial={uf} />
     </div>
   );
+}
+
+/** O catálogo de distribuidoras, listado por estado. Sem empresa ativa, só uma nota (a rota é de empresa). */
+export function Distribuidoras({ semEmpresa, ...resto }: Props) {
+  if (semEmpresa) return <Aviso tom="neutro">{NOTA_SEM_EMPRESA}</Aviso>;
+  return <Catalogo {...resto} />;
 }

@@ -15,7 +15,7 @@ import { SeletorDeEmpresa } from "./SeletorDeEmpresa";
 
 const PLATAFORMA = MARCA_PADRAO.nomeExibicao;
 
-function BotaoSair() {
+export function BotaoSair() {
   const { sair } = useAutenticacao();
   const [saindo, setSaindo] = useState(false);
   return (
@@ -46,7 +46,13 @@ function OutrasEmpresas() {
 
 /** A tela de cada estado da sessão que não é "pronta". */
 export function TelaDoEstado({ estado }: { estado: Exclude<EstadoDaSessao, { tipo: "pronta" }> }) {
-  const { tentarDeNovo, trocarEmpresa, empresaAtual } = useControleDaSessao();
+  const { tentarDeNovo, trocarEmpresa, empresaAtual, entrada } = useControleDaSessao();
+  const atalho =
+    entrada === "estado_com_plataforma" ? (
+      <BotaoLink para="/plataforma" variante="secundario">
+        Abrir a plataforma
+      </BotaoLink>
+    ) : null;
   switch (estado.tipo) {
     case "carregando":
       return <Carregando cheio rotulo="Abrindo o painel…" />;
@@ -61,6 +67,7 @@ export function TelaDoEstado({ estado }: { estado: Exclude<EstadoDaSessao, { tip
               <Botao variante="primario" onClick={tentarDeNovo}>
                 Já recebi o convite
               </Botao>
+              {atalho}
               <BotaoSair />
             </>
           }
@@ -79,6 +86,7 @@ export function TelaDoEstado({ estado }: { estado: Exclude<EstadoDaSessao, { tip
               <Botao variante="primario" onClick={tentarDeNovo}>
                 Tentar de novo
               </Botao>
+              {atalho}
               <BotaoSair />
             </>
           }

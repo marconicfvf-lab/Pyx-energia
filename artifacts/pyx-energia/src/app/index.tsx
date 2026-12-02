@@ -9,6 +9,7 @@ import { Carregando } from "./componentes/Carregando";
 import { statusDoErro } from "./lib/erros";
 import { itensPara, type IdDoItem } from "./navegacao/itens";
 import { Moldura } from "./navegacao/Moldura";
+import { MolduraDaPlataforma } from "./navegacao/MolduraDaPlataforma";
 import { NaoEncontrada, SemPermissao, SemTelas } from "./sessao/estados";
 import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
 import Campanhas from "./telas/campanhas/Campanhas";
@@ -143,7 +144,13 @@ function Protegido() {
   if (estado === "anonimo") return <Redirect to="/entrar" replace />;
   return (
     <ProvedorDeSessao>
-      <SessaoPronta>
+      <SessaoPronta
+        soPlataforma={
+          <MolduraDaPlataforma>
+            <Plataforma titulo="Plataforma" />
+          </MolduraDaPlataforma>
+        }
+      >
         <Moldura>
           <Rotas />
         </Moldura>

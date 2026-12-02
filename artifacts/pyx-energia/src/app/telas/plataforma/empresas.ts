@@ -73,12 +73,12 @@ const PADRAO =
 /**
  * Confere com o servidor: o acesso é lido a cada pedido, então todos os perfis da empresa saem na hora
  * (o painel mostra "O acesso desta empresa está suspenso"); nada é apagado; o servidor não impede
- * suspender a empresa em que o próprio super administrador está.
+ * suspender a empresa em que o próprio super administrador está, e o app dá a ele o atalho para a Plataforma.
  */
 export function textoDeSuspender({ nome, ehAEmpresaDaSessao }: { nome: string; ehAEmpresaDaSessao: boolean }): string {
-  const efeito = `Ninguém da empresa ${nome} consegue mais usar o painel: assim que abrirem ou atualizarem uma tela, todos veem "O acesso desta empresa está suspenso". Os dados continuam guardados e nada é apagado. ${PADRAO} Dá para reativar a qualquer momento.`;
+  const efeito = `Ninguém da empresa ${nome} consegue mais usar o painel: assim que abrirem ou atualizarem uma tela, todos veem "O acesso desta empresa está suspenso". Os dados continuam guardados e nada é apagado. ${PADRAO} A empresa só volta a entrar quando você a reativar aqui na Plataforma.`;
   if (!ehAEmpresaDaSessao) return efeito;
-  return `Você está nesta empresa agora: ao suspender, você também perde o acesso ao painel, inclusive a esta tela, e o servidor não impede isso. Se você só participa desta empresa, alguém com acesso à plataforma por outra empresa ativa (ou direto pela API) precisa reativar a empresa para você voltar. ${efeito}`;
+  return `Você está nesta empresa agora: ela e todos os seus usuários, você incluído, ficam sem acesso às telas da empresa até ser reativada. A Plataforma continua aberta para você: a tela de suspensão traz o botão "Abrir a plataforma", e é por ali que você reativa a empresa. ${efeito}`;
 }
 
 export function textoDeReativar({ nome }: { nome: string }): string {

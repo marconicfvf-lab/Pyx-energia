@@ -1,6 +1,6 @@
 import { useLocation, useSearch } from "wouter";
 import { Pagina } from "../../componentes";
-import { useSessao } from "../../sessao/Sessao";
+import { useQuemSou } from "../../sessao/Sessao";
 import { ABAS, escreverPlataforma, lerPlataforma, type EstadoDaPlataforma, type IdDaAba } from "./abas";
 import { Distribuidoras } from "./Distribuidoras";
 import { Empresas } from "./Empresas";
@@ -39,6 +39,7 @@ function Abas({ atual, aoEscolher }: { atual: IdDaAba; aoEscolher: (aba: IdDaAba
 }
 
 function AreaDaPlataforma({ titulo }: { titulo: string }) {
+  const semEmpresa = useQuemSou().empresaId === null;
   const [, navegar] = useLocation();
   const estado = lerPlataforma(useSearch());
   // A aba e o filtro ficam na URL: recarregar e o "voltar" do celular mantêm o lugar.
@@ -51,7 +52,7 @@ function AreaDaPlataforma({ titulo }: { titulo: string }) {
         {estado.aba === "empresas" && <Empresas />}
         {estado.aba === "planos" && <Planos />}
         {estado.aba === "distribuidoras" && (
-          <Distribuidoras uf={estado.uf} aoMudarUf={(uf) => ir({ ...estado, uf: lerPlataforma(`aba=distribuidoras&uf=${uf}`).uf })} />
+          <Distribuidoras semEmpresa={semEmpresa} uf={estado.uf} aoMudarUf={(uf) => ir({ ...estado, uf: lerPlataforma(`aba=distribuidoras&uf=${uf}`).uf })} />
         )}
       </div>
     </Pagina>
@@ -61,10 +62,11 @@ function AreaDaPlataforma({ titulo }: { titulo: string }) {
 /**
  * Plataforma (super administrador): empresas, planos e o catálogo de distribuidoras. Mostra dados de
  * todas as empresas, então não renderiza nada nem chama nenhuma consulta da plataforma sem
- * `usuario.superAdmin` (o shell já bloqueia a rota; esta guarda é a segunda).
+ * super administrador (o shell já bloqueia a rota; esta guarda é a segunda). Funciona também sem empresa
+ * (modo "só a plataforma"): quem está na tela vem de `useQuemSou`, não da sessão de uma empresa.
  */
 export default function Plataforma({ titulo }: { titulo: string }) {
-  const { usuario } = useSessao();
-  if (!usuario.superAdmin) return null;
+  const { superAdmin } = useQuemSou();
+  if (!superAdmin) return null;
   return <AreaDaPlataforma titulo={titulo} />;
 }

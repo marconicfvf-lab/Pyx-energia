@@ -4,6 +4,7 @@
 // um 401 leva à tela de entrar uma vez só.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   getGetEuQueryKey,
   useGetEu,
@@ -15,7 +16,7 @@ import {
 import { esquecerSessaoExpirada, marcarSessaoExpirada, useAutenticacao } from "../autenticacao";
 import { codigoDoErro, statusDoErro } from "../lib/erros";
 import { Tema } from "../tema/Tema";
-import { estadoDoEu, estadoPorCodigo } from "./estadoDoEu";
+import { entradaDaSessao, estadoDoEu, estadoPorCodigo, type EntradaDaSessao } from "./estadoDoEu";
 import { TelaDoEstado } from "./estados";
 
 export type Vinculo = EuVinculosItem;
@@ -47,6 +48,8 @@ export type EstadoDaSessao =
 /** O que as telas de estado precisam além do estado: vínculos, trocar de empresa e tentar de novo. */
 export interface ControleDaSessao {
   estado: EstadoDaSessao;
+  /** Com a empresa bloqueada, o super administrador ainda alcança a plataforma (veja `entradaDaSessao`). */
+  entrada: EntradaDaSessao;
   vinculos: Vinculo[];
   empresaAtual: number | null;
   trocarEmpresa(id: number): void;
@@ -87,10 +90,33 @@ type Forcado = "sem_acesso" | "empresa_suspensa" | "escolher_empresa";
 const ContextoDoControle = createContext<ControleDaSessao | null>(null);
 const ContextoDaSessao = createContext<Sessao | null>(null);
 
+/** Quem está na tela, para a Plataforma: vale na sessão pronta e no modo "só a plataforma" (sem empresa). */
+export interface QuemSou {
+  superAdmin: boolean;
+  /** A empresa em que a sessão está; nulo quando não há empresa (modo só a plataforma). */
+  empresaId: number | null;
+}
+const ContextoSoPlataforma = createContext<QuemSou | null>(null);
+
+export function ProvedorSoPlataforma({ children }: { children: ReactNode }) {
+  const valor = useMemo<QuemSou>(() => ({ superAdmin: true, empresaId: null }), []);
+  return <ContextoSoPlataforma.Provider value={valor}>{children}</ContextoSoPlataforma.Provider>;
+}
+
+/** Funciona dentro da sessão pronta e dentro do modo só a plataforma. Fora dos dois, ninguém é super administrador. */
+export function useQuemSou(): QuemSou {
+  const solo = useContext(ContextoSoPlataforma);
+  const sessao = useContext(ContextoDaSessao);
+  if (solo) return solo;
+  if (sessao) return { superAdmin: sessao.usuario.superAdmin, empresaId: sessao.empresa.id };
+  return { superAdmin: false, empresaId: null };
+}
+
 export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const cliente = useQueryClient();
   const { sair } = useAutenticacao();
   const [guardada, setGuardada] = useState<number | null>(lerEmpresaGuardada);
+  const [caminho] = useLocation();
   const [forcado, setForcado] = useState<Forcado | null>(null);
   const [falhaAoRecarregar, setFalhaAoRecarregar] = useState(false);
   const recarregadoPara = useRef<number | null>(null);
@@ -138,6 +164,18 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   }, [cliente, sair]);
 
   const derivado = useMemo(() => (eu.data ? estadoDoEu(eu.data, guardada) : null), [eu.data, guardada]);
+
+  // Super administrador que reativou a empresa na plataforma: o /eu novo diz que está tudo bem, então o
+  // bloqueio guardado de um erro anterior não vale mais (sem isso a tela de suspensão ficaria até recarregar).
+  // Só roda quando chega um /eu novo, nunca por causa do próprio bloqueio: não há laço.
+  const ultimoEu = useRef({ derivado, forcado });
+  ultimoEu.current = { derivado, forcado };
+  useEffect(() => {
+    const { derivado: atual, forcado: preso } = ultimoEu.current;
+    if (eu.data?.usuario.superAdmin && preso !== null && atual?.tipo === "pronta") setForcado(null);
+  }, [eu.dataUpdatedAt, eu.data?.usuario.superAdmin]);
+
+  const entrada = useMemo(() => entradaDaSessao(eu.data, guardada, caminho, forcado), [eu.data, guardada, caminho, forcado]);
 
   // Grava a empresa decidida e, numa troca em andamento, pede o /eu de novo (uma vez por empresa).
   useEffect(() => {
@@ -216,8 +254,8 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   }, [eu.data, eu.isError, derivado, forcado, falhaAoRecarregar, trocarEmpresa, tentarDeNovo]);
 
   const controle = useMemo<ControleDaSessao>(
-    () => ({ estado, vinculos: eu.data?.vinculos ?? [], empresaAtual: guardada, trocarEmpresa, tentarDeNovo }),
-    [estado, eu.data, guardada, trocarEmpresa, tentarDeNovo],
+    () => ({ estado, entrada, vinculos: eu.data?.vinculos ?? [], empresaAtual: guardada, trocarEmpresa, tentarDeNovo }),
+    [estado, entrada, eu.data, guardada, trocarEmpresa, tentarDeNovo],
   );
 
   return <ContextoDoControle.Provider value={controle}>{children}</ContextoDoControle.Provider>;
@@ -229,9 +267,16 @@ export function useControleDaSessao(): ControleDaSessao {
   return valor;
 }
 
-/** Só renderiza os filhos com a sessão pronta, já com as cores da empresa; senão, a tela do estado. */
-export function SessaoPronta({ children }: { children: ReactNode }) {
-  const { estado } = useControleDaSessao();
+/**
+ * Só renderiza os filhos com a sessão pronta, já com as cores da empresa; senão, a tela do estado. Com a
+ * empresa suspensa ou sem vínculo, o super administrador em `/plataforma` vê `soPlataforma` (a Plataforma
+ * numa moldura mínima, sem empresa).
+ */
+export function SessaoPronta({ children, soPlataforma }: { children: ReactNode; soPlataforma?: ReactNode }) {
+  const { estado, entrada } = useControleDaSessao();
+  if (entrada === "so_plataforma" && soPlataforma) {
+    return <ProvedorSoPlataforma>{soPlataforma}</ProvedorSoPlataforma>;
+  }
   if (estado.tipo !== "pronta") return <TelaDoEstado estado={estado} />;
   return (
     <ContextoDaSessao.Provider value={estado.sessao}>

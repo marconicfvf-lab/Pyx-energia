@@ -65,3 +65,15 @@ export type AlvoDaDistribuidora = "nome" | "geral";
 export function alvoDaRecusaDaDistribuidora(codigo: string | null): AlvoDaDistribuidora {
   return codigo === "distribuidora_em_uso" ? "nome" : "geral";
 }
+
+/** No modo "só a plataforma" não há empresa, e o catálogo é uma rota de empresa. */
+export const NOTA_SEM_EMPRESA = "Para ver e editar as distribuidoras, entre em uma empresa ativa.";
+
+/**
+ * O catálogo é lido pela rota de cadastros, que só administrador e vendedor da empresa ativa abrem. Para o
+ * super administrador com outro perfil nessa empresa, diz o motivo; os demais erros seguem como erro de tela.
+ */
+export function mensagemDoCatalogoRecusado(codigo: string | null): string | null {
+  if (codigo !== "perfil_sem_permissao") return null;
+  return "O catálogo é lido pela empresa em que você está, e o seu perfil nela não abre o cadastro de distribuidoras (só administrador e vendedor). Para ver e editar, entre em uma empresa em que você seja administrador.";
+}

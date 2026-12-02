@@ -116,11 +116,19 @@ describe("textos das confirmações", () => {
     assert.doesNotMatch(t, /perde o acesso ao painel/);
   });
 
-  it("suspender a empresa em que você está: avisa com todas as letras que você mesmo fica de fora", () => {
+  it("suspender a empresa em que você está: diz o que passa a ser verdade, inclusive para você, e que a Plataforma continua aberta", () => {
     const t = textoDeSuspender({ nome: "PYX", ehAEmpresaDaSessao: true });
     assert.match(t, /Você está nesta empresa agora/);
-    assert.match(t, /esta tela/);
-    assert.match(t, /reativar/);
+    assert.match(t, /você incluído/);
+    assert.match(t, /até ser reativada/);
+    assert.match(t, /Abrir a plataforma/);
+    assert.doesNotMatch(t, /a qualquer momento/);
+    assert.doesNotMatch(t, /perde o acesso ao painel/);
+  });
+
+  it("nenhuma das duas promete 'a qualquer momento' sem dizer onde", () => {
+    assert.doesNotMatch(textoDeSuspender({ nome: "X", ehAEmpresaDaSessao: false }), /a qualquer momento/);
+    assert.match(textoDeSuspender({ nome: "X", ehAEmpresaDaSessao: false }), /reativar aqui na Plataforma/);
   });
 
   it("reativar: a empresa volta a entrar; vencimento vencido continua só leitura", () => {

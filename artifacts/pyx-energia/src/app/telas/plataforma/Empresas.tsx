@@ -13,7 +13,7 @@ import {
 import { Botao, Carregando, Confirmacao, ErroDeTela, EstadoVazio, Etiqueta, useTelaGrande } from "../../componentes";
 import { data } from "../../lib/formato";
 import { useEnvioUnico } from "../../lib/useEnvioUnico";
-import { useSessao } from "../../sessao/Sessao";
+import { useQuemSou } from "../../sessao/Sessao";
 import { textoDeReativar, textoDeSuspender, textoDeTrocarPlano, textoDeVencimento } from "./empresas";
 import { FolhaDeEmpresa } from "./FolhaDeEmpresa";
 import { FolhaDoPlanoDaEmpresa } from "./FolhaDoPlanoDaEmpresa";
@@ -100,7 +100,7 @@ function Acoes({ empresa, aoPedir, aoEscolher }: AcoesProps) {
 interface ListaProps {
   empresas: EmpresaDaPlataforma[];
   planos: Plano[];
-  idDaSessao: number;
+  idDaSessao: number | null;
   agora: Date;
   aoPedir: (p: Pedido) => void;
   aoEscolher: (e: Escolha) => void;
@@ -198,7 +198,7 @@ function Lista({ empresas, planos, idDaSessao, agora, aoPedir, aoEscolher }: Lis
 
 /** Empresas de todo o sistema: situação, plano, vencimento e uso; criar, suspender, reativar, trocar plano e vencimento. */
 export function Empresas() {
-  const { empresa: daSessao } = useSessao();
+  const { empresaId: idDaSessao } = useQuemSou();
   const empresas = useListPlataformaEmpresas({ query: { queryKey: getListPlataformaEmpresasQueryKey() } });
   const planos = useListPlataformaPlanos({ query: { queryKey: getListPlataformaPlanosQueryKey() } });
   const atualizar = useUpdatePlataformaEmpresa();
@@ -234,7 +234,7 @@ export function Empresas() {
           aberta={aberta}
           aoFechar={aoFechar}
           titulo={`Suspender ${empresa.nome}?`}
-          texto={textoDeSuspender({ nome: empresa.nome, ehAEmpresaDaSessao: empresa.id === daSessao.id })}
+          texto={textoDeSuspender({ nome: empresa.nome, ehAEmpresaDaSessao: empresa.id === idDaSessao })}
           rotuloConfirmar="Suspender empresa"
           perigo
           exigirTexto={empresa.nome}
@@ -290,7 +290,7 @@ export function Empresas() {
   ) : lista.length === 0 ? (
     <EstadoVazio titulo="Nenhuma empresa ainda" texto="Crie a primeira empresa e convide o administrador dela." />
   ) : (
-    <Lista empresas={lista} planos={planosLidos} idDaSessao={daSessao.id} agora={agora} aoPedir={pedir} aoEscolher={setEscolha} />
+    <Lista empresas={lista} planos={planosLidos} idDaSessao={idDaSessao} agora={agora} aoPedir={pedir} aoEscolher={setEscolha} />
   );
 
   return (

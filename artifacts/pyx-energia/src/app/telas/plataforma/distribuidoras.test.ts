@@ -4,6 +4,8 @@ import {
   alvoDaRecusaDaDistribuidora,
   contarPorUf,
   filtrarPorUf,
+  mensagemDoCatalogoRecusado,
+  NOTA_SEM_EMPRESA,
   mudancasDaDistribuidora,
   opcoesDeUf,
   validarDistribuidora,
@@ -76,5 +78,22 @@ describe("recusas", () => {
     assert.equal(alvoDaRecusaDaDistribuidora("corpo_invalido"), "geral");
     assert.equal(alvoDaRecusaDaDistribuidora("nao_encontrado"), "geral");
     assert.equal(alvoDaRecusaDaDistribuidora(null), "geral");
+  });
+});
+
+describe("catálogo recusado para o perfil", () => {
+  it("explica por que, em vez do erro genérico", () => {
+    const m = mensagemDoCatalogoRecusado("perfil_sem_permissao");
+    assert.match(m ?? "", /administrador/);
+    assert.match(m ?? "", /empresa/);
+  });
+
+  it("outros erros seguem com a tela de erro de sempre", () => {
+    assert.equal(mensagemDoCatalogoRecusado("banco_indisponivel"), null);
+    assert.equal(mensagemDoCatalogoRecusado(null), null);
+  });
+
+  it("a nota do modo sem empresa existe e manda entrar numa empresa ativa", () => {
+    assert.equal(NOTA_SEM_EMPRESA, "Para ver e editar as distribuidoras, entre em uma empresa ativa.");
   });
 });
