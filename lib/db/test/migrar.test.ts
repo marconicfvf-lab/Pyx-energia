@@ -1,10 +1,12 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { afterEach, describe, expect, it } from "vitest";
-import { aplicarMigracoes, marcarBase, migracoesAplicadas } from "../src/migrar";
-import { criarBancoDeTeste, type BancoDeTeste } from "./banco";
+import { aplicarMigracoes, imprimirMigracao, marcarBase, migracoesAplicadas } from "../src/migrar";
+import { criarBancoDeTeste, DONO_DE_TESTE, urlDeAdministracao, type BancoDeTeste } from "./banco";
 
 const bancos: BancoDeTeste[] = [];
 const pastas: string[] = [];
@@ -170,5 +172,190 @@ describe("marcarBase", () => {
   it("recusa banco que já tem migrações registradas", async () => {
     const b = await banco({ ate: "0000_base" });
     await expect(marcarBase(b.url)).rejects.toThrow(/registradas/);
+  });
+});
+
+const PASTA_DE_MIGRACOES = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../migrations",
+);
+const PASTA_DO_PACOTE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+async function tagsDasMigracoes(pasta = PASTA_DE_MIGRACOES): Promise<string[]> {
+  const nomes = await readdir(pasta);
+  return nomes
+    .filter((n) => /^\d{4}_.+\.sql$/.test(n))
+    .sort()
+    .map((n) => n.replace(/\.sql$/, ""));
+}
+
+/** Roda um programa de linha de comando, entregando `entrada` na entrada padrão. */
+function rodar(
+  programa: string,
+  args: string[],
+  entrada?: string,
+  opcoes: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): Promise<{ codigo: number | null; saida: string; erro: string }> {
+  return new Promise((resolve, reject) => {
+    const filho = spawn(programa, args, { stdio: ["pipe", "pipe", "pipe"], ...opcoes });
+    let saida = "";
+    let erro = "";
+    filho.stdout.on("data", (d) => (saida += d));
+    filho.stderr.on("data", (d) => (erro += d));
+    filho.on("error", reject);
+    filho.on("close", (codigo) => resolve({ codigo, saida, erro }));
+    filho.stdin.end(entrada ?? "");
+  });
+}
+
+/** O dump do esquema sem as linhas que mudam a cada execução do pg_dump. */
+async function esquemaDe(url: string): Promise<string> {
+  const r = await rodar("pg_dump", ["--schema-only", "--dbname", url]);
+  expect(r.codigo, r.erro).toBe(0);
+  return r.saida
+    .split("\n")
+    .filter((l) => !/^\\(un)?restrict\b/.test(l))
+    .join("\n");
+}
+
+async function bancoVazio(): Promise<{ url: string; destruir(): Promise<void> }> {
+  const admin = urlDeAdministracao();
+  const nome = `pyx_teste_${Math.random().toString(16).slice(2, 14)}`;
+  const adm = new pg.Client({ connectionString: admin.toString() });
+  await adm.connect();
+  try {
+    await adm.query(`create database ${nome} owner ${DONO_DE_TESTE}`);
+  } finally {
+    await adm.end();
+  }
+  const dono = new URL(admin.toString());
+  dono.pathname = `/${nome}`;
+  dono.username = DONO_DE_TESTE;
+  dono.password = "";
+  return {
+    url: dono.toString(),
+    async destruir() {
+      const a = new pg.Client({ connectionString: admin.toString() });
+      await a.connect();
+      try {
+        await a.query(`drop database if exists ${nome} with (force)`);
+      } finally {
+        await a.end();
+      }
+    },
+  };
+}
+
+describe("imprimirMigracao", () => {
+  it("escreve o SQL de uma migração na ordem do executor, sem comandos do psql", async () => {
+    const pasta = await pastaCom({
+      "0000_a.sql": "create table a (id int);--> statement-breakpoint\ncreate table a2 (id int);",
+    });
+    const texto = await imprimirMigracao("0000_a", { pasta, lockTimeout: "7s" });
+
+    const posicoes = [
+      "create table if not exists public.migracoes_aplicadas",
+      "begin;",
+      "set local lock_timeout = '7s';",
+      "create table a (id int);",
+      "create table a2 (id int);",
+      "insert into public.migracoes_aplicadas (tag) values ('0000_a');",
+      "commit;",
+    ].map((trecho) => texto.indexOf(trecho));
+    expect(posicoes.every((p) => p >= 0)).toBe(true);
+    expect([...posicoes].sort((x, y) => x - y)).toEqual(posicoes);
+    expect(texto).not.toContain("statement-breakpoint");
+    expect(texto).not.toMatch(/^\\/m);
+  });
+
+  it("recusa tag desconhecida com mensagem em português", async () => {
+    await expect(imprimirMigracao("0099_nao_existe")).rejects.toThrow(
+      /Migração "0099_nao_existe" não existe/,
+    );
+  });
+
+  it("recusa MIGRAR_LOCK_TIMEOUT inválido como o executor", async () => {
+    await expect(imprimirMigracao("0000_base", { lockTimeout: "5; drop table leads" })).rejects.toThrow(
+      /MIGRAR_LOCK_TIMEOUT/,
+    );
+  });
+
+  it("aplicada com o psql, de 0000 a 0008, deixa o mesmo esquema e as mesmas tags do executor", async () => {
+    const tags = await tagsDasMigracoes();
+    expect(tags).toHaveLength(9);
+    const referencia = await banco();
+    const alvo = await bancoVazio();
+    try {
+      for (const tag of tags) {
+        const texto = await imprimirMigracao(tag);
+        const r = await rodar(
+          "psql",
+          ["-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", "-", alvo.url],
+          texto,
+        );
+        expect({ tag, codigo: r.codigo, erro: r.erro }).toEqual({ tag, codigo: 0, erro: r.erro });
+      }
+      expect(await migracoesAplicadas(alvo.url)).toEqual(tags);
+      expect(await migracoesAplicadas(referencia.url)).toEqual(tags);
+      const esquemaAlvo = await esquemaDe(alvo.url);
+      expect(esquemaAlvo).toContain("CREATE TABLE public.leads");
+      expect(esquemaAlvo).toBe(await esquemaDe(referencia.url));
+    } finally {
+      await alvo.destruir();
+    }
+  });
+
+  it("a saída vale como uma única consulta de protocolo simples e não é aplicada em duplicidade", async () => {
+    const tags = await tagsDasMigracoes();
+    const alvo = await bancoVazio();
+    try {
+      const c = new pg.Client({ connectionString: alvo.url });
+      await c.connect();
+      try {
+        for (const tag of tags) await c.query(await imprimirMigracao(tag));
+        expect(
+          (await c.query("select tag from public.migracoes_aplicadas order by tag")).rows.map((r) => r.tag),
+        ).toEqual(tags);
+        await c.query("rollback").catch(() => {});
+        await expect(c.query(await imprimirMigracao("0001_empresas_identidade"))).rejects.toThrow();
+        await c.query("rollback").catch(() => {});
+        expect(
+          (await c.query("select count(*)::int as n from public.migracoes_aplicadas")).rows[0].n,
+        ).toBe(tags.length);
+      } finally {
+        await c.end();
+      }
+    } finally {
+      await alvo.destruir();
+    }
+  });
+});
+
+describe("migrar --imprimir (linha de comando)", () => {
+  const tsx = path.join(PASTA_DO_PACOTE, "node_modules/.bin/tsx");
+  const cli = (...args: string[]) =>
+    rodar(tsx, ["./src/migrar.ts", ...args], undefined, {
+      cwd: PASTA_DO_PACOTE,
+      env: { ...process.env, DATABASE_URL: "" },
+    });
+
+  it("escreve só o SQL na saída padrão, sem DATABASE_URL e sem abrir conexão", async () => {
+    const r = await cli("--", "--imprimir", "0000_base");
+    expect(r.codigo).toBe(0);
+    expect(r.saida).toBe(await imprimirMigracao("0000_base"));
+    expect(r.erro).toBe("");
+  });
+
+  it("tag desconhecida: mensagem em português no erro padrão e código de saída diferente de zero", async () => {
+    const r = await cli("--imprimir", "0099_nada");
+    expect(r.codigo).not.toBe(0);
+    expect(r.saida).toBe("");
+    expect(r.erro).toMatch(/Migração "0099_nada" não existe/);
+  });
+
+  it("--imprimir sem tag é erro", async () => {
+    const r = await cli("--imprimir");
+    expect(r.codigo).not.toBe(0);
+    expect(r.erro).toMatch(/--imprimir exige uma tag/);
   });
 });

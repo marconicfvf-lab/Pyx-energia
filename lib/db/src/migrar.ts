@@ -22,8 +22,8 @@ const LOCK_NAO_DISPONIVEL = "55P03";
 
 // Uma migração que espera uma trava exclusiva numa tabela ocupada faz toda requisição de
 // produção entrar na fila atrás dela: melhor desistir logo e tentar de novo.
-function lerLockTimeout(): string {
-  const valor = process.env.MIGRAR_LOCK_TIMEOUT?.trim() || LOCK_TIMEOUT_PADRAO;
+function lerLockTimeout(informado: string | undefined = process.env.MIGRAR_LOCK_TIMEOUT): string {
+  const valor = informado?.trim() || LOCK_TIMEOUT_PADRAO;
   if (!PADRAO_LOCK_TIMEOUT.test(valor)) {
     throw new Error(
       `MIGRAR_LOCK_TIMEOUT="${valor}" é inválido: use um número maior que zero seguido de ms, s ou min (por exemplo 5s; zero desliga o limite). Nada foi aplicado.`,
@@ -33,6 +33,62 @@ function lerLockTimeout(): string {
 }
 
 export type OpcoesMigracao = { ate?: string; pasta?: string };
+
+function literalDeTexto(valor: string): string {
+  return `'${valor.replace(/'/g, "''")}'`;
+}
+
+/** O arquivo sem os separadores do drizzle, como o executor o envia ao banco. */
+function sqlDoArquivo(conteudo: string): string {
+  return conteudo.replace(SEPARADOR_DRIZZLE, "");
+}
+
+/**
+ * As instruções de uma migração, na ordem em que o executor as envia. Quem imprime e quem aplica
+ * usam esta mesma montagem, para o SQL impresso não se afastar do que o executor faz.
+ */
+function instrucoesDaMigracao(tag: string, conteudo: string, lockTimeout: string) {
+  return {
+    abrir: "begin",
+    // Validado por lerLockTimeout: só dígitos e uma unidade conhecida.
+    esperar: `set local lock_timeout = '${lockTimeout}'`,
+    corpo: sqlDoArquivo(conteudo),
+    registrar: `insert into public.migracoes_aplicadas (tag) values (${literalDeTexto(tag)})`,
+    fechar: "commit",
+  };
+}
+
+async function resolverArquivo(pasta: string, tag: string): Promise<string> {
+  const arquivos = await listarArquivos(pasta);
+  const arquivo = arquivos.find((a) => a.replace(/\.sql$/, "") === tag);
+  if (!arquivo) throw new Error(`Migração "${tag}" não existe em ${pasta}`);
+  return path.join(pasta, arquivo);
+}
+
+/**
+ * O SQL que aplica uma migração como o executor a aplicaria, num texto só: valem tanto para
+ * `psql -v ON_ERROR_STOP=1 -f` quanto para o protocolo simples de um driver. Não abre conexão.
+ * Cada chamada aplica exatamente uma tag: cria o histórico se faltar, e a migração e o registro dela
+ * vão na mesma transação.
+ */
+export async function imprimirMigracao(
+  tag: string,
+  opcoes: { pasta?: string; lockTimeout?: string } = {},
+): Promise<string> {
+  const lockTimeout = lerLockTimeout(opcoes.lockTimeout ?? process.env.MIGRAR_LOCK_TIMEOUT);
+  const arquivo = await resolverArquivo(opcoes.pasta ?? PASTA_PADRAO, tag);
+  const i = instrucoesDaMigracao(tag, await readFile(arquivo, "utf8"), lockTimeout);
+  const corpo = i.corpo.trimEnd();
+  return [
+    `${CRIAR_TABELA};`,
+    `${i.abrir};`,
+    `${i.esperar};`,
+    corpo.endsWith(";") ? corpo : `${corpo}\n;`,
+    `${i.registrar};`,
+    `${i.fechar};`,
+    "",
+  ].join("\n");
+}
 
 async function comCliente<T>(
   url: string,
@@ -95,17 +151,17 @@ export async function aplicarMigracoes(
       for (const arquivo of alvo) {
         const tag = arquivo.replace(/\.sql$/, "");
         if (feitas.has(tag)) continue;
-        const sql = (await readFile(path.join(pasta, arquivo), "utf8")).replace(
-          SEPARADOR_DRIZZLE,
-          "",
+        const i = instrucoesDaMigracao(
+          tag,
+          await readFile(path.join(pasta, arquivo), "utf8"),
+          lockTimeout,
         );
-        await c.query("begin");
+        await c.query(i.abrir);
         try {
-          // Validado por lerLockTimeout: só dígitos e uma unidade conhecida.
-          await c.query(`set local lock_timeout = '${lockTimeout}'`);
-          await c.query(sql);
-          await c.query("insert into public.migracoes_aplicadas (tag) values ($1)", [tag]);
-          await c.query("commit");
+          await c.query(i.esperar);
+          await c.query(i.corpo);
+          await c.query(i.registrar);
+          await c.query(i.fechar);
         } catch (erro) {
           await c.query("rollback").catch(() => {});
           if ((erro as { code?: unknown }).code === LOCK_NAO_DISPONIVEL) {
@@ -161,6 +217,13 @@ export async function migracoesAplicadas(
 }
 
 async function cli(argv: string[]): Promise<void> {
+  const k = argv.indexOf("--imprimir");
+  if (k >= 0) {
+    const tag = argv[k + 1];
+    if (!tag || tag.startsWith("--")) throw new Error("--imprimir exige uma tag");
+    process.stdout.write(await imprimirMigracao(tag));
+    return;
+  }
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL must be set.");
   if (argv.includes("--marcar-base")) {
