@@ -306,6 +306,19 @@ describe("converter lead em cliente", () => {
     expect(await consultar("select id from clientes where lead_id = $1", [lead])).toHaveLength(0);
   });
 
+  it("responsável do lead que foi desativado não vai para o cliente: a conversão passa e o cliente nasce sem responsável", async () => {
+    const { membroId } = await vincularUsuario(app.banco, "vendedor_cli_saiu", empresa, "vendedor");
+    const lead = await inserirLead("proposta_enviada", { cpfCnpj: cpfNovo(), responsavel: membroId });
+    await consultar("update membros set ativo = false where id = $1", [membroId]);
+
+    const res = await admin().post(`/api/leads/${lead}/converter`).send({});
+
+    expect(res.status).toBe(201);
+    expect(res.body.responsavelMembroId).toBeNull();
+    const [{ responsavel_membro_id: gravado }] = await consultar("select responsavel_membro_id from clientes where id = $1", [res.body.id]);
+    expect(gravado).toBeNull();
+  });
+
   it("em proposta_enviada, com o CPF no lead: 201, cliente com nome, documento, telefone, responsável e consentimento do lead; o lead não muda de etapa", async () => {
     const cpf = cpfNovo();
     const lead = await inserirLead("proposta_enviada", { nome: "Lead Para Converter", cpfCnpj: comMascara(cpf), responsavel: membroV1, consentimento: true });

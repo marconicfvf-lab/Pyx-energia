@@ -254,6 +254,11 @@ export function converterLead(
       const entidadeId = await entidadeDoCliente(acesso, tx, dados.entidadeFaturadoraId);
       if (entidadeId === null) return "entidade_invalida";
       await conferirLimite(acesso, tx);
+      // O responsável do lead pode ter saído da empresa ou mudado de perfil: só segue se ainda vale.
+      const responsavel =
+        lead.responsavelMembroId !== null && (await responsavelValido(tx, acesso.empresaId, lead.responsavelMembroId))
+          ? lead.responsavelMembroId
+          : null;
 
       const [criado] = await tx
         .insert(clientesTable)
@@ -264,7 +269,7 @@ export function converterLead(
           cpfCnpj: documento.digitos,
           email: textoOpcional(dados.email) ?? null,
           telefone: lead.phone,
-          responsavelMembroId: lead.responsavelMembroId,
+          responsavelMembroId: responsavel,
           entidadeFaturadoraId: entidadeId,
           leadId: lead.id,
           consentimentoEm: lead.consentAt,
