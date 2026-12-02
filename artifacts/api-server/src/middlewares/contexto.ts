@@ -27,6 +27,7 @@ export type CodigoDeErro =
   | "banco_indisponivel"
   | "empresa_indefinida"
   | "corpo_invalido"
+  | "corpo_grande_demais"
   | "nao_encontrado"
   | "ja_e_membro"
   | "limite_do_plano"
@@ -47,6 +48,7 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
   banco_indisponivel: "Serviço indisponível: não foi possível acessar o banco de dados",
   empresa_indefinida: "Serviço indisponível: a empresa deste canal não está definida",
   corpo_invalido: "Os dados enviados são inválidos",
+  corpo_grande_demais: "Os dados enviados são grandes demais",
   nao_encontrado: "Não encontrado",
   ja_e_membro: "Esta pessoa já é membro da empresa; reative o vínculo em vez de convidar",
   limite_do_plano: "O plano da empresa atingiu o limite de usuários",

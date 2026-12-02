@@ -23,14 +23,18 @@ afterAll(async () => {
   vi.unstubAllGlobals();
 });
 
-async function appCom(url: string, clerkUserId: string | null = null) {
+async function appCom(
+  url: string,
+  clerkUserId: string | null = null,
+  clerk: ReturnType<typeof clerkFalso> = clerkFalso(),
+) {
   const anterior = await import("@workspace/db");
   await anterior.encerrarConexoes();
   process.env.DATABASE_URL = url;
   vi.resetModules();
   const { criarApp } = await import("../src/app");
   const { logger } = await import("../src/lib/logger");
-  return { agente: request(criarApp({ autenticar: () => clerkUserId, clerk: clerkFalso() })), logger };
+  return { agente: request(criarApp({ autenticar: () => clerkUserId, clerk })), logger };
 }
 
 const MENSAGEM = {
@@ -98,5 +102,55 @@ describe("tratador central de erros", () => {
     } finally {
       await banco.sql.query("alter table leads rename column notes_quebrada to notes");
     }
+  });
+});
+
+describe("erros 4xx do corpo da requisição", () => {
+  async function adminComApp(clerkUserId: string) {
+    const { rows } = await banco.sql.query("select id from empresas where slug = 'pyx'");
+    await vincularUsuario(banco, clerkUserId, rows[0].id as number, "administrador");
+    return appCom(banco.url, clerkUserId);
+  }
+
+  it("JSON quebrado responde 400 corpo_invalido e não registra erro", async () => {
+    const { agente, logger } = await adminComApp("admin_json_quebrado");
+    const erros = vi.spyOn(logger, "error");
+
+    const res = await agente.post("/api/convites").set("content-type", "application/json").send('{"email":');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ erro: "corpo_invalido", error: expect.any(String) });
+    expect(erros).not.toHaveBeenCalled();
+  });
+
+  it("corpo de 200 KB responde 413 corpo_grande_demais e não registra erro", async () => {
+    const { agente, logger } = await adminComApp("admin_corpo_grande");
+    const erros = vi.spyOn(logger, "error");
+
+    const res = await agente.post("/api/leads").send({ name: "x".repeat(200 * 1024) });
+
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({ erro: "corpo_grande_demais", error: expect.any(String) });
+    expect(erros).not.toHaveBeenCalled();
+  });
+
+  it("erro lançado por uma dependência continua 500 erro_interno e é registrado", async () => {
+    const { logger } = await appCom(banco.url, "admin_dependencia");
+    const erros = vi.spyOn(logger, "error");
+    const { criarApp } = await import("../src/app");
+    const falha = request(
+      criarApp({
+        autenticar: () => {
+          throw new Error("falha simulada");
+        },
+        clerk: clerkFalso(),
+      }),
+    );
+
+    const res = await falha.get("/api/leads");
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ erro: "erro_interno", error: "Erro interno." });
+    expect(erros).toHaveBeenCalledTimes(1);
   });
 });

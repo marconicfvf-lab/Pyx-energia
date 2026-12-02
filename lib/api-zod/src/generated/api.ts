@@ -140,11 +140,12 @@ export const ListLeadsResponse = zod.array(ListLeadsResponseItem)
 /**
  * @summary Get a lead and its timeline
  */
+export const getLeadPathIdMax = 2147483647;
 
 
 
 export const GetLeadParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(getLeadPathIdMax)
 })
 
 export const GetLeadResponse = zod.object({
@@ -197,11 +198,12 @@ export const GetLeadResponse = zod.object({
 /**
  * @summary Update lead fields or funnel stage
  */
+export const updateLeadPathIdMax = 2147483647;
 
 
 
 export const UpdateLeadParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(updateLeadPathIdMax)
 })
 
 export const updateLeadBodyNameMin = 2;
@@ -248,11 +250,12 @@ export const UpdateLeadResponse = zod.object({
 /**
  * @summary List a lead timeline
  */
+export const listLeadActivitiesPathIdMax = 2147483647;
 
 
 
 export const ListLeadActivitiesParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(listLeadActivitiesPathIdMax)
 })
 
 export const ListLeadActivitiesResponseItem = zod.object({
@@ -269,11 +272,12 @@ export const ListLeadActivitiesResponse = zod.array(ListLeadActivitiesResponseIt
 /**
  * @summary Add a note or timeline activity
  */
+export const createLeadActivityPathIdMax = 2147483647;
 
 
 
 export const CreateLeadActivityParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(createLeadActivityPathIdMax)
 })
 
 
@@ -297,11 +301,12 @@ export const CreateLeadActivityResponse = zod.object({
 /**
  * @summary List a lead follow-up tasks
  */
+export const listLeadTasksPathIdMax = 2147483647;
 
 
 
 export const ListLeadTasksParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(listLeadTasksPathIdMax)
 })
 
 export const ListLeadTasksResponseItem = zod.object({
@@ -321,11 +326,12 @@ export const ListLeadTasksResponse = zod.array(ListLeadTasksResponseItem)
 /**
  * @summary Schedule a follow-up
  */
+export const createLeadTaskPathIdMax = 2147483647;
 
 
 
 export const CreateLeadTaskParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(createLeadTaskPathIdMax)
 })
 
 
@@ -353,11 +359,12 @@ export const CreateLeadTaskResponse = zod.object({
 /**
  * @summary Complete or edit a follow-up
  */
+export const updateFollowUpTaskPathIdMax = 2147483647;
 
 
 
 export const UpdateFollowUpTaskParams = zod.object({
-  "id": zod.coerce.number().int().min(1)
+  "id": zod.coerce.number().int().min(1).max(updateFollowUpTaskPathIdMax)
 })
 
 

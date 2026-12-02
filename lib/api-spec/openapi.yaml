@@ -88,7 +88,7 @@ paths:
       tags: [leads]
       summary: Get a lead and its timeline
       security: [{ clerkSession: [] }]
-      parameters: [{ $ref: "#/components/parameters/LeadId" }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       responses:
         "200":
           description: Lead detail
@@ -102,7 +102,7 @@ paths:
       tags: [leads]
       summary: Update lead fields or funnel stage
       security: [{ clerkSession: [] }]
-      parameters: [{ $ref: "#/components/parameters/LeadId" }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       requestBody:
         required: true
         content:
@@ -123,7 +123,7 @@ paths:
       tags: [activities]
       summary: List a lead timeline
       security: [{ clerkSession: [] }]
-      parameters: [{ $ref: "#/components/parameters/LeadId" }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       responses:
         "200":
           description: Timeline entries
@@ -139,7 +139,7 @@ paths:
       tags: [activities]
       summary: Add a note or timeline activity
       security: [{ clerkSession: [] }]
-      parameters: [{ $ref: "#/components/parameters/LeadId" }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       requestBody:
         required: true
         content:
@@ -160,7 +160,7 @@ paths:
       tags: [follow-ups]
       summary: List a lead follow-up tasks
       security: [{ clerkSession: [] }]
-      parameters: [{ $ref: "#/components/parameters/LeadId" }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       responses:
         "200":
           description: Follow-up tasks
@@ -176,7 +176,7 @@ paths:
       tags: [follow-ups]
       summary: Schedule a follow-up
       security: [{ clerkSession: [] }]
-      parameters: [{ $ref: "#/components/parameters/LeadId" }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       requestBody:
         required: true
         content:
@@ -197,11 +197,7 @@ paths:
       tags: [follow-ups]
       summary: Complete or edit a follow-up
       security: [{ clerkSession: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer, minimum: 1 }
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
       requestBody:
         required: true
         content:
@@ -699,11 +695,6 @@ components:
       scheme: bearer
       description: Clerk-authenticated session
   parameters:
-    LeadId:
-      name: id
-      in: path
-      required: true
-      schema: { type: integer, minimum: 1 }
     ResourceId:
       name: id
       in: path

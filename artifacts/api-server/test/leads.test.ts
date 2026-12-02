@@ -517,17 +517,43 @@ describe("documentos do lead", () => {
     expect(download.headers["content-security-policy"]).toBe("sandbox");
   });
 
-  it("PNG, JPEG, WEBP, GIF e PDF abrem inline, com CSP sandbox", async () => {
+  it("PNG, JPEG, WEBP, GIF e PDF abrem inline; só o PDF fica sem CSP sandbox", async () => {
     const id = await criarLead({ name: "Inline Teste", phone: "81 99999-0065" });
     for (const mime of ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]) {
       const docId = await inserir(id, { kind: "fatura", mime, nome: "a", legenda: null, bytes: JPEG });
       const download = await app.agente.get(`/api/documents/${docId}/download`).buffer(true).parse(baixarBytes);
       expect(download.headers["content-disposition"], mime).toBe("inline; filename=\"a\"; filename*=UTF-8''a");
-      expect(download.headers["content-security-policy"], mime).toBe("sandbox");
+      if (mime === "application/pdf") expect(download.headers["content-security-policy"], mime).toBeUndefined();
+      else expect(download.headers["content-security-policy"], mime).toBe("sandbox");
     }
     const docId = await inserir(id, { kind: "fatura", mime: "image/bmp", nome: "a", legenda: null, bytes: JPEG });
     const bmp = await app.agente.get(`/api/documents/${docId}/download`).buffer(true).parse(baixarBytes);
     expect(bmp.headers["content-disposition"]).toBe("attachment; filename=\"a\"; filename*=UTF-8''a");
+  });
+
+  it("PDF baixa sem CSP; imagem e HTML mantêm sandbox", async () => {
+    const id = await criarLead({ name: "Pdf Teste", phone: "81 99999-0066" });
+    const pdf = await inserir(id, { kind: "fatura", mime: "application/pdf", nome: "f.pdf", legenda: null, bytes: JPEG });
+    const png = await inserir(id, { kind: "fatura", mime: "image/png", nome: "f.png", legenda: null, bytes: JPEG });
+    const html = await inserir(id, { kind: "outro", mime: "text/html", nome: "f.html", legenda: null, bytes: HTML });
+
+    const baixar = (docId: number) =>
+      app.agente.get(`/api/documents/${docId}/download`).buffer(true).parse(baixarBytes);
+    const [resPdf, resPng, resHtml] = [await baixar(pdf), await baixar(png), await baixar(html)];
+
+    expect(resPdf.headers["content-security-policy"]).toBeUndefined();
+    expect(resPng.headers["content-security-policy"]).toBe("sandbox");
+    expect(resHtml.headers["content-security-policy"]).toBe("sandbox");
+  });
+
+  it("id fora do limite do inteiro responde 400", async () => {
+    const lead = await app.agente.get("/api/leads/99999999999");
+    const download = await app.agente.get("/api/documents/99999999999/download");
+    const tarefa = await app.agente.patch("/api/tasks/99999999999").send({ completed: true });
+
+    expect(lead.status).toBe(400);
+    expect(download.status).toBe(400);
+    expect(tarefa.status).toBe(400);
   });
 
   it("responde 404 para lead ou documento inexistentes e 401 sem login", async () => {

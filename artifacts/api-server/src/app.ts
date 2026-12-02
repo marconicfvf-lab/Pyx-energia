@@ -9,7 +9,7 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
-import { guardaDeEsquema } from "./middlewares/contexto";
+import { guardaDeEsquema, responderErro } from "./middlewares/contexto";
 import { criarRotasDeDados } from "./routes";
 import publicRouter from "./routes/public";
 import { env } from "./lib/env";
@@ -127,6 +127,18 @@ export function criarApp(deps?: Partial<Dependencias>): Express {
 // A mensagem do Drizzle carrega os parâmetros da consulta (e-mails, telefones): o log leva só
 // nome, código e rota.
 const tratadorDeErros: ErrorRequestHandler = (erro, req, res, next) => {
+  // Erros do body-parser (JSON quebrado, corpo grande demais) são do cliente, não da aplicação.
+  const status = (erro as { status?: unknown; statusCode?: unknown } | null)?.status ??
+    (erro as { statusCode?: unknown } | null)?.statusCode;
+  if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 499) {
+    if (res.headersSent) {
+      next(erro);
+      return;
+    }
+    if (status === 413) responderErro(res, 413, "corpo_grande_demais");
+    else responderErro(res, 400, "corpo_invalido");
+    return;
+  }
   logger.error({ ...resumoDoErro(erro), rota: req.originalUrl.split("?")[0] }, "Erro não tratado na requisição");
   if (res.headersSent) {
     next(erro);

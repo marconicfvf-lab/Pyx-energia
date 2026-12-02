@@ -420,7 +420,11 @@ router.get("/documents/:id/download", async (req, res): Promise<void> => {
   const encodedName = encodeURIComponent(rawName).replace(/'/g, "%27");
   res.setHeader("content-type", document.mimeType);
   res.setHeader("x-content-type-options", "nosniff");
-  res.setHeader("content-security-policy", "sandbox");
+  // O visualizador de PDF do navegador não abre dentro de um iframe com sandbox; o PDF já é
+  // exibido pelo leitor interno, sem scripts da origem do CRM.
+  if (document.mimeType.toLowerCase() !== "application/pdf") {
+    res.setHeader("content-security-policy", "sandbox");
+  }
   res.setHeader(
     "content-disposition",
     `${inline ? "inline" : "attachment"}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
