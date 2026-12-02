@@ -1,0 +1,437 @@
+/*
+ * Estilos das telas de leads. Importado só por Leads.tsx e NovoLead.tsx (nunca pelo site).
+ * Segue as variáveis da marca do app (`--app-*`) e entra na mesma camada que o app.css.
+ */
+
+@layer components {
+  /* ------------------------------------------------------------------ resumo */
+
+  .leads-resumo {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 8px;
+  }
+
+  .leads-resumo-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    min-width: 0;
+    min-height: 72px;
+    padding: 10px 12px;
+    text-align: left;
+    font: inherit;
+    color: var(--app-sobre-fundo);
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+  }
+
+  button.leads-resumo-item {
+    cursor: pointer;
+  }
+
+  button.leads-resumo-item:hover {
+    border-color: var(--app-sobre-fundo);
+  }
+
+  .leads-resumo-item[data-tom="ambar"] {
+    background: var(--app-ambar-fundo);
+    border-color: color-mix(in srgb, var(--app-ambar-texto) 30%, transparent);
+    color: var(--app-ambar-texto);
+  }
+
+  .leads-resumo-numero {
+    font-family: var(--app-fonte-titulo);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .leads-resumo-rotulo {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /* ------------------------------------------------------------------ busca e filtros */
+
+  .leads-busca {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .leads-busca-campo {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .leads-busca-campo svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--app-texto-secundario);
+    pointer-events: none;
+  }
+
+  .leads-busca-campo .app-controle {
+    padding-left: 40px;
+  }
+
+  .leads-filtros-botao {
+    position: relative;
+  }
+
+  .leads-filtros-contagem {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--app-destaque);
+    color: var(--app-sobre-destaque);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .leads-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+
+  .leads-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    color: var(--app-sobre-fundo);
+  }
+
+  .leads-chip-forma {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    max-width: 100%;
+    padding: 0 10px 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--app-sobre-fundo);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .leads-chip:hover .leads-chip-forma {
+    background: var(--app-realce);
+  }
+
+  /* ------------------------------------------------------------------ abas de etapa (celular) */
+
+  .leads-abas {
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: var(--app-fundo);
+    border-bottom: 1px solid var(--app-borda-suave);
+  }
+
+  .leads-abas::-webkit-scrollbar {
+    display: none;
+  }
+
+  .leads-abas[data-fixa] {
+    position: sticky;
+    top: var(--app-altura-cabecalho);
+    z-index: 15;
+  }
+
+  .leads-abas-lista {
+    display: flex;
+    gap: 4px;
+    width: max-content;
+  }
+
+  .leads-aba {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--app-texto-secundario);
+    font: 600 15px/1.2 var(--app-fonte-texto);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .leads-aba[aria-selected="true"] {
+    color: var(--app-sobre-fundo);
+    border-bottom-color: var(--app-sobre-fundo);
+  }
+
+  .leads-aba-contagem {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--app-borda-suave);
+    color: var(--app-sobre-fundo);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .leads-aba[aria-selected="true"] .leads-aba-contagem {
+    background: var(--app-destaque);
+    color: var(--app-sobre-destaque);
+  }
+
+  /* ------------------------------------------------------------------ lista e cartão */
+
+  .leads-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .leads-contagem {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .leads-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 14px 16px;
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+    color: var(--app-sobre-fundo);
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .leads-cartao:hover {
+    border-color: var(--app-sobre-fundo);
+    box-shadow: var(--app-sombra);
+  }
+
+  .leads-cartao[data-parado="vermelho"] {
+    box-shadow: inset 4px 0 0 var(--app-vermelho-texto);
+  }
+
+  .leads-cartao[data-parado="ambar"] {
+    box-shadow: inset 4px 0 0 var(--app-destaque);
+  }
+
+  .leads-cartao-nome {
+    font-family: var(--app-fonte-titulo);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 0;
+  }
+
+  .leads-cartao-sub {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  /* só o nome é cortado; telefone, empresa e responsável quebram de linha */
+  .leads-cartao-nome {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .leads-cartao-sub,
+  .leads-cartao-rodape {
+    overflow-wrap: anywhere;
+  }
+
+  .leads-cartao-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .leads-cartao-etiquetas .app-etiqueta {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .leads-cartao-acao {
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .leads-cartao-rodape {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .leads-mais {
+    display: flex;
+    justify-content: center;
+    padding-top: 4px;
+  }
+
+  /* ------------------------------------------------------------------ quadro (computador) */
+
+  .leads-quadro {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(250px, 1fr);
+    gap: 12px;
+    align-items: start;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 12px;
+  }
+
+  .leads-coluna {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px;
+    background: color-mix(in srgb, var(--app-borda-suave) 55%, var(--app-fundo));
+    border: 1px solid var(--app-borda-suave);
+    border-radius: var(--app-raio-cartao);
+  }
+
+  .leads-coluna-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 4px;
+  }
+
+  .leads-coluna-titulo {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .leads-coluna-corpo {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: calc(100dvh - 360px);
+    min-height: 120px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+
+  .leads-coluna-vazia {
+    padding: 16px 8px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  /* ------------------------------------------------------------------ novo lead */
+
+  .leads-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .leads-form fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+    background: var(--app-superficie);
+  }
+
+  .leads-form legend {
+    padding: 0 6px;
+    font-family: var(--app-fonte-titulo);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .leads-form-linha {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (min-width: 560px) {
+    .leads-form-linha[data-duas] {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .leads-form-acoes {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  @media (min-width: 560px) {
+    .leads-form-acoes {
+      flex-direction: row;
+      justify-content: flex-end;
+    }
+  }
+
+  .leads-aviso {
+    padding: 12px 14px;
+    border-radius: var(--app-raio);
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .leads-aviso[data-tom="ambar"] {
+    background: var(--app-ambar-fundo);
+    color: var(--app-ambar-texto);
+  }
+
+  .leads-aviso[data-tom="vermelho"] {
+    background: var(--app-vermelho-fundo);
+    color: var(--app-vermelho-texto);
+  }
+
+  .leads-aviso:focus-visible {
+    outline: 2px solid var(--app-sobre-fundo);
+    outline-offset: 2px;
+  }
+
+  .leads-link-existente {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    color: var(--app-sobre-fundo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

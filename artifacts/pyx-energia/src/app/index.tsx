@@ -11,6 +11,8 @@ import { itensPara, type IdDoItem } from "./navegacao/itens";
 import { Moldura } from "./navegacao/Moldura";
 import { EmConstrucao, NaoEncontrada, SemPermissao, SemTelas } from "./sessao/estados";
 import { ProvedorDeSessao, SessaoPronta, useSessao } from "./sessao/Sessao";
+import Leads from "./telas/leads/Leads";
+import NovoLead from "./telas/leads/NovoLead";
 import { Tema } from "./tema/Tema";
 import { MARCA_PADRAO } from "./tema/tema";
 import "./app.css";
@@ -28,8 +30,8 @@ interface Rota {
 }
 
 const ROTAS: Rota[] = [
-  { caminho: "/leads", item: "leads", titulo: "Leads", Tela: EmConstrucao },
-  { caminho: "/leads/novo", item: "leads", titulo: "Novo lead", Tela: EmConstrucao },
+  { caminho: "/leads", item: "leads", titulo: "Leads", Tela: Leads },
+  { caminho: "/leads/novo", item: "leads", titulo: "Novo lead", Tela: NovoLead },
   { caminho: "/leads/:id", item: "leads", titulo: "Lead", Tela: EmConstrucao },
   { caminho: "/clientes", item: "clientes", titulo: "Clientes", Tela: EmConstrucao },
   { caminho: "/clientes/:id", item: "clientes", titulo: "Cliente", Tela: EmConstrucao },
