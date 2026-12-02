@@ -262,6 +262,30 @@ sai.
 4. Gere uma nova prévia e confira: `/api/healthz` responde 200,
    `/api/manifesto?empresa=pyx` devolve a marca e `/painel/entrar` mostra o login.
 
+**O que a primeira montagem ensinou (Supabase, 02/12/2026)**
+
+- **Dados de exemplo:** rode `semear` num banco local migrado e leve só os dados
+  (`pg_dump --data-only --inserts`) para a homologação, numa transação, com os
+  gatilhos de usuário de `leads`, `activities`, `messages`, `follow_up_tasks`,
+  `usinas` e `geradores` desligados durante a carga (senão a carga do histórico
+  mexe na data de movimentação dos leads e nenhum aparece parado) e religados no
+  fim. Confira por soma de verificação, tabela por tabela, contra o banco local.
+- **API de dados do Supabase:** o Supabase concede tudo em `public` aos papéis
+  `anon`, `authenticated` e `service_role`, inclusive para tabelas futuras.
+  Revogue (tabelas, sequências, funções e os privilégios padrão) logo depois das
+  migrações; `migracoes_aplicadas` não tem segurança por linha.
+- **Endereço do pooler:** a hospedagem sem IPv6 precisa do pooler, e o servidor
+  dele muda de projeto para projeto (`aws-0-…`, `aws-1-…`, `aws-2-…`). No servidor
+  errado a resposta é "tenant/user not found". O endereço certo está no painel do
+  Supabase, em Connect.
+- **Usuário no pooler:** `nome-do-papel.identificador-do-projeto`, porta 6543
+  (modo transação). A segurança por linha funciona por ele: sem contexto o papel
+  não lê nenhuma linha; com a empresa e o perfil definidos na transação, lê só as
+  dela.
+- **TLS:** termine a `DATABASE_URL` com `?sslmode=require&uselibpqcompat=true`.
+  Sem o segundo parâmetro o driver exige uma cadeia de certificados pública, que
+  o pooler do Supabase não apresenta, e a conexão falha.
+
 **Como desmontar**
 
 1. Apague, na hospedagem, as variáveis do branch (as cinco acima).

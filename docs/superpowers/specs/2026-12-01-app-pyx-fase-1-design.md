@@ -444,6 +444,8 @@ Fica para a 1D (publicação) ou depois:
 - Mover para `lib/`: máscara de telefone, `clientes/documento`, `mudarUf`, `nomeDaDistribuidora`; a casca ainda importa de `telas/avisos`.
 - Rótulos de 12–13 px na barra inferior e no menu; abas sem Home/End e sem `aria-controls`.
 - Sem testes de componente React (só lógica pura e capturas).
+- Sete funções do esquema `app` (`empresa_id`, `usuario_id`, `membro_id`, `perfil`, `pode_gravar`, `empresa_padrao`, `confere_margem_efetiva`) não fixam `search_path`; o verificador de segurança do Supabase aponta isso como aviso. Fixar numa migração da 1E.
+- Homologação montada em 02/12/2026 (banco de teste do Supabase, prévia do branch): o que se aprendeu está em `DEPLOY.md`, seção "Homologação".
 - Achados da reconferência da onda final (02/12/2026), todos menores; os defeitos foram corrigidos na tarefa 1 da 1D (a decisão do documento do lead é o item 68 da seção 7) e ficam só os dois que não são defeito:
   - Valor em reais: "0.5" e "0.50" (ponto como decimal, abaixo de 1) passaram a ser recusados com mensagem em português, por coerência com a regra "0.500 não é 500". Escolha, não defeito.
   - O item 62 diz nove chamadas de `sendWhatsApp`; são dez (sete em `services/conversations.ts`), e `sendWhatsAppDocument` (duas chamadas) também escolhe o provedor. A conclusão não muda.
