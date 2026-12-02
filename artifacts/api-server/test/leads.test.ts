@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baixarBytes, iniciarApp, type AppDeTeste } from "./apoio";
+import { gerarCnpj } from "./documentos-de-teste";
+
+const CNPJ_DE_TESTE = gerarCnpj([1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 1]);
 
 const CONSENTIMENTO =
   "Autorizo a PYX Energia a tratar meus dados para contato comercial e simulação de economia, conforme a LGPD.";
@@ -422,7 +425,7 @@ describe("POST /api/leads com telefone de lead existente", () => {
       corpoDeLead({
         phone: "81 99999-0072",
         customerType: "CNPJ",
-        cpfCnpj: "12345678000190",
+        cpfCnpj: CNPJ_DE_TESTE,
         company: "Farmácia Nova",
         jobTitle: "Sócia",
         segment: "farmacia",
@@ -433,7 +436,7 @@ describe("POST /api/leads com telefone de lead existente", () => {
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       customerType: "CNPJ",
-      cpfCnpj: "12345678000190",
+      cpfCnpj: CNPJ_DE_TESTE,
       company: "Farmácia Nova",
       jobTitle: "Sócia",
       segment: "farmacia",

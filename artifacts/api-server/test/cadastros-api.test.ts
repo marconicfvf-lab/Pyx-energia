@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { criarEmpresa, iniciarApp, vincularUsuario, type AppDeTeste } from "./apoio";
-import { gerarCnpj } from "./documentos-de-teste";
+import { gerarCnpj, gerarCpf } from "./documentos-de-teste";
 
 type Linha = Record<string, any>;
 
@@ -183,7 +183,7 @@ describe("geradores", () => {
     const primeiro = await criarGerador({ cnpj });
 
     const invalido = await admin().post("/api/geradores").send(novoGerador({ cnpj: errado }));
-    const cpf = await admin().post("/api/geradores").send(novoGerador({ cnpj: "52998224725" }));
+    const cpf = await admin().post("/api/geradores").send(novoGerador({ cnpj: gerarCpf([5, 2, 9, 9, 8, 2, 2, 4, 7]) }));
     const repetido = await admin().post("/api/geradores").send(novoGerador({ nome: "Outro Gerador", cnpj }));
     const outro = await criarGerador({ nome: "Gerador Sem Conflito" });
     const repetidoNoPatch = await admin().patch(`/api/geradores/${outro.id}`).send({ cnpj });

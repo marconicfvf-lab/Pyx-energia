@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { criarEmpresa, iniciarApp, vincularUsuario, type AppDeTeste } from "./apoio";
+import { gerarCpf } from "./documentos-de-teste";
 
 type Linha = Record<string, any>;
 
@@ -322,8 +323,8 @@ describe("GET /api/leads e GET /api/leads/resumo", () => {
     );
     const [cliente] = await consultar(
       `insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id, lead_id)
-       values ($1, 'fisica', 'Com Cliente', '52998224725', $2, $3) returning id`,
-      [empresaLista, entidade.id, id],
+       values ($1, 'fisica', 'Com Cliente', $4, $2, $3) returning id`,
+      [empresaLista, entidade.id, id, gerarCpf([1, 3, 5, 7, 9, 2, 4, 6, 8])],
     );
 
     const res = await lista().get(`/api/leads/${id}`);
