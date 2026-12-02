@@ -420,6 +420,18 @@ describe("conferir-banco (linha de comando)", () => {
     semDadosSensiveis(r.tudo);
   });
 
+  it("um argumento posicional parecido com a cadeia de conexão não aparece na saída", async () => {
+    const b = await antigo();
+    const ref = await vazio();
+    const r = await rodarCli({ DATABASE_URL: b.url, REFERENCIA_URL: ref.url }, [
+      "postgresql://usuario_secreto:senha_secreta@db.exemplo.test:5432/producao",
+    ]);
+    expect(r.codigo).toBe(1);
+    for (const pedaco of ["usuario_secreto", "senha_secreta", "db.exemplo.test", "producao"]) {
+      expect(r.tudo).not.toContain(pedaco);
+    }
+  });
+
   it("sai com 1 sem DATABASE_URL ou sem REFERENCIA_URL", async () => {
     const b = await antigo();
     const semBanco = await rodarCli({ DATABASE_URL: "", REFERENCIA_URL: b.url });

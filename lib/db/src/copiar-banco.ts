@@ -19,7 +19,7 @@ export type OpcoesCopia = OpcoesConferencia & {
   agora?: () => Date;
 };
 
-export type MotivoDaRecusa = "conferencia" | "esquema-existente" | "contagens-diferentes";
+export type MotivoDaRecusa = "sem-lead-de-teste" | "conferencia" | "esquema-existente" | "contagens-diferentes";
 
 export type ResultadoDaCopia = {
   copiou: boolean;
@@ -28,7 +28,8 @@ export type ResultadoDaCopia = {
   motivoDaRecusa?: MotivoDaRecusa;
   mensagem: string;
   tabelas: { nome: string; linhas: number }[];
-  relatorio: RelatorioConferencia;
+  /** Nulo quando a cópia foi recusada antes de conferir. */
+  relatorio: RelatorioConferencia | null;
 };
 
 /** `copia_AAAAMMDD`, com a data em UTC. */
@@ -55,6 +56,19 @@ async function contar(c: pg.Client, esquema: string, tabela: string): Promise<nu
 }
 
 export async function copiarBanco(opcoes: OpcoesCopia): Promise<ResultadoDaCopia> {
+  // Sem a prova de que este é o banco do site (o lead de teste criado agora pelo site), a cópia
+  // não escreve em banco nenhum: poderia ser o segredo errado.
+  if (!opcoes.leadDeTeste?.trim()) {
+    return {
+      copiou: false,
+      esquema: null,
+      motivoDaRecusa: "sem-lead-de-teste",
+      mensagem:
+        "A cópia exige --lead-de-teste <nome>: o nome de um lead criado pelo site nas últimas 24 horas, que prova que este é o banco do site. Nada foi conferido nem criado.",
+      tabelas: [],
+      relatorio: null,
+    };
+  }
   const relatorio = await conferirBanco(opcoes);
   if (!relatorio.passou) {
     return {
@@ -140,7 +154,7 @@ export async function copiarBanco(opcoes: OpcoesCopia): Promise<ResultadoDaCopia
 
 /** O texto para o terminal e o log: o relatório da conferência se ela barrou, ou tabelas e contagens. */
 export function formatarResultadoDaCopia(r: ResultadoDaCopia): string {
-  if (r.motivoDaRecusa === "conferencia") {
+  if (r.motivoDaRecusa === "conferencia" && r.relatorio) {
     return `${formatarRelatorio(r.relatorio)}\n\n${r.mensagem}`;
   }
   const linhas = [r.mensagem];

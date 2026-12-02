@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ErroDaFerramenta, mensagemSegura, urlDeFerramenta } from "../src/ferramentas-do-banco";
+import { ErroDaFerramenta, lerArgumentosDeConferencia, mensagemSegura, urlDeFerramenta } from "../src/ferramentas-do-banco";
 
 describe("urlDeFerramenta", () => {
   it("sslmode=require ganha uselibpqcompat=true: criptografa sem verificar a cadeia, como o psql", () => {
@@ -60,5 +60,24 @@ describe("mensagemSegura", () => {
   it("de qualquer outra coisa não mostra nada do conteúdo", () => {
     expect(mensagemSegura(new Error("tem 127.0.0.1 aqui"))).not.toContain("127.0.0.1");
     expect(mensagemSegura("texto solto com senha")).not.toContain("senha");
+  });
+});
+
+describe("lerArgumentosDeConferencia", () => {
+  const env = { DATABASE_URL: "postgres://a@h/db", REFERENCIA_URL: "postgres://b@h2/ref" };
+
+  it("um argumento desconhecido não é repetido na mensagem (poderia ser a cadeia de conexão)", () => {
+    const segredo = "postgresql://usuario_secreto:senha_secreta@db.exemplo.test:5432/producao";
+    let mensagem = "";
+    try {
+      lerArgumentosDeConferencia(["--lead-de-teste", "X", segredo], env);
+    } catch (erro) {
+      mensagem = mensagemSegura(erro);
+    }
+    expect(mensagem).toMatch(/desconhecido/i);
+    expect(mensagem).toMatch(/--lead-de-teste/);
+    for (const pedaco of ["usuario_secreto", "senha_secreta", "db.exemplo.test", "producao", "postgresql://"]) {
+      expect(mensagem).not.toContain(pedaco);
+    }
   });
 });

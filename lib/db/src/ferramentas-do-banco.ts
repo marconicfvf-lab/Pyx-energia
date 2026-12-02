@@ -65,7 +65,10 @@ export function lerArgumentosDeConferencia(
         throw new ErroDaFerramenta("--lead-de-teste exige o nome do lead.");
       }
     } else {
-      throw new ErroDaFerramenta(`Argumento desconhecido: ${args[i]}. Uso: [--lead-de-teste <nome>]`);
+      // Não repete o argumento: um erro de digitação poderia ser a cadeia de conexão, e o log é público.
+      throw new ErroDaFerramenta(
+        `Argumento desconhecido na posição ${i + 1} (não é repetido aqui). Só se aceita: --lead-de-teste <nome>. As conexões vão em DATABASE_URL e REFERENCIA_URL.`,
+      );
     }
   }
   return { url: urlDeFerramenta(url), referenciaUrl: urlDeFerramenta(referenciaUrl), leadDeTeste };

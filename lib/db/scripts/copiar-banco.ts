@@ -2,7 +2,11 @@
 // copia_AAAAMMDD no mesmo banco. Roda antes a conferência de `conferir-banco`, com os mesmos
 // argumentos, e recusa se ela não passar.
 //
-//   DATABASE_URL=... REFERENCIA_URL=... pnpm --filter @workspace/db run copiar-banco [--lead-de-teste <nome>]
+//   DATABASE_URL=... REFERENCIA_URL=... pnpm --filter @workspace/db run copiar-banco --lead-de-teste <nome>
+//
+// --lead-de-teste é OBRIGATÓRIO aqui: sem a prova de que este é o banco do site (um lead criado por
+// ele nas últimas 24 horas) a cópia é recusada. REFERENCIA_URL deve ser um banco de um cluster
+// DIFERENTE do que está sendo conferido (migrar a referência cria papéis no cluster dela).
 //
 // Código de saída 0 só se a cópia foi criada e as contagens bateram. O log é público: a saída tem
 // nomes de tabelas e contagens, nunca linhas do banco.
