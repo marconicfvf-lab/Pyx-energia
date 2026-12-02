@@ -446,7 +446,7 @@ describe("POST /api/leads/cadastrar (administrador)", () => {
 });
 
 describe("DELETE /api/leads/:id", () => {
-  it("apaga o lead, as atividades e as tarefas, e audita sem nome nem telefone", async () => {
+  it("apaga o lead, as atividades, as tarefas e as conversas, e audita sem nome nem telefone", async () => {
     const id = await inserirLead(empresaA, "Nome Para Apagar", "5581990000051");
     await consultar("insert into activities (empresa_id, lead_id, type, content) values ($1, $2, 'nota', 'x')", [
       empresaA,
@@ -469,8 +469,7 @@ describe("DELETE /api/leads/:id", () => {
     const [{ atividades }] = await consultar("select count(*)::int as atividades from activities where lead_id = $1", [id]);
     const [{ tarefas }] = await consultar("select count(*)::int as tarefas from follow_up_tasks where lead_id = $1", [id]);
     expect({ leads, atividades, tarefas }).toEqual({ leads: 0, atividades: 0, tarefas: 0 });
-    const [conversaDepois] = await consultar("select lead_id from conversations where id = $1", [conversa.id]);
-    expect(conversaDepois.lead_id).toBeNull();
+    expect(await consultar("select id from conversations where id = $1", [conversa.id])).toEqual([]);
 
     const registros = await consultar("select * from auditoria where acao = 'lead.excluir' and entidade_id = $1", [
       String(id),
@@ -483,6 +482,40 @@ describe("DELETE /api/leads/:id", () => {
 
     const outraVez = await admin().delete(`/api/leads/${id}`);
     expect(outraVez.status).toBe(404);
+  });
+
+  it("apaga as conversas e mensagens do lead; as de outro lead e o descadastro do telefone ficam", async () => {
+    const telefone = "5581990000053";
+    const id = await inserirLead(empresaA, "Lead Com Conversa", telefone);
+    const outro = await inserirLead(empresaA, "Lead Vizinho", "5581990000054");
+    const novaConversa = async (lead: number, chave: string, corpos: string[]) => {
+      const [conversa] = await consultar(
+        "insert into conversations (empresa_id, lead_id, channel, contact_key) values ($1, $2, 'whatsapp', $3) returning id",
+        [empresaA, lead, chave],
+      );
+      for (const corpo of corpos) {
+        await consultar("insert into messages (empresa_id, conversation_id, direction, body) values ($1, $2, 'entrada', $3)", [
+          empresaA,
+          conversa.id,
+          corpo,
+        ]);
+      }
+      return conversa.id as number;
+    };
+    const conversaDoLead = await novaConversa(id, telefone, ["primeira mensagem", "segunda mensagem"]);
+    const conversaDoOutro = await novaConversa(outro, "5581990000054", ["mensagem do vizinho"]);
+    await consultar("insert into opt_outs (empresa_id, phone, reason) values ($1, $2, 'pediu para sair')", [empresaA, telefone]);
+
+    const res = await admin().delete(`/api/leads/${id}`);
+
+    expect(res.status).toBe(204);
+    expect(await consultar("select id from conversations where id = $1", [conversaDoLead])).toEqual([]);
+    expect(await consultar("select id from messages where conversation_id = $1", [conversaDoLead])).toEqual([]);
+    expect(await consultar("select 1 from conversations where id = $1", [conversaDoOutro])).toHaveLength(1);
+    expect(await consultar("select body from messages where conversation_id = $1", [conversaDoOutro])).toEqual([
+      { body: "mensagem do vizinho" },
+    ]);
+    expect(await consultar("select 1 from opt_outs where empresa_id = $1 and phone = $2", [empresaA, telefone])).toHaveLength(1);
   });
 
   it("lead de outra empresa responde 404 e não é apagado", async () => {
