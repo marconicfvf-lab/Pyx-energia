@@ -161,6 +161,11 @@ segurança por linha) e a API passa a exigir esse esquema. Na ordem:
 9. **Se o banco for Supabase**, desligar a API de dados (PostgREST) para estas
    tabelas ou para o esquema `public`: a segurança por linha da fase 1 é feita
    para os papéis da API, não para os papéis `anon`/`authenticated` do Supabase.
+10. **Prévia de homologação (dados de exemplo):** `WHATSAPP_PROVIDER` fica sem
+    valor ou `log`; nunca as chaves de produção do WhatsApp (Evolution ou Cloud)
+    num ambiente com dados de exemplo. Os telefones de exemplo usam o DDD 20,
+    que não existe, mas o servidor não recusa o envio por provedor real a um
+    contato de exemplo: a regra é a configuração da prévia.
 
 ### As migrações da fase 1
 

@@ -9,10 +9,13 @@ Use o celular na vertical. Um passo marcado com **só você** não dá para conf
 Esta parte é de quem monta o ambiente, não do dono.
 
 1. Use um banco de **teste**. Nunca o banco de produção.
-2. Rode a migração do banco e depois o comando de dados de exemplo (`semear`). Ele se recusa a rodar se achar lead que não seja de exemplo.
+2. Rode a migração do banco e depois o comando de dados de exemplo (`semear`), sem segredo nenhum na linha de comando:
+   `PERMITIR_DADOS_DE_EXEMPLO=1 pnpm --filter @workspace/db run semear` (com `DATABASE_URL` apontando para o banco de teste).
+   Ele se recusa a rodar se achar qualquer sinal de dado real: lead que não seja de exemplo, usuário que não seja de desenvolvimento, outra empresa, gerador ou cliente que não veio dele, ou a PYX num plano de verdade.
 3. Os dados de exemplo trazem duas empresas, **PYX Energia** e **Demonstração**, com leads em todas as etapas, alguns parados, clientes, geradores e usinas.
-4. Os e-mails de exemplo terminam em `exemplo.test`. São fictícios.
-5. Para a conferência com login de verdade, cada pessoa precisa de uma conta criada pelo convite (veja a parte 5).
+4. Os e-mails de exemplo terminam em `exemplo.test`. São fictícios. Os telefones de exemplo usam o DDD 20, que não existe no Brasil.
+5. Na prévia de homologação, `WHATSAPP_PROVIDER` fica sem valor ou `log`; **nunca** as chaves de produção do WhatsApp com dados de exemplo. Assim nenhuma mensagem sai de verdade: fica só registrada.
+6. Para a conferência com login de verdade, cada pessoa precisa de uma conta criada pelo convite (veja a parte 5).
 
 Os passos técnicos estão em `artifacts/pyx-energia/e2e/README.md`.
 
@@ -22,7 +25,7 @@ Entre com a conta de administrador da PYX Energia.
 
 ### Entrar
 1. Abra o endereço do painel (termina em `/painel`).
-2. Você deve ver a tela "Entrar no painel", com o nome da empresa no alto.
+2. Você deve ver a tela "Entrar no painel", com a marca do produto no alto (antes de entrar o app ainda não sabe qual é a sua empresa; o nome e as cores dela aparecem depois do login).
 3. Entre com o e-mail e a senha. Você deve cair em **Leads**.
 
 ### Leads
@@ -31,7 +34,7 @@ Entre com a conta de administrador da PYX Energia.
 3. Toque numa aba. A lista muda para os leads daquela etapa.
 4. Digite um nome ou telefone no campo de busca. A lista encolhe.
 5. Toque em **Filtros**. Escolha um vendedor ou uma origem. A lista acompanha.
-6. Um lead parado aparece com a etiqueta vermelha "Parado há N dias".
+6. Um lead parado aparece com a etiqueta âmbar "Parado há N dias"; ela fica vermelha quando o lead passa do dobro do prazo configurado (por exemplo, prazo de 3 dias: vermelha a partir de 6).
 7. No cartão de um lead, toque no ícone das duas setas. Abre um menu para mudar a etapa. Feche sem mudar.
 8. Toque no botão amarelo **Novo lead**. Preencha nome e telefone e salve. O lead novo aparece em "Novo lead".
 9. Tente salvar de novo com o mesmo telefone. O app deve avisar, em português, junto do campo, que o contato já existe. O que você digitou continua na tela.
@@ -60,7 +63,7 @@ Entre com a conta de administrador da PYX Energia.
 1. Toque em **Conversas**.
 2. Toque numa conversa. Você vê as mensagens em balões.
 3. No alto da conversa há uma etiqueta que diz quem está respondendo (robô ou atendente) e um botão para trocar. Se o robô estiver respondendo, o campo de resposta avisa que você precisa assumir a conversa primeiro. Toque no botão para assumir; para devolver, toque em **Devolver ao robô**.
-4. **Só você:** toque no campo "Responder como consultor". O teclado do celular abre. O campo e o botão de enviar devem continuar visíveis, acima do teclado. Escreva e envie uma vez. A mensagem deve sair **uma vez só**, mesmo se você tocar duas vezes.
+4. **Só você:** toque no campo "Responder como consultor". O teclado do celular abre. O campo e o botão de enviar devem continuar visíveis, acima do teclado. Escreva e envie uma vez. A mensagem deve aparecer **uma vez só** na conversa, mesmo se você tocar duas vezes. Na prévia ela não chega a ninguém: fica só registrada (o envio de verdade está desligado, e o telefone de exemplo nem existe).
 
 ### Mais
 Toque em **Mais** na barra de baixo. Abre uma folha com: **Campanhas, Geradores, Equipe, Empresa, Avisos, Auditoria** e **Sair**. Abra cada uma:
@@ -154,7 +157,7 @@ Estes passos só dá para conferir na prévia com o login de verdade e no seu ce
 ### Colocar o app na tela inicial
 1. No celular, abra o painel pelo navegador (Chrome no Android, Safari no iPhone).
 2. No Android: menu do navegador, "Instalar app" ou "Adicionar à tela inicial". No iPhone: botão de compartilhar, "Adicionar à Tela de Início".
-3. O nome do atalho deve ser o **nome da sua empresa** (por exemplo "PYX Energia"), não o nome do site.
+3. No Android, o nome do atalho deve ser o **nome da sua empresa** (por exemplo "PYX Energia"), não o nome do site. No iPhone o Safari sugere o título da página aberta (por exemplo "Leads | PYX Energia"): se vier assim, apague o começo e deixe o nome da empresa antes de confirmar.
 4. Abra pelo atalho. O app abre em tela cheia, sem a barra do navegador, direto no painel.
 5. A barra de cima do celular fica na cor principal da empresa.
 6. Entre como alguém da **Demonstração** e instale de novo. O nome e as cores devem ser os da Demonstração.

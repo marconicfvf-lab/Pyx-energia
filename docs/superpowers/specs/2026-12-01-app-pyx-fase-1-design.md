@@ -355,11 +355,11 @@ Escolhas feitas durante a construção da fase 1C (telas), registradas ao fim da
 44. Conferência visual por roteiro de capturas (`e2e/`), fora da verificação automática do GitHub; o GitHub confere tipos, lógica, servidor, o build do front e o pacote do site.
 45. As cores do app vêm da marca da empresa como variáveis CSS no contêiner `.app`; a cor do texto sobre cada cor da marca é calculada para dar contraste de pelo menos 4,5:1, inclusive os textos "suaves".
 46. O arquivo principal do site público não carrega código do app: o cliente gerado é dividido por etiqueta (orval `tags-split`), a operação pública tem etiqueta própria (`publico`), e o comando `conferir-pacote` acusa se uma rota só do app aparecer no pacote do site ou se o arquivo passar do limite. Medida: 496.064 B antes do plano, 480.137 B no fim.
-47. Documento do cliente: mascarado na lista para todos; na ficha, inteiro só para o administrador e mascarado para o vendedor (a máscara é só na tela; ver seção 10).
+47. Documento do cliente: mascarado na lista para todos; na ficha, inteiro só para o administrador e mascarado para o vendedor. Desde a onda final, o servidor já devolve mascarado ao vendedor (item 61); a tela não mascara de novo um valor que chega mascarado.
 48. A lista de clientes traz a quantidade de unidades (`ClienteDaLista.quantidadeDeUnidades`), numa consulta só.
 49. `GET /eu` devolve o identificador (`slug`) da empresa ativa.
 50. Modelos sugeridos de campanha sem percentual e sem persona fixa (percentuais são configuração, nunca texto no código).
-51. Todo botão de gravar passa por uma trava contra envio duplo (`useEnvioUnico`), depois que um duplo toque em "enviar mensagem" mandou a mensagem duas vezes num teste.
+51. Todo botão de gravar passa por uma trava contra envio duplo (`useEnvioUnico`), depois que um duplo toque em "enviar mensagem" mandou a mensagem duas vezes num teste. A trava cobre também o recarregamento depois da gravação (o botão só reabilita no fim). Conferido na onda final com `grep isPending`: nenhuma tela usa mais `isPending` como guarda de envio; sobram só o desenho do botão de enviar mensagem (que tem trava própria) e os botões do cartão de campanha que só abrem a confirmação (a gravação passa pela trava de `Confirmacao`).
 52. O selo de avisos no menu não consulta o servidor periodicamente: atualiza ao abrir, ao voltar para a aba e ao resolver um aviso.
 53. O disparo, a pausa e a retomada de campanha pedem confirmação dizendo quantos contatos estão na fila.
 54. No desenvolvimento, o envio de WhatsApp é sempre o provedor que só registra (`log`), mesmo que o ambiente nomeie outro.
@@ -367,8 +367,18 @@ Escolhas feitas durante a construção da fase 1C (telas), registradas ao fim da
 56. O super administrador sempre alcança a plataforma: com a empresa dele suspensa ou sem vínculo, a tela de bloqueio mostra "Abrir a plataforma" e `/painel/plataforma` abre numa moldura mínima, sem empresa ativa.
 57. Decisão do dono (02/12/2026): quadro de leads no computador "do jeito que fique mais fácil e organizado": as seis etapas lado a lado em notebooks comuns (a partir de 1366 px), com cartão compacto; rolagem lateral só abaixo disso.
 58. O banco de testes combinado com o dono é o projeto do Supabase que se chamava `betpyx` (esvaziado em 02/12/2026; o dono preferiu manter o nome). Só será usado na 1D, quando houver a cadeia de conexão.
-59. Manifesto do app por empresa em `GET /api/manifesto?empresa=<identificador>`, público e só de leitura: devolve apenas nome e cores (que já aparecem na tela de entrar) e os ícones padrão. Empresa inexistente, suspensa, identificador malformado e parâmetro ausente dão o mesmo 404; cache de 5 minutos, então a mudança de marca aparece em minutos. O app aponta o manifesto quando a sessão está pronta e devolve o que havia ao sair; a página do app não carrega o manifesto do site.
+59. Manifesto do app por empresa em `GET /api/manifesto?empresa=<identificador>`, público e só de leitura: devolve apenas o nome de exibição e as cores, que não são segredo (de uma empresa ativa, aparecem para qualquer pessoa que instale o app; a tela de entrar mostra a marca padrão do produto, não a da empresa), e os ícones padrão; nada mais. Empresa inexistente, suspensa, identificador malformado e parâmetro ausente dão o mesmo 404; cache de 5 minutos no navegador e na CDN (`s-maxage`), então a mudança de marca aparece em minutos e a CDN absorve o tráfego anônimo. O app aponta o manifesto quando a sessão está pronta e devolve o que havia ao sair; a página do app não carrega o manifesto do site.
 60. O painel antigo (`Dashboard.tsx`, `ConversationsPanel.tsx`, `CampaignsPanel.tsx`, `auth-shell.tsx`) foi removido; o build do front e o `conferir-pacote` passam a rodar na verificação automática do GitHub.
+
+Escolhas da onda final de correções da 1C (revisão final, 02/12/2026):
+
+61. O servidor mascara o CPF/CNPJ do cliente (e o do titular das unidades) para quem não é administrador, em `GET /clientes` e `GET /clientes/{id}`, no mesmo formato da tela (`***.456.789-**`, `**.345.678/0001-**`). Uma função só decide (`documentoParaQuemLe`). A busca do vendedor pelo documento continua: o servidor compara com o valor inteiro e devolve mascarado.
+62. Contatos de exemplo e WhatsApp de verdade: não há um ponto único limpo no servidor para recusar o envio por provedor real a um contato de exemplo (`sendWhatsApp` recebe só telefone e texto; são nove chamadas em quatro arquivos, cada uma registrando a falha de um jeito). A regra fica na configuração: na prévia de homologação, `WHATSAPP_PROVIDER` sem valor ou `log`, nunca as chaves de produção com dados de exemplo (roteiro, parte 0, e `DEPLOY.md`). Ver seção 10.
+63. Os telefones dos dados de exemplo usam o DDD 20, que não existe no Brasil (a validação do servidor aceita DDD de 11 em diante; a do front confere só o tamanho).
+64. Uma segunda aba do navegador acompanha a troca de empresa feita na outra: a sessão ouve a chave da empresa guardada (que mora em `@workspace/api-client-react`, dono do cabeçalho `X-Empresa-Id`) e faz o mesmo recomeço da troca, para a tela mostrar a empresa para a qual os pedidos vão.
+65. No celular, com qualquer filtro (busca, responsável, origem), a lista de leads busca todas as etapas e as contagens das abas vêm da lista filtrada; o atalho "Sem responsável" leva à primeira etapa que tem resultado.
+66. Quadro de leads no computador: as seis etapas lado a lado a partir de 1366 px de janela (o quadro mede o próprio espaço: 1040 px ou mais), com cartão compacto (nome numa linha, telefone, "Parado" e "Sem responsável", próxima ação numa linha); abaixo disso, rolagem lateral dentro do quadro. Entre 1024 e 1439 px o menu lateral tem 216 px; com mouse, o botão de etapa do cartão compacto aparece ao passar o mouse ou com o foco do teclado.
+67. A guarda do `semear` ficou mais larga: além de lead que não é de exemplo, recusa usuário cujo identificador não começa com `dev_`, empresa que não seja `pyx` ou `demonstracao`, gerador ou cliente que não veio do próprio comando e a PYX num plano que não é o inicial (`Interno`) nem o de exemplo. Nada é gravado; rodar de novo sobre um banco já semeado continua valendo.
 
 ## 8. O que o dono do projeto precisa fazer ou informar
 
@@ -400,19 +410,19 @@ Feito. Os três acertos herdados da 1A e os cinco pontos desta lista foram resol
 
 ### Para a 1C (telas e publicação)
 
-Resolvido na 1C (itens 38 a 60 da seção 7):
+Resolvido na 1C (itens 38 a 60 da seção 7; a onda final de correções, itens 61 a 67):
 
 - Telas do administrador e do vendedor: leads (lista, quadro, filtros, cadastro), ficha do lead, clientes e unidades, geradores e usinas, conversas, campanhas, equipe, empresa (marca, configurações, entidades faturadoras), avisos, auditoria; plataforma para o super administrador.
 - Estados de acesso: sem vínculo, empresa suspensa, assinatura vencida (somente leitura), escolha entre empresas, sessão expirada.
 - Contrato: documentos do lead (`listLeadDocuments`, `downloadDocument`; os endereços errados do painel antigo deixaram de existir), `ClienteDaLista`, `slug` em `/eu`, manifesto público por empresa.
 - Conferência das telas em navegador na largura de celular (390 px), em todos os perfis, sem rolagem horizontal e com botões principais de pelo menos 44 px.
 - O painel antigo foi removido.
+- Onda final: documento do cliente mascarado pelo servidor para o vendedor; trava de envio único em todo botão de gravar, cobrindo o recarregamento; segunda aba que acompanha a troca de empresa; filtros do celular em todas as etapas; quadro de seis colunas; guarda larga do `semear`; telefones de exemplo com DDD inexistente; número brasileiro com regra única (`0.500` recusado); CPF/CNPJ da busca fora da URL.
 
 Fica para a 1D (publicação) ou depois:
 
 - Login de verdade (Clerk) nunca foi exercitado aqui (sem chaves): entrar, criar conta por convite, sair (volta a `/painel/entrar`), sessão expirada, link real do convite. Conferir numa prévia, junto com adicionar o app à tela inicial do celular (manifesto da empresa).
 - Campo de mensagem com o teclado do celular aberto: conferir num aparelho.
-- A API devolve o documento inteiro do cliente ao vendedor; a máscara hoje é só na tela. Decidir se o servidor passa a mascarar.
 - `GET /conversations` sem filtro por lead: a ficha do lead baixa a lista inteira para achar a conversa. Acrescentar `leadId` ao contrato.
 - A lista de conversas não tem prévia da última mensagem nem "não lida"; e a conversa não se atualiza sozinha (como no painel antigo).
 - Não há campo que diga se a empresa tem canal de WhatsApp; o aviso aparece depois da primeira recusa `canal_nao_configurado`.
@@ -420,6 +430,19 @@ Fica para a 1D (publicação) ou depois:
 - O servidor permite suspender a empresa padrão (formulário do site e WhatsApp param); a tela só avisa de forma condicional porque o front não sabe qual é a empresa padrão.
 - Mensagem de `valores_invalidos` única para margem/piso, teto da usina e energia livre maior que a geração.
 - Fase 2: o robô oferece até 40% na Altis; pela especificação, margem 40 menos piso 5 dá no máximo 35%. Continua aguardando decisão do dono.
+- **Pergunta aberta ao dono:** com a assinatura vencida a empresa fica só leitura para as pessoas, mas as campanhas já ativas (agendador) e o robô do WhatsApp continuam enviando sozinhos (`runCampaignPass` só olha a situação da empresa). Os envios automáticos também devem parar? A tela de vencimento da plataforma já diz a verdade de hoje; o servidor não mudou.
+- Recusa no servidor do envio por provedor real a contato de exemplo (item 62): pede passar a empresa ou o lead a `sendWhatsApp` em todas as chamadas, ou um registro de contatos de exemplo; até lá vale a regra da prévia só com `log`.
+- Índice em `unidades_consumidoras (empresa_id, cliente_id)` para a contagem da lista de clientes.
+- `GET /clientes?search=` leva o documento digitado na cadeia de consulta (a tela já não o põe na URL do navegador).
+- Sem limite de taxa nas rotas públicas (formulário, chat e manifesto).
+- `dev-entrada.test.ts` altera o `env` compartilhado sem `try/finally`.
+- O teste "sem canal de WhatsApp" do `semear` não confere o canal.
+- `sem_acesso` vindo de `exigirSuperAdmin` mostra "sem empresa" (precisa de código próprio no servidor).
+- O quadro do computador baixa todos os leads da empresa, sem paginação.
+- Os testes do front (`*.test.ts`) ficam fora do `tsc`: falta um tsconfig próprio para testes.
+- Mover para `lib/`: máscara de telefone, `clientes/documento`, `mudarUf`, `nomeDaDistribuidora`; a casca ainda importa de `telas/avisos`.
+- Rótulos de 12–13 px na barra inferior e no menu; abas sem Home/End e sem `aria-controls`.
+- Sem testes de componente React (só lógica pura e capturas).
 
 Contração do banco, depois de o código novo estar no ar:
 

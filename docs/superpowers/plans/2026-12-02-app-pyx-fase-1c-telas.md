@@ -42,7 +42,7 @@ O dono pode rever qualquer uma.
 5. **Entrada de desenvolvimento.** Só existe com o servidor de desenvolvimento e uma variável ligada; não entra no que vai para produção. É o que permite abrir o painel no navegador sem chaves do Clerk.
 6. **Dados de exemplo** carregados por comando, só em banco de desenvolvimento ou de testes; o comando se recusa a rodar onde houver dados reais.
 7. **Conferência visual fora da verificação automática.** Um roteiro automático abre cada tela na largura de celular e tira as fotos; roda aqui, não a cada envio ao GitHub (exigiria instalar navegador lá). A verificação automática continua cobrindo tipos, lógica e servidor.
-8. **Manifesto do app por empresa** servido pela API em endereço público (`/api/manifesto?empresa=<identificador>`): só nome e cores, que já aparecem na tela de entrar.
+8. **Manifesto do app por empresa** servido pela API em endereço público (`/api/manifesto?empresa=<identificador>`): só nome de exibição e cores. Não são segredo: de uma empresa ativa, aparecem para qualquer pessoa que instale o app (a tela de entrar mostra a marca padrão do produto, não a da empresa); nada mais é devolvido. (Justificativa corrigida na onda final da 1C.)
 9. **Sem tela de envio de arquivo** (decidido na 1B): documentos do lead aparecem e podem ser baixados; anexar pelo painel vem na fase 2/3.
 
 ## Global Constraints
