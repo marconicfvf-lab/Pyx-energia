@@ -87,6 +87,13 @@ describe("avisosDeContraste", () => {
     assert.ok(avisos[0].texto.includes(`${razao}:1`), avisos[0].texto);
     assert.match(avisos[0].texto, /4,5:1/);
   });
+  it("o texto diz o que se perde (separação entre áreas), sem prometer que o texto fica ilegível", () => {
+    const todos = avisosDeContraste({ nomeExibicao: "x", corPrimaria: "#777777", corFundo: "#808080", corDestaque: "#707070", feitoComPyx: false });
+    for (const a of todos) {
+      assert.match(a.texto, /misturar/);
+      assert.doesNotMatch(a.texto, /apagad|ilegív/i);
+    }
+  });
   it("destaque parecido com a cor principal", () => {
     const avisos = avisosDeContraste({ ...PYX, corDestaque: "#1B3B30" });
     assert.deepEqual(avisos.map((a) => a.id), ["destaque-principal"]);

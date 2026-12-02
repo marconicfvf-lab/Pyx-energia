@@ -22,7 +22,7 @@ export type Vinculo = EuVinculosItem;
 
 export interface Sessao {
   usuario: { nome: string | null; email: string; superAdmin: boolean };
-  empresa: { id: number; nome: string; marca: Marca };
+  empresa: { id: number; nome: string; slug: string; marca: Marca };
   perfil: Perfil;
   /** Assinatura vencida: as telas abrem, mas os botões de gravar ficam desabilitados. */
   somenteLeitura: boolean;
@@ -203,7 +203,7 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
           tipo: "pronta",
           sessao: {
             usuario: { nome: usuario.nome, email: usuario.email, superAdmin: usuario.superAdmin },
-            empresa: { id: ativa.id, nome: ativa.nome, marca: ativa.marca },
+            empresa: { id: ativa.id, nome: ativa.nome, slug: ativa.slug, marca: ativa.marca },
             perfil: ativa.perfil,
             somenteLeitura: ativa.somenteLeitura,
             configuracoes: (ativa.configuracoes as Configuracoes | undefined) ?? CONFIGURACOES_VAZIAS,

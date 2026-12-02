@@ -143,7 +143,7 @@ export default function Auditoria({ titulo }: { titulo: string }) {
     <Pagina titulo={titulo} subtitulo="O que cada pessoa fez, do mais recente para o mais antigo">
       <div className="adm-pilha aud-coluna">
         <p className="adm-nota">
-          Dados pessoais (nome, telefone, CPF, CNPJ, e-mail) nunca aparecem aqui: o histórico guarda só que o campo mudou.
+          O histórico mostra quem fez cada coisa, mas não os valores de dados pessoais (telefone, documento, e-mail, endereço…): desses guarda só que foram alterados.
         </p>
         {grande ? (
           <div className="adm-tabela-caixa">

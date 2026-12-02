@@ -72,6 +72,7 @@ export function criarRotasDeIdentidade(deps: Dependencias): IRouter {
         empresaAtiva = {
           id: empresa.id,
           nome: empresa.nome,
+          slug: empresa.slug,
           marca: empresa.marca,
           ...(configuracoes ? { configuracoes } : {}),
           perfil,

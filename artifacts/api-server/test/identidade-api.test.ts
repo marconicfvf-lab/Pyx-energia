@@ -54,6 +54,7 @@ describe("GET /eu", () => {
     expect(res.body.empresaAtiva).toEqual({
       id: empresaA,
       nome: "Empresa empresa-a",
+      slug: "empresa-a",
       marca: { nomeExibicao: "Empresa de Teste", corPrimaria: "#111111", corFundo: "#FFFFFF", corDestaque: "#2563EB", feitoComPyx: true },
       configuracoes: { estadosAtendidos: [], diasLeadParado: 3, origensLead: ["site"], motivosPerda: ["Outro"], validadeConviteDias: 7 },
       perfil: "administrador",
@@ -78,6 +79,7 @@ describe("GET /eu", () => {
     expect(anonimo.status).toBe(401);
     expect(vendedor.status).toBe(200);
     expect(vendedor.body.empresaAtiva.perfil).toBe("vendedor");
+    expect(vendedor.body.empresaAtiva.slug).toBe("empresa-a");
     expect(vendedor.body.empresaAtiva.marca.nomeExibicao).toBe("Empresa de Teste");
     expect(vendedor.body.empresaAtiva.configuracoes).toEqual({ origensLead: ["site"], diasLeadParado: 3 });
   });
@@ -94,6 +96,7 @@ describe("GET /eu", () => {
     expect(semCabecalho.body.empresaAtiva).toBeNull();
     expect(semCabecalho.body.vinculos.map((v: Linha) => v.empresaId)).toEqual([empresaA, empresaB]);
     expect(comB.body.empresaAtiva.id).toBe(empresaB);
+    expect(comB.body.empresaAtiva.slug).toBe("empresa-b");
     expect(comB.body.empresaAtiva.perfil).toBe("administrador");
     expect(alheia.status).toBe(200);
     expect(alheia.body.empresaAtiva).toBeNull();

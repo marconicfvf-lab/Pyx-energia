@@ -26,7 +26,7 @@ export default function Empresa({ titulo }: { titulo: string }) {
             </div>
             <div>
               <dt>Identificador</dt>
-              <dd>Empresa nº {empresa.id}</dd>
+              <dd>{empresa.slug}</dd>
             </div>
           </dl>
           <p className="adm-nota">O nome e o plano da empresa são alterados pela equipe da plataforma.</p>

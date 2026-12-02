@@ -13,8 +13,7 @@ export function useAvisosAbertosConsulta() {
     query: {
       queryKey: getListAvisosQueryKey(PARAMETROS_DOS_ABERTOS),
       enabled: perfil === "administrador",
-      // Um aviso novo chega enquanto a pessoa usa o app: confere de vez em quando e ao voltar para a aba.
-      refetchInterval: 60_000,
+      // Sem consulta de tempos em tempos: confere ao abrir o app, ao voltar para a aba e depois de resolver um aviso.
       refetchOnWindowFocus: true,
     },
   });

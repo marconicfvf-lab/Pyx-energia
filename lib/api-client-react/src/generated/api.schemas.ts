@@ -850,6 +850,8 @@ export type EuVinculosItem = {
 export type EuEmpresaAtiva = {
   id: number;
   nome: string;
+  /** The company's short identifier (the one used in `/api/manifesto?empresa=`). */
+  slug: string;
   marca: Marca;
   /** Complete for administrators; only `origensLead` and `diasLeadParado` for salespeople; absent for the other profiles. */
   configuracoes?: Configuracoes | ConfiguracoesDoVendedor;

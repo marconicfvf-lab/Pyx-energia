@@ -1220,6 +1220,7 @@ export const GetEuResponse = zod.object({
   "empresaAtiva": zod.union([zod.object({
   "id": zod.number().int(),
   "nome": zod.string(),
+  "slug": zod.string().describe('The company\'s short identifier (the one used in `/api/manifesto?empresa=`).'),
   "marca": zod.object({
   "nomeExibicao": zod.string().min(1).max(getEuResponseEmpresaAtivaOneMarcaNomeExibicaoMax),
   "corPrimaria": zod.string().regex(getEuResponseEmpresaAtivaOneMarcaCorPrimariaRegExp),

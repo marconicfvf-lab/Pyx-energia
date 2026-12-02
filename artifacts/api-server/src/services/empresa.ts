@@ -15,7 +15,7 @@ export interface AjustesDaEmpresa {
 export async function lerEmpresaAtiva(acesso: Acesso) {
   return acesso.run(async (tx) => {
     const [empresa] = await tx
-      .select({ id: empresasTable.id, nome: empresasTable.nome, marca: empresasTable.marca, configuracoes: empresasTable.configuracoes })
+      .select({ id: empresasTable.id, nome: empresasTable.nome, slug: empresasTable.slug, marca: empresasTable.marca, configuracoes: empresasTable.configuracoes })
       .from(empresasTable)
       .where(eq(empresasTable.id, acesso.empresaId));
     return empresa ?? null;

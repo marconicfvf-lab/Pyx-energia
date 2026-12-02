@@ -104,7 +104,7 @@ function razao(a: string, b: string): { valor: number; texto: string } {
  * Os pares de cores escolhidas que ficam parecidos demais (contraste abaixo de 4,5:1), em palavras.
  * São dois: a cor principal sobre o fundo (títulos, botões e o fundo da página se tocam) e o
  * destaque sobre a cor principal (a marca e o item ativo no menu e na barra). O texto sobre cada
- * cor o app calcula sozinho, então o aviso não bloqueia: só diz que o visual pode ficar apagado.
+ * cor o app calcula sozinho, então o aviso não bloqueia: só diz que as áreas podem se misturar (o texto continua legível).
  * O destaque sobre o fundo não entra: o destaque nunca é texto sobre o fundo, e o âmbar da PYX
  * sobre o creme da PYX (1,9:1) avisaria sempre.
  */
@@ -114,14 +114,14 @@ export function avisosDeContraste(marca: Marca): AvisoDeContraste[] {
   if (principalFundo.valor < CONTRASTE_MINIMO) {
     avisos.push({
       id: "principal-fundo",
-      texto: `A cor principal e a cor de fundo são parecidas (contraste ${principalFundo.texto}:1; o mínimo para leitura é ${String(CONTRASTE_MINIMO).replace(".", ",")}:1). Títulos e botões podem ficar apagados.`,
+      texto: `A cor principal e a cor de fundo são parecidas (contraste ${principalFundo.texto}:1; o mínimo para leitura é ${String(CONTRASTE_MINIMO).replace(".", ",")}:1). As áreas podem se misturar com o fundo da página, como os botões e a barra.`,
     });
   }
   const destaquePrincipal = razao(marca.corDestaque, marca.corPrimaria);
   if (destaquePrincipal.valor < CONTRASTE_MINIMO) {
     avisos.push({
       id: "destaque-principal",
-      texto: `A cor de destaque e a cor principal são parecidas (contraste ${destaquePrincipal.texto}:1; o mínimo para leitura é ${String(CONTRASTE_MINIMO).replace(".", ",")}:1). O nome da empresa e o item ativo no menu podem ficar apagados.`,
+      texto: `A cor de destaque e a cor principal são parecidas (contraste ${destaquePrincipal.texto}:1; o mínimo para leitura é ${String(CONTRASTE_MINIMO).replace(".", ",")}:1). O destaque pode se misturar com a cor principal, como o item ativo do menu e o nome da empresa.`,
     });
   }
   return avisos;

@@ -1971,10 +1971,11 @@ components:
         empresaAtiva:
           oneOf:
             - type: object
-              required: [id, nome, marca, perfil, somenteLeitura]
+              required: [id, nome, slug, marca, perfil, somenteLeitura]
               properties:
                 id: { type: integer }
                 nome: { type: string }
+                slug: { type: string, description: "The company's short identifier (the one used in `/api/manifesto?empresa=`)." }
                 marca: { $ref: "#/components/schemas/Marca" }
                 configuracoes:
                   description: Complete for administrators; only `origensLead` and `diasLeadParado` for salespeople; absent for the other profiles.
