@@ -17,7 +17,7 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Public. The browser fetches it through `<link rel="manifest">`, so no hook is used; it has its own tag to stay out of the public site's bundle. Returns only the display name and the colours (already visible on the sign-in screen) plus fixed `start_url`/`scope`/`display` and the default icons. An unknown, malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes.
+ * Public. The browser fetches it through `<link rel="manifest">`, so no hook is used; it has its own tag to stay out of the public site's bundle. Returns only the display name and the colours (not secret: for an active company they are shown to anyone who installs the app; the sign-in screen shows the product's default brand) plus fixed `start_url`/`scope`/`display` and the default icons; nothing else. An unknown, malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes, by the browser and by the CDN (`s-maxage`).
  * @summary Web app manifest of a company's installed app
  */
 export const getManifestoQueryEmpresaMax = 63;
@@ -2072,7 +2072,7 @@ export const ListClientesResponseItem = zod.object({
   "id": zod.number().int(),
   "tipoPessoa": zod.enum(['fisica', 'juridica']),
   "nome": zod.string(),
-  "cpfCnpj": zod.string().describe('Digits only'),
+  "cpfCnpj": zod.string().describe('Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ).'),
   "email": zod.string().nullable(),
   "telefone": zod.string().nullable(),
   "responsavelMembroId": zod.number().int().nullable(),
@@ -2120,7 +2120,7 @@ export const CreateClienteResponse = zod.object({
   "id": zod.number().int(),
   "tipoPessoa": zod.enum(['fisica', 'juridica']),
   "nome": zod.string(),
-  "cpfCnpj": zod.string().describe('Digits only'),
+  "cpfCnpj": zod.string().describe('Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ).'),
   "email": zod.string().nullable(),
   "telefone": zod.string().nullable(),
   "responsavelMembroId": zod.number().int().nullable(),
@@ -2149,7 +2149,7 @@ export const GetClienteResponse = zod.object({
   "id": zod.number().int(),
   "tipoPessoa": zod.enum(['fisica', 'juridica']),
   "nome": zod.string(),
-  "cpfCnpj": zod.string().describe('Digits only'),
+  "cpfCnpj": zod.string().describe('Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ).'),
   "email": zod.string().nullable(),
   "telefone": zod.string().nullable(),
   "responsavelMembroId": zod.number().int().nullable(),
@@ -2172,7 +2172,7 @@ export const GetClienteResponse = zod.object({
   "classe": zod.string().nullable(),
   "subgrupo": zod.string().nullable(),
   "titularNome": zod.string().nullable(),
-  "titularDocumento": zod.string().nullable().describe('Digits only'),
+  "titularDocumento": zod.string().nullable().describe('Digits only for administrators; masked like the client\'s `cpfCnpj` for any other profile in `GET /clientes/{id}`.'),
   "situacao": zod.enum(['ativo', 'inativo']),
   "criadoEm": zod.coerce.date(),
   "atualizadoEm": zod.coerce.date()
@@ -2220,7 +2220,7 @@ export const UpdateClienteResponse = zod.object({
   "id": zod.number().int(),
   "tipoPessoa": zod.enum(['fisica', 'juridica']),
   "nome": zod.string(),
-  "cpfCnpj": zod.string().describe('Digits only'),
+  "cpfCnpj": zod.string().describe('Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ).'),
   "email": zod.string().nullable(),
   "telefone": zod.string().nullable(),
   "responsavelMembroId": zod.number().int().nullable(),
@@ -2281,7 +2281,7 @@ export const ConverterLeadEmClienteResponse = zod.object({
   "id": zod.number().int(),
   "tipoPessoa": zod.enum(['fisica', 'juridica']),
   "nome": zod.string(),
-  "cpfCnpj": zod.string().describe('Digits only'),
+  "cpfCnpj": zod.string().describe('Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ).'),
   "email": zod.string().nullable(),
   "telefone": zod.string().nullable(),
   "responsavelMembroId": zod.number().int().nullable(),
@@ -2347,7 +2347,7 @@ export const CreateUnidadeResponse = zod.object({
   "classe": zod.string().nullable(),
   "subgrupo": zod.string().nullable(),
   "titularNome": zod.string().nullable(),
-  "titularDocumento": zod.string().nullable().describe('Digits only'),
+  "titularDocumento": zod.string().nullable().describe('Digits only for administrators; masked like the client\'s `cpfCnpj` for any other profile in `GET /clientes/{id}`.'),
   "situacao": zod.enum(['ativo', 'inativo']),
   "criadoEm": zod.coerce.date(),
   "atualizadoEm": zod.coerce.date()
@@ -2407,7 +2407,7 @@ export const UpdateUnidadeResponse = zod.object({
   "classe": zod.string().nullable(),
   "subgrupo": zod.string().nullable(),
   "titularNome": zod.string().nullable(),
-  "titularDocumento": zod.string().nullable().describe('Digits only'),
+  "titularDocumento": zod.string().nullable().describe('Digits only for administrators; masked like the client\'s `cpfCnpj` for any other profile in `GET /clientes/{id}`.'),
   "situacao": zod.enum(['ativo', 'inativo']),
   "criadoEm": zod.coerce.date(),
   "atualizadoEm": zod.coerce.date()

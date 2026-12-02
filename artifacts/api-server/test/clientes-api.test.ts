@@ -948,6 +948,48 @@ describe("vendedor responsável", () => {
     expect(doOutroVendedor.status).toBe(200);
   });
 
+  it("o documento do cliente e o do titular da unidade chegam mascarados ao vendedor, inteiros ao administrador", async () => {
+    const cpf = cpfNovo();
+    const cnpj = cnpjNovo();
+    const cliente = await criarCliente({ nome: "Cliente Mascarado", cpfCnpj: cpf, responsavelMembroId: membroV1 });
+    await criarUnidade(cliente.id, { titularNome: "Titular Mascarado", titularDocumento: cnpj });
+    await criarUnidade(cliente.id);
+
+    const lista = await vendedor1().get("/api/clientes");
+    const detalhe = await vendedor1().get(`/api/clientes/${cliente.id}`);
+    const naLista = (lista.body as Linha[]).find((c) => c.id === cliente.id)!;
+    expect(naLista.cpfCnpj).toBe(`***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`);
+    expect(detalhe.body.cpfCnpj).toBe(`***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`);
+    expect(detalhe.body.unidades.map((u: Linha) => u.titularDocumento)).toEqual([
+      `**.${cnpj.slice(2, 5)}.${cnpj.slice(5, 8)}/${cnpj.slice(8, 12)}-**`,
+      null,
+    ]);
+    // Os dígitos escondidos (início e verificadores) não aparecem em campo nenhum.
+    for (const corpo of [JSON.stringify(naLista), JSON.stringify(detalhe.body)]) {
+      expect(corpo).not.toContain(cpf);
+      expect(corpo).not.toContain(cnpj);
+      expect(corpo).not.toContain(`${cpf.slice(0, 3)}.`);
+      expect(corpo).not.toContain(`-${cpf.slice(9)}`);
+      expect(corpo).not.toContain(`-${cnpj.slice(12)}`);
+    }
+
+    const doAdmin = await admin().get(`/api/clientes/${cliente.id}`);
+    expect(doAdmin.body.cpfCnpj).toBe(cpf);
+    expect(doAdmin.body.unidades[0].titularDocumento).toBe(cnpj);
+    const listaDoAdmin = (await admin().get("/api/clientes")).body as Linha[];
+    expect(listaDoAdmin.find((c) => c.id === cliente.id)!.cpfCnpj).toBe(cpf);
+  });
+
+  it("a busca do vendedor pelo documento inteiro continua achando o cliente, e devolve mascarado", async () => {
+    const cpf = cpfNovo();
+    const cliente = await criarCliente({ nome: "Cliente Achado Pelo Documento", cpfCnpj: cpf, responsavelMembroId: membroV1 });
+
+    const busca = await vendedor1().get("/api/clientes").query({ search: comMascara(cpf) });
+
+    expect((busca.body as Linha[]).map((c) => c.id)).toEqual([cliente.id]);
+    expect(busca.body[0].cpfCnpj).toBe(`***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`);
+  });
+
   it("os filtros do vendedor não alcançam além da carteira dele", async () => {
     await criarCliente({ nome: "Zelia Alheia Exemplo", responsavelMembroId: membroV2 });
 

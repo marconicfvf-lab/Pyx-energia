@@ -24,7 +24,7 @@ export interface UnidadeConsumidora {
   /** @nullable */
   titularNome: string | null;
   /**
-     * Digits only
+     * Digits only for administrators; masked like the client's `cpfCnpj` for any other profile in `GET /clientes/{id}`.
      * @nullable
      */
   titularDocumento: string | null;

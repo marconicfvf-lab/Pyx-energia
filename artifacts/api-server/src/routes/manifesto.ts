@@ -26,8 +26,9 @@ function cor(valor: unknown, padrao: string): string {
 }
 
 /**
- * Manifesto do app instalado no celular: só nome e cores, que já aparecem na tela de entrar.
- * Empresa inexistente, suspensa, identificador malformado e parâmetro ausente dão o mesmo 404,
+ * Manifesto do app instalado no celular: só o nome de exibição e as cores. Não são segredo: de
+ * uma empresa ativa, aparecem para qualquer pessoa que instale o app (a tela de entrar mostra a
+ * marca padrão do produto, não a da empresa). Nada mais é devolvido. Empresa inexistente, suspensa, identificador malformado e parâmetro ausente dão o mesmo 404,
  * para a rota não revelar quais empresas existem nem quais estão suspensas.
  */
 manifestoRouter.get("/manifesto", async (req, res): Promise<void> => {
@@ -56,7 +57,8 @@ manifestoRouter.get("/manifesto", async (req, res): Promise<void> => {
   res
     .status(200)
     .type("application/manifest+json")
-    .set("Cache-Control", "public, max-age=300")
+    // s-maxage: a CDN guarda também, e absorve o tráfego anônimo.
+    .set("Cache-Control", "public, max-age=300, s-maxage=300")
     .send(
       JSON.stringify({
         name: nome,

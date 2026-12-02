@@ -11,7 +11,7 @@ import {
   type UnidadeConsumidora,
 } from "@workspace/db";
 import { garantirEntidadePropria } from "./cadastros";
-import { normalizarDocumento } from "./documento";
+import { documentoParaQuemLe, normalizarDocumento } from "./documento";
 import { mudarEtapa } from "./funil";
 import { responsavelValido } from "./leads";
 import { conferirLimite, LimiteDeClientes, travarLimite, TRAVA_CLIENTES } from "./limiteDeClientes";
@@ -169,7 +169,13 @@ export function listarClientes(
       .from(clientesTable)
       .where(and(...condicoes))
       .orderBy(desc(clientesTable.id))
-      .then((linhas) => linhas.map((l) => ({ ...l.cliente, quantidadeDeUnidades: l.quantidadeDeUnidades })));
+      .then((linhas) =>
+        linhas.map((l) => ({
+          ...l.cliente,
+          cpfCnpj: documentoParaQuemLe(l.cliente.cpfCnpj, acesso.perfil),
+          quantidadeDeUnidades: l.quantidadeDeUnidades,
+        })),
+      );
   });
 }
 
@@ -185,7 +191,11 @@ export function detalharCliente(acesso: Acesso, clienteId: number): Promise<Clie
       .from(unidadesConsumidorasTable)
       .where(and(eq(unidadesConsumidorasTable.clienteId, clienteId), eq(unidadesConsumidorasTable.empresaId, acesso.empresaId)))
       .orderBy(asc(unidadesConsumidorasTable.id));
-    return { ...cliente, unidades };
+    return {
+      ...cliente,
+      cpfCnpj: documentoParaQuemLe(cliente.cpfCnpj, acesso.perfil),
+      unidades: unidades.map((u) => ({ ...u, titularDocumento: documentoParaQuemLe(u.titularDocumento, acesso.perfil) })),
+    };
   });
 }
 

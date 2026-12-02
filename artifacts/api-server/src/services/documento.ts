@@ -31,3 +31,24 @@ export function normalizarDocumento(valor: string): { tipo: "fisica" | "juridica
   }
   return verificadoresConferem(numeros, PESOS_CNPJ) ? { tipo: "juridica", digitos } : null;
 }
+
+/**
+ * `***.456.789-**` (CPF) ou `**.345.678/0001-**` (CNPJ): o mesmo formato que a tela usa. O que não
+ * tem 11 nem 14 dígitos não mostra dígito nenhum.
+ */
+export function mascararDocumento(documento: string): string {
+  const d = documento.replace(/\D/g, "");
+  if (d.length === 11) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
+  if (d.length === 14) return `**.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-**`;
+  return "***";
+}
+
+/**
+ * Como o CPF/CNPJ de um cliente (ou do titular de uma unidade) sai na resposta: inteiro só para o
+ * administrador; para qualquer outro perfil, mascarado (na dúvida, restringe). Decidido aqui, num
+ * lugar só, para a lista, o detalhe e o titular das unidades.
+ */
+export function documentoParaQuemLe<T extends string | null>(documento: T, perfil: string): T {
+  if (documento === null || perfil === "administrador") return documento;
+  return mascararDocumento(documento) as T;
+}

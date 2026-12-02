@@ -12,7 +12,7 @@ export interface Cliente {
   id: number;
   tipoPessoa: PessoaTipo;
   nome: string;
-  /** Digits only */
+  /** Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ). */
   cpfCnpj: string;
   /** @nullable */
   email: string | null;

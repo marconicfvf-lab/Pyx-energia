@@ -64,7 +64,7 @@ export const getGetManifestoUrl = (params: GetManifestoParams,) => {
 }
 
 /**
- * Public. The browser fetches it through `<link rel="manifest">`, so no hook is used; it has its own tag to stay out of the public site's bundle. Returns only the display name and the colours (already visible on the sign-in screen) plus fixed `start_url`/`scope`/`display` and the default icons. An unknown, malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes.
+ * Public. The browser fetches it through `<link rel="manifest">`, so no hook is used; it has its own tag to stay out of the public site's bundle. Returns only the display name and the colours (not secret: for an active company they are shown to anyone who installs the app; the sign-in screen shows the product's default brand) plus fixed `start_url`/`scope`/`display` and the default icons; nothing else. An unknown, malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes, by the browser and by the CDN (`s-maxage`).
  * @summary Web app manifest of a company's installed app
  */
 export const getManifesto = async (params: GetManifestoParams, options?: Parameters<typeof customFetch>[1]): Promise<Manifesto> => {

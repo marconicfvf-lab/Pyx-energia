@@ -75,6 +75,30 @@ describe("documentoParaExibir (quem vê o número inteiro)", () => {
   });
 });
 
+describe("valor que já chega mascarado do servidor (vendedor)", () => {
+  const CPF_MASCARADO = "***.456.789-**";
+  const CNPJ_MASCARADO = "**.345.678/0001-**";
+
+  it("mascararDocumento devolve como veio, sem estragar", () => {
+    assert.equal(mascararDocumento(CPF_MASCARADO), CPF_MASCARADO);
+    assert.equal(mascararDocumento(CNPJ_MASCARADO), CNPJ_MASCARADO);
+  });
+
+  it("formatarDocumento devolve como veio", () => {
+    assert.equal(formatarDocumento(CPF_MASCARADO), CPF_MASCARADO);
+    assert.equal(formatarDocumento(CNPJ_MASCARADO), CNPJ_MASCARADO);
+  });
+
+  it("documentoParaExibir mostra a mesma máscara na lista e na ficha, para qualquer perfil", () => {
+    for (const perfil of ["administrador", "vendedor"] as const) {
+      for (const onde of ["lista", "ficha"] as const) {
+        assert.equal(documentoParaExibir(CPF_MASCARADO, { onde, perfil }), CPF_MASCARADO);
+        assert.equal(documentoParaExibir(CNPJ_MASCARADO, { onde, perfil }), CNPJ_MASCARADO);
+      }
+    }
+  });
+});
+
 describe("mascararEntrada (campo enquanto se digita)", () => {
   it("monta o CPF aos poucos", () => {
     assert.equal(mascararEntrada("123"), "123");

@@ -8,7 +8,7 @@ import {
 } from "../src/schema/empresas";
 
 // Dados de exemplo para desenvolver e conferir as telas. Tudo aqui é fictício: e-mails em
-// exemplo.test, telefones numa faixa que não existe e CPF/CNPJ gerados com dígitos
+// exemplo.test, telefones com DDD 20 (que não existe no Brasil) e CPF/CNPJ gerados com dígitos
 // verificadores válidos (nunca digitados). Roda como dono das tabelas, em uma transação, e
 // pode rodar de novo sem duplicar nada.
 
@@ -82,8 +82,12 @@ export function gerarCnpj(semente: number): string {
   return [...base, d1, d2].join("");
 }
 
-/** Telefone fictício: 55 81 99999 NNNN, faixa que não é atribuída a ninguém. */
-const telefone = (n: number): string => `558199999${String(n).padStart(4, "0")}`;
+/**
+ * Telefone fictício: 55 20 99999 NNNN. O DDD 20 não existe no Brasil (os de São Paulo vão de 11
+ * a 19 e o 21 é do Rio), então o número não é de ninguém; mesmo assim, a validação do servidor
+ * (DDD de 11 em diante, 10 ou 11 dígitos) e a do front (só o tamanho) aceitam.
+ */
+const telefone = (n: number): string => `552099999${String(n).padStart(4, "0")}`;
 
 // ---------------------------------------------------------------- conteúdo
 
@@ -694,9 +698,56 @@ async function contar(c: pg.Client): Promise<ResumoDaSemeadura> {
   };
 }
 
+/** Planos que a empresa PYX pode ter num banco sem dados reais: o da migração e o de exemplo. */
+const PLANO_INICIAL = "Interno";
+
+/** CNPJs dos geradores que este script grava; qualquer outro é de alguém. */
+const CNPJS_DE_EXEMPLO = [...GERADORES_PYX, ...GERADORES_DEMONSTRACAO].map((g) => gerarCnpj(g.semente));
+
+/**
+ * O que o banco tem que não veio daqui (dados reais). Vazio quando dá para semear: banco recém
+ * migrado ou já semeado antes.
+ */
+async function dadosReais(c: pg.Client): Promise<string[]> {
+  const contar = async (consulta: string, parametros: unknown[] = []) =>
+    (await c.query<{ n: number }>(consulta, parametros)).rows[0]!.n;
+  const achados: string[] = [];
+
+  const leads = await contar("select count(*)::int as n from leads where source <> $1", [MARCA_DE_EXEMPLO]);
+  if (leads > 0) achados.push(`${leads} lead(s) que não é de exemplo`);
+
+  const usuarios = await contar("select count(*)::int as n from usuarios where clerk_user_id not like 'dev\\_%'");
+  if (usuarios > 0) achados.push(`${usuarios} usuário(s) que não é de desenvolvimento (identificador sem "dev_")`);
+
+  const empresas = (
+    await c.query<{ slug: string }>("select slug from empresas where slug not in ('pyx', 'demonstracao') order by slug")
+  ).rows.map((r) => r.slug);
+  if (empresas.length > 0) achados.push(`empresa(s) que não é de exemplo: ${empresas.join(", ")}`);
+
+  const plano = (
+    await c.query<{ nome: string }>("select p.nome from empresas e join planos p on p.id = e.plano_id where e.slug = 'pyx'")
+  ).rows[0]?.nome;
+  if (plano !== undefined && plano !== PLANO_INICIAL && plano !== NOME_PLANO_PYX) {
+    achados.push(`a empresa PYX está no plano "${plano}", que não é o inicial nem o de exemplo`);
+  }
+
+  const geradores = await contar("select count(*)::int as n from geradores where cnpj is null or cnpj <> all($1::text[])", [
+    CNPJS_DE_EXEMPLO,
+  ]);
+  if (geradores > 0) achados.push(`${geradores} gerador(es) que não é de exemplo`);
+
+  const clientes = await contar(
+    `select count(*)::int as n from clientes c
+      where not exists (select 1 from leads l where l.id = c.lead_id and l.source = $1)`,
+    [MARCA_DE_EXEMPLO],
+  );
+  if (clientes > 0) achados.push(`${clientes} cliente(s) que não é de exemplo`);
+  return achados;
+}
+
 /**
  * Carrega os dados de exemplo no banco de `url` (conectando como dono das tabelas). Recusa sem
- * `permitir: "1"` e num banco que já tenha lead que não seja de exemplo.
+ * `permitir: "1"` e num banco que tenha qualquer sinal de dado real (veja `dadosReais`).
  */
 export async function semear(url: string, opcoes: OpcoesDeSemeadura = {}): Promise<ResumoDaSemeadura> {
   if (opcoes.permitir !== "1") {
@@ -710,13 +761,10 @@ export async function semear(url: string, opcoes: OpcoesDeSemeadura = {}): Promi
   try {
     await c.query("begin");
     try {
-      const reais = await c.query<{ n: number }>(
-        `select count(*)::int as n from leads where source <> $1`,
-        [MARCA_DE_EXEMPLO],
-      );
-      if (reais.rows[0]!.n > 0) {
+      const reais = await dadosReais(c);
+      if (reais.length > 0) {
         throw new ErroDeSemeadura(
-          `Recusado: este banco tem ${reais.rows[0]!.n} lead(s) que não é de exemplo (dados reais). ` +
+          `Recusado: este banco tem dados reais — ${reais.join("; ")}. ` +
             "Os dados de exemplo só entram em banco sem dados reais. Nada foi gravado.",
         );
       }
@@ -755,7 +803,7 @@ export async function semear(url: string, opcoes: OpcoesDeSemeadura = {}): Promi
 
 async function cli(argv: string[]): Promise<void> {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL must be set.");
+  if (!url) throw new Error("Defina DATABASE_URL com o endereço do banco de desenvolvimento.");
   const resumo = await semear(url, {
     permitir: process.env.PERMITIR_DADOS_DE_EXEMPLO,
     muitos: argv.includes("--muitos"),

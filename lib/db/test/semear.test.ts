@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { semear } from "../scripts/semear";
+import { gerarCnpj, gerarCpf, semear } from "../scripts/semear";
 import { criarBancoDeTeste, type BancoDeTeste } from "./banco";
 
 let b: BancoDeTeste;
@@ -59,6 +59,77 @@ describe("semear: trava de segurança", () => {
     const antes = await contagens();
     await expect(semear(b.url, PERMITIR)).rejects.toThrow(/dados reais|não é de exemplo/);
     expect(await contagens()).toEqual(antes);
+  });
+
+  it("recusa num banco com empresas e usuários, mas nenhum lead, e não grava nada", async () => {
+    const empresa = (
+      await b.sql.query(
+        `insert into empresas (nome, slug, plano_id, marca, configuracoes)
+         select 'Empresa Real', 'empresa-real', plano_id, marca, configuracoes from empresas where slug = 'pyx' returning id`,
+      )
+    ).rows[0].id;
+    const usuario = (
+      await b.sql.query(
+        "insert into usuarios (clerk_user_id, email, nome) values ('user_2abcREAL', 'pessoa@empresa.test', 'Pessoa Real') returning id",
+      )
+    ).rows[0].id;
+    await b.sql.query("insert into membros (empresa_id, usuario_id, perfil) values ($1, $2, 'administrador')", [
+      empresa,
+      usuario,
+    ]);
+    const antes = await contagens();
+    await expect(semear(b.url, PERMITIR)).rejects.toThrow(/usuário.*não é de desenvolvimento.*Nada foi gravado/s);
+    expect(await contagens()).toEqual(antes);
+  });
+
+  it("recusa num banco com outra empresa além das de exemplo e não grava nada", async () => {
+    await b.sql.query(
+      `insert into empresas (nome, slug, plano_id, marca, configuracoes)
+       select 'Empresa Real', 'empresa-real', plano_id, marca, configuracoes from empresas where slug = 'pyx'`,
+    );
+    const antes = await contagens();
+    await expect(semear(b.url, PERMITIR)).rejects.toThrow(/empresa-real/);
+    expect(await contagens()).toEqual(antes);
+  });
+
+  it("recusa num banco com gerador que não é de exemplo e não grava nada", async () => {
+    await b.sql.query(
+      `insert into geradores (empresa_id, nome, cnpj, margem_padrao, piso_spread_padrao)
+       values ((select id from empresas where slug = 'pyx'), 'Gerador Real', $1, 30, 3)`,
+      [gerarCnpj(999)],
+    );
+    const antes = await contagens();
+    await expect(semear(b.url, PERMITIR)).rejects.toThrow(/gerador.*não é de exemplo/);
+    expect(await contagens()).toEqual(antes);
+  });
+
+  it("recusa num banco com cliente que não é de exemplo e não grava nada", async () => {
+    await b.sql.query(
+      `insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id)
+       select e.id, 'fisica', 'Cliente Real', $1, f.id
+         from empresas e join entidades_faturadoras f on f.empresa_id = e.id where e.slug = 'pyx'`,
+      [gerarCpf(999)],
+    );
+    const antes = await contagens();
+    await expect(semear(b.url, PERMITIR)).rejects.toThrow(/cliente.*não é de exemplo/);
+    expect(await contagens()).toEqual(antes);
+  });
+
+  it("recusa quando a empresa PYX tem um plano que não é o inicial nem o de exemplo", async () => {
+    await b.sql.query(
+      `with p as (insert into planos (nome, limite_clientes) values ('Profissional', 500) returning id)
+       update empresas set plano_id = (select id from p) where slug = 'pyx'`,
+    );
+    const antes = await contagens();
+    await expect(semear(b.url, PERMITIR)).rejects.toThrow(/Profissional/);
+    expect(await contagens()).toEqual(antes);
+  });
+
+  it("continua aceitando rodar de novo sobre um banco já semeado (com --muitos também)", async () => {
+    await semear(b.url, PERMITIR);
+    await expect(semear(b.url, PERMITIR)).resolves.toBeDefined();
+    await expect(semear(b.url, { ...PERMITIR, muitos: true })).resolves.toBeDefined();
+    await expect(semear(b.url, PERMITIR)).resolves.toBeDefined();
   });
 });
 
@@ -138,7 +209,14 @@ describe("semear: conteúdo padrão", () => {
     expect(
       await numero("select count(*)::int as n from clientes where email is not null and email not like '%@exemplo.test'"),
     ).toBe(0);
-    expect(await numero("select count(*)::int as n from leads where phone !~ '^558199999[0-9]{4}$'")).toBe(0);
+    // DDD 20 não existe no Brasil: o número não pode ser de ninguém. Vale para leads, clientes,
+    // contatos de geradores e a conversa de exemplo.
+    expect(await numero("select count(*)::int as n from leads where phone !~ '^552099999[0-9]{4}$'")).toBe(0);
+    expect(await numero("select count(*)::int as n from clientes where telefone !~ '^552099999[0-9]{4}$'")).toBe(0);
+    expect(
+      await numero("select count(*)::int as n from geradores where contato_telefone !~ '^552099999[0-9]{4}$'"),
+    ).toBe(0);
+    expect(await numero("select count(*)::int as n from conversations where contact_key !~ '^552099999[0-9]{4}$'")).toBe(0);
     const documentos = (await b.sql.query("select cpf_cnpj from clientes")).rows.map((r) => r.cpf_cnpj as string);
     expect(documentos).toHaveLength(6); // 5 da PYX e 1 da Demonstração
     for (const documento of documentos) expect(documentoValido(documento)).toBe(true);

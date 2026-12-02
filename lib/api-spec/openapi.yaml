@@ -44,9 +44,11 @@ paths:
       summary: Web app manifest of a company's installed app
       description: >-
         Public. The browser fetches it through `<link rel="manifest">`, so no hook is used; it has its own tag
-        to stay out of the public site's bundle. Returns only the display name and the colours (already visible
-        on the sign-in screen) plus fixed `start_url`/`scope`/`display` and the default icons. An unknown,
-        malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes.
+        to stay out of the public site's bundle. Returns only the display name and the colours (not secret: for an
+        active company they are shown to anyone who installs the app; the sign-in screen shows the product's
+        default brand) plus fixed `start_url`/`scope`/`display` and the default icons; nothing else. An unknown,
+        malformed or missing `empresa` and a suspended company all answer the same `404`. Cached for 5 minutes,
+        by the browser and by the CDN (`s-maxage`).
       parameters:
         - name: empresa
           in: query
@@ -2326,7 +2328,7 @@ components:
         id: { type: integer }
         tipoPessoa: { $ref: "#/components/schemas/PessoaTipo" }
         nome: { type: string }
-        cpfCnpj: { type: string, description: Digits only }
+        cpfCnpj: { type: string, description: "Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ)." }
         email: { type: ["string", "null"] }
         telefone: { type: ["string", "null"] }
         responsavelMembroId: { type: ["integer", "null"] }
@@ -2399,7 +2401,7 @@ components:
         classe: { type: ["string", "null"] }
         subgrupo: { type: ["string", "null"] }
         titularNome: { type: ["string", "null"] }
-        titularDocumento: { type: ["string", "null"], description: Digits only }
+        titularDocumento: { type: ["string", "null"], description: "Digits only for administrators; masked like the client's `cpfCnpj` for any other profile in `GET /clientes/{id}`." }
         situacao: { $ref: "#/components/schemas/CadastroSituacao" }
         criadoEm: { type: string, format: date-time }
         atualizadoEm: { type: string, format: date-time }

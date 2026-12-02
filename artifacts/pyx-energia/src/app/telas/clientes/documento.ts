@@ -1,10 +1,16 @@
 // CPF e CNPJ nas telas de clientes: pontuação, máscara de privacidade e a regra de quem vê o
 // número inteiro. É dado pessoal (LGPD): na lista, mascarado para todos; na ficha, inteiro só para
-// o administrador. Arquivo puro (sem React): testado com `node --test`.
+// o administrador. A regra de verdade é do servidor, que já devolve mascarado ao vendedor; aqui
+// um valor mascarado passa sem mudança. Arquivo puro (sem React): testado com `node --test`.
 import type { Perfil } from "@workspace/api-client-react";
 
 export function somenteDigitos(texto: string): string {
   return texto.replace(/\D/g, "");
+}
+
+/** O servidor manda o documento com `*` no lugar dos dígitos escondidos quando quem lê não é administrador. */
+export function jaMascarado(documento: string): boolean {
+  return documento.includes("*");
 }
 
 /** `123.456.789-09` ou `12.345.678/0001-90`; outro tamanho volta como veio; vazio vira travessão. */
@@ -21,6 +27,8 @@ export function formatarDocumento(documento: string): string {
  * mostra dígito algum; vazio vira travessão.
  */
 export function mascararDocumento(documento: string): string {
+  // Para o vendedor, o servidor já devolve mascarado: não mexer (senão viraria "***").
+  if (jaMascarado(documento)) return documento;
   const d = somenteDigitos(documento);
   if (d === "") return "—";
   if (d.length === 11) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;

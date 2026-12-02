@@ -67,7 +67,7 @@ describe("GET /api/manifesto", () => {
     const res = await app.anonimo.get("/api/manifesto").query({ empresa: "pyx" });
 
     expect(res.headers["content-type"]).toMatch(/^application\/manifest\+json/);
-    expect(res.headers["cache-control"]).toBe("public, max-age=300");
+    expect(res.headers["cache-control"]).toBe("public, max-age=300, s-maxage=300");
     expect(res.headers["set-cookie"]).toBeUndefined();
   });
 
