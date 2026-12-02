@@ -1390,7 +1390,8 @@ export const ListPlataformaEmpresasResponseItem = zod.object({
   "assinaturaVenceEm": zod.coerce.date().nullable(),
   "uso": zod.object({
   "usuarios": zod.number().int(),
-  "leads": zod.number().int()
+  "leads": zod.number().int(),
+  "clientes": zod.number().int()
 })
 })
 export const ListPlataformaEmpresasResponse = zod.array(ListPlataformaEmpresasResponseItem)
@@ -1431,7 +1432,8 @@ export const CreatePlataformaEmpresaResponse = zod.object({
   "assinaturaVenceEm": zod.coerce.date().nullable(),
   "uso": zod.object({
   "usuarios": zod.number().int(),
-  "leads": zod.number().int()
+  "leads": zod.number().int(),
+  "clientes": zod.number().int()
 })
 }),
   "convite": zod.object({
@@ -1474,7 +1476,8 @@ export const UpdatePlataformaEmpresaResponse = zod.object({
   "assinaturaVenceEm": zod.coerce.date().nullable(),
   "uso": zod.object({
   "usuarios": zod.number().int(),
-  "leads": zod.number().int()
+  "leads": zod.number().int(),
+  "clientes": zod.number().int()
 })
 })
 
@@ -1566,6 +1569,412 @@ export const UpdatePlataformaPlanoResponse = zod.object({
   "limiteClientes": zod.number().int().nullable(),
   "limiteMensagensMes": zod.number().int().nullable(),
   "criadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Add a distributor to the shared catalog (super administrators only)
+ */
+export const createPlataformaDistribuidoraBodyNomeMin = 2;
+export const createPlataformaDistribuidoraBodyNomeMax = 120;
+
+
+
+export const CreatePlataformaDistribuidoraBody = zod.object({
+  "nome": zod.string().min(createPlataformaDistribuidoraBodyNomeMin).max(createPlataformaDistribuidoraBodyNomeMax),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO'])
+})
+
+export const CreatePlataformaDistribuidoraResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO'])
+})
+
+
+/**
+ * @summary Rename a catalog distributor or change its state (super administrators only)
+ */
+export const updatePlataformaDistribuidoraPathIdMax = 2147483647;
+
+
+
+export const UpdatePlataformaDistribuidoraParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updatePlataformaDistribuidoraPathIdMax)
+})
+
+export const updatePlataformaDistribuidoraBodyNomeMin = 2;
+export const updatePlataformaDistribuidoraBodyNomeMax = 120;
+
+
+
+export const UpdatePlataformaDistribuidoraBody = zod.object({
+  "nome": zod.string().min(updatePlataformaDistribuidoraBodyNomeMin).max(updatePlataformaDistribuidoraBodyNomeMax).optional(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']).optional()
+})
+
+export const UpdatePlataformaDistribuidoraResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO'])
+})
+
+
+/**
+ * @summary List the shared distributor catalog, optionally by state (administrators and sellers)
+ */
+export const ListDistribuidorasQueryParams = zod.object({
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']).optional()
+})
+
+export const ListDistribuidorasResponseItem = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO'])
+})
+export const ListDistribuidorasResponse = zod.array(ListDistribuidorasResponseItem)
+
+
+/**
+ * @summary List the company generators (administrators only)
+ */
+export const ListGeradoresResponseItem = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "cnpj": zod.string().nullable().describe('Digits only'),
+  "contatoNome": zod.string().nullable(),
+  "contatoEmail": zod.string().nullable(),
+  "contatoTelefone": zod.string().nullable(),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "margemPadrao": zod.number(),
+  "pisoSpreadPadrao": zod.number(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+export const ListGeradoresResponse = zod.array(ListGeradoresResponseItem)
+
+
+/**
+ * @summary Register a generator (administrators only)
+ */
+export const createGeradorBodyNomeMin = 2;
+export const createGeradorBodyNomeMax = 120;
+
+export const createGeradorBodyCnpjMax = 30;
+
+export const createGeradorBodyContatoNomeMax = 120;
+
+export const createGeradorBodyContatoEmailMax = 254;
+
+export const createGeradorBodyContatoTelefoneMax = 40;
+
+
+
+export const CreateGeradorBody = zod.object({
+  "nome": zod.string().min(createGeradorBodyNomeMin).max(createGeradorBodyNomeMax),
+  "cnpj": zod.string().max(createGeradorBodyCnpjMax).nullish(),
+  "contatoNome": zod.string().max(createGeradorBodyContatoNomeMax).nullish(),
+  "contatoEmail": zod.string().email().max(createGeradorBodyContatoEmailMax).nullish(),
+  "contatoTelefone": zod.string().max(createGeradorBodyContatoTelefoneMax).nullish(),
+  "situacao": zod.enum(['ativo', 'inativo']).optional(),
+  "margemPadrao": zod.number(),
+  "pisoSpreadPadrao": zod.number()
+})
+
+export const CreateGeradorResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "cnpj": zod.string().nullable().describe('Digits only'),
+  "contatoNome": zod.string().nullable(),
+  "contatoEmail": zod.string().nullable(),
+  "contatoTelefone": zod.string().nullable(),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "margemPadrao": zod.number(),
+  "pisoSpreadPadrao": zod.number(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a generator with its plants (administrators only)
+ */
+export const getGeradorPathIdMax = 2147483647;
+
+
+
+export const GetGeradorParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(getGeradorPathIdMax)
+})
+
+export const GetGeradorResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "cnpj": zod.string().nullable().describe('Digits only'),
+  "contatoNome": zod.string().nullable(),
+  "contatoEmail": zod.string().nullable(),
+  "contatoTelefone": zod.string().nullable(),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "margemPadrao": zod.number(),
+  "pisoSpreadPadrao": zod.number(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+}).and(zod.object({
+  "usinas": zod.array(zod.object({
+  "id": zod.number().int(),
+  "geradorId": zod.number().int(),
+  "nome": zod.string(),
+  "distribuidoraId": zod.number().int(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "capacidadeKwp": zod.number(),
+  "geracaoPrevistaKwhMes": zod.number(),
+  "energiaLivreKwhMes": zod.number(),
+  "modalidade": zod.enum(['gd1', 'gd2']),
+  "margemMaxima": zod.number().nullable().describe('Own value; null inherits the generator default'),
+  "pisoSpread": zod.number().nullable().describe('Own value; null inherits the generator default'),
+  "margemEfetiva": zod.number().describe('The plant value when set'),
+  "pisoEfetivo": zod.number().describe('The plant value when set'),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary Change a generator; only the keys sent change (administrators only)
+ */
+export const updateGeradorPathIdMax = 2147483647;
+
+
+
+export const UpdateGeradorParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updateGeradorPathIdMax)
+})
+
+export const updateGeradorBodyNomeMin = 2;
+export const updateGeradorBodyNomeMax = 120;
+
+export const updateGeradorBodyCnpjMax = 30;
+
+export const updateGeradorBodyContatoNomeMax = 120;
+
+export const updateGeradorBodyContatoEmailMax = 254;
+
+export const updateGeradorBodyContatoTelefoneMax = 40;
+
+
+
+export const UpdateGeradorBody = zod.object({
+  "nome": zod.string().min(updateGeradorBodyNomeMin).max(updateGeradorBodyNomeMax).optional(),
+  "cnpj": zod.string().max(updateGeradorBodyCnpjMax).nullish(),
+  "contatoNome": zod.string().max(updateGeradorBodyContatoNomeMax).nullish(),
+  "contatoEmail": zod.string().email().max(updateGeradorBodyContatoEmailMax).nullish(),
+  "contatoTelefone": zod.string().max(updateGeradorBodyContatoTelefoneMax).nullish(),
+  "situacao": zod.enum(['ativo', 'inativo']).optional(),
+  "margemPadrao": zod.number().optional(),
+  "pisoSpreadPadrao": zod.number().optional()
+})
+
+export const UpdateGeradorResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "cnpj": zod.string().nullable().describe('Digits only'),
+  "contatoNome": zod.string().nullable(),
+  "contatoEmail": zod.string().nullable(),
+  "contatoTelefone": zod.string().nullable(),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "margemPadrao": zod.number(),
+  "pisoSpreadPadrao": zod.number(),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Register a plant of a generator (administrators only)
+ */
+export const createUsinaPathIdMax = 2147483647;
+
+
+
+export const CreateUsinaParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(createUsinaPathIdMax)
+})
+
+export const createUsinaBodyNomeMin = 2;
+export const createUsinaBodyNomeMax = 120;
+
+export const createUsinaBodyDistribuidoraIdMax = 2147483647;
+
+export const createUsinaBodyCapacidadeKwpMin = 0.01;
+
+export const createUsinaBodyGeracaoPrevistaKwhMesMin = 0;
+
+export const createUsinaBodyEnergiaLivreKwhMesMin = 0;
+
+
+
+export const CreateUsinaBody = zod.object({
+  "nome": zod.string().min(createUsinaBodyNomeMin).max(createUsinaBodyNomeMax),
+  "distribuidoraId": zod.number().int().min(1).max(createUsinaBodyDistribuidoraIdMax),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "capacidadeKwp": zod.number().min(createUsinaBodyCapacidadeKwpMin),
+  "geracaoPrevistaKwhMes": zod.number().min(createUsinaBodyGeracaoPrevistaKwhMesMin),
+  "energiaLivreKwhMes": zod.number().min(createUsinaBodyEnergiaLivreKwhMesMin),
+  "modalidade": zod.enum(['gd1', 'gd2']).optional(),
+  "margemMaxima": zod.number().nullish(),
+  "pisoSpread": zod.number().nullish(),
+  "situacao": zod.enum(['ativo', 'inativo']).optional()
+})
+
+export const CreateUsinaResponse = zod.object({
+  "id": zod.number().int(),
+  "geradorId": zod.number().int(),
+  "nome": zod.string(),
+  "distribuidoraId": zod.number().int(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "capacidadeKwp": zod.number(),
+  "geracaoPrevistaKwhMes": zod.number(),
+  "energiaLivreKwhMes": zod.number(),
+  "modalidade": zod.enum(['gd1', 'gd2']),
+  "margemMaxima": zod.number().nullable().describe('Own value; null inherits the generator default'),
+  "pisoSpread": zod.number().nullable().describe('Own value; null inherits the generator default'),
+  "margemEfetiva": zod.number().describe('The plant value when set'),
+  "pisoEfetivo": zod.number().describe('The plant value when set'),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Change a plant; only the keys sent change, null margin or floor means inherit (administrators only)
+ */
+export const updateUsinaPathIdMax = 2147483647;
+
+
+
+export const UpdateUsinaParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updateUsinaPathIdMax)
+})
+
+export const updateUsinaBodyNomeMin = 2;
+export const updateUsinaBodyNomeMax = 120;
+
+export const updateUsinaBodyDistribuidoraIdMax = 2147483647;
+
+export const updateUsinaBodyCapacidadeKwpMin = 0.01;
+
+export const updateUsinaBodyGeracaoPrevistaKwhMesMin = 0;
+
+export const updateUsinaBodyEnergiaLivreKwhMesMin = 0;
+
+
+
+export const UpdateUsinaBody = zod.object({
+  "nome": zod.string().min(updateUsinaBodyNomeMin).max(updateUsinaBodyNomeMax).optional(),
+  "distribuidoraId": zod.number().int().min(1).max(updateUsinaBodyDistribuidoraIdMax).optional(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']).optional(),
+  "capacidadeKwp": zod.number().min(updateUsinaBodyCapacidadeKwpMin).optional(),
+  "geracaoPrevistaKwhMes": zod.number().min(updateUsinaBodyGeracaoPrevistaKwhMesMin).optional(),
+  "energiaLivreKwhMes": zod.number().min(updateUsinaBodyEnergiaLivreKwhMesMin).optional(),
+  "modalidade": zod.enum(['gd1', 'gd2']).optional(),
+  "margemMaxima": zod.number().nullish(),
+  "pisoSpread": zod.number().nullish(),
+  "situacao": zod.enum(['ativo', 'inativo']).optional()
+})
+
+export const UpdateUsinaResponse = zod.object({
+  "id": zod.number().int(),
+  "geradorId": zod.number().int(),
+  "nome": zod.string(),
+  "distribuidoraId": zod.number().int(),
+  "uf": zod.enum(['PE', 'CE', 'AL', 'BA', 'MA', 'PB', 'PI', 'RN', 'SE', 'AC', 'AM', 'AP', 'DF', 'ES', 'GO', 'MG', 'MS', 'MT', 'PA', 'PR', 'RJ', 'RO', 'RR', 'RS', 'SC', 'SP', 'TO']),
+  "capacidadeKwp": zod.number(),
+  "geracaoPrevistaKwhMes": zod.number(),
+  "energiaLivreKwhMes": zod.number(),
+  "modalidade": zod.enum(['gd1', 'gd2']),
+  "margemMaxima": zod.number().nullable().describe('Own value; null inherits the generator default'),
+  "pisoSpread": zod.number().nullable().describe('Own value; null inherits the generator default'),
+  "margemEfetiva": zod.number().describe('The plant value when set'),
+  "pisoEfetivo": zod.number().describe('The plant value when set'),
+  "situacao": zod.enum(['ativo', 'inativo']),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary List the billing entities, creating the company's own one when missing (administrators only)
+ */
+export const ListEntidadesFaturadorasResponseItem = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "tipo": zod.enum(['propria', 'cooperativa']),
+  "cnpj": zod.string().nullable().describe('Digits only'),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+export const ListEntidadesFaturadorasResponse = zod.array(ListEntidadesFaturadorasResponseItem)
+
+
+/**
+ * @summary Register a billing entity (administrators only)
+ */
+export const createEntidadeFaturadoraBodyNomeMin = 2;
+export const createEntidadeFaturadoraBodyNomeMax = 120;
+
+export const createEntidadeFaturadoraBodyCnpjMax = 30;
+
+
+
+export const CreateEntidadeFaturadoraBody = zod.object({
+  "nome": zod.string().min(createEntidadeFaturadoraBodyNomeMin).max(createEntidadeFaturadoraBodyNomeMax),
+  "tipo": zod.enum(['propria', 'cooperativa']),
+  "cnpj": zod.string().max(createEntidadeFaturadoraBodyCnpjMax).nullish()
+})
+
+export const CreateEntidadeFaturadoraResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "tipo": zod.enum(['propria', 'cooperativa']),
+  "cnpj": zod.string().nullable().describe('Digits only'),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
+})
+
+
+/**
+ * @summary Change the name or CNPJ of a billing entity (administrators only)
+ */
+export const updateEntidadeFaturadoraPathIdMax = 2147483647;
+
+
+
+export const UpdateEntidadeFaturadoraParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updateEntidadeFaturadoraPathIdMax)
+})
+
+export const updateEntidadeFaturadoraBodyNomeMin = 2;
+export const updateEntidadeFaturadoraBodyNomeMax = 120;
+
+export const updateEntidadeFaturadoraBodyCnpjMax = 30;
+
+
+
+export const UpdateEntidadeFaturadoraBody = zod.object({
+  "nome": zod.string().min(updateEntidadeFaturadoraBodyNomeMin).max(updateEntidadeFaturadoraBodyNomeMax).optional(),
+  "cnpj": zod.string().max(updateEntidadeFaturadoraBodyCnpjMax).nullish()
+})
+
+export const UpdateEntidadeFaturadoraResponse = zod.object({
+  "id": zod.number().int(),
+  "nome": zod.string(),
+  "tipo": zod.enum(['propria', 'cooperativa']),
+  "cnpj": zod.string().nullable().describe('Digits only'),
+  "criadoEm": zod.coerce.date(),
+  "atualizadoEm": zod.coerce.date()
 })
 
 

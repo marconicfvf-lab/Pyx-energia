@@ -41,12 +41,18 @@ import type {
   ConviteInput,
   DashboardKpis,
   DispatchResult,
+  Distribuidora,
+  DistribuidoraNova,
+  DistribuidoraUpdate,
   EmpresaAjustes,
   EmpresaCriada,
   EmpresaDaPlataforma,
   EmpresaDaPlataformaUpdate,
   EmpresaNova,
   EmpresaUpdate,
+  EntidadeFaturadora,
+  EntidadeFaturadoraNova,
+  EntidadeFaturadoraUpdate,
   EntradaDeAuditoria,
   Error,
   EtapaInput,
@@ -55,6 +61,10 @@ import type {
   FollowUpTaskInput,
   FollowUpTaskUpdate,
   ForbiddenResponse,
+  Gerador,
+  GeradorDetalhe,
+  GeradorNovo,
+  GeradorUpdate,
   HealthStatus,
   Lead,
   LeadCadastro,
@@ -66,6 +76,7 @@ import type {
   ListAuditoriaParams,
   ListAvisosParams,
   ListConversationsParams,
+  ListDistribuidorasParams,
   ListLeadsParams,
   Membro,
   MembroUpdate,
@@ -77,6 +88,9 @@ import type {
   PlanoUpdate,
   ResponsavelInput,
   UnauthorizedResponse,
+  Usina,
+  UsinaNova,
+  UsinaUpdate,
   WebhookAck,
   WhatsappWebhookParams,
   WhatsappWebhookPayload
@@ -3780,5 +3794,1029 @@ export const useUpdatePlataformaPlano = <TError = ErrorType<BadRequestResponse |
         TContext
       > => {
       return useMutation(getUpdatePlataformaPlanoMutationOptions(options));
+    }
+
+export const getCreatePlataformaDistribuidoraUrl = () => {
+
+
+
+
+  return `/api/plataforma/distribuidoras`
+}
+
+/**
+ * @summary Add a distributor to the shared catalog (super administrators only)
+ */
+export const createPlataformaDistribuidora = async (distribuidoraNova: DistribuidoraNova, options?: Parameters<typeof customFetch>[1]): Promise<Distribuidora> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Distribuidora>(getCreatePlataformaDistribuidoraUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(distribuidoraNova)
+  }
+);}
+
+
+
+
+
+export const getCreatePlataformaDistribuidoraMutationKey = () => ['createPlataformaDistribuidora'] as const;
+
+export const getCreatePlataformaDistribuidoraMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlataformaDistribuidora>>, TError,CreatePlataformaDistribuidoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPlataformaDistribuidora>>, TError,CreatePlataformaDistribuidoraMutationVariables, TContext> => {
+
+const mutationKey = getCreatePlataformaDistribuidoraMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlataformaDistribuidora>>, CreatePlataformaDistribuidoraMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPlataformaDistribuidora(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePlataformaDistribuidoraMutationResult = NonNullable<Awaited<ReturnType<typeof createPlataformaDistribuidora>>>
+    export type CreatePlataformaDistribuidoraMutationBody = BodyType<DistribuidoraNova>
+    export type CreatePlataformaDistribuidoraMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>
+    export type CreatePlataformaDistribuidoraMutationVariables = {data: BodyType<DistribuidoraNova>}
+
+    /**
+ * @summary Add a distributor to the shared catalog (super administrators only)
+ */
+export const useCreatePlataformaDistribuidora = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlataformaDistribuidora>>, TError,CreatePlataformaDistribuidoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPlataformaDistribuidora>>,
+        TError,
+        CreatePlataformaDistribuidoraMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePlataformaDistribuidoraMutationOptions(options));
+    }
+
+export const getUpdatePlataformaDistribuidoraUrl = (id: number,) => {
+
+
+
+
+  return `/api/plataforma/distribuidoras/${id}`
+}
+
+/**
+ * @summary Rename a catalog distributor or change its state (super administrators only)
+ */
+export const updatePlataformaDistribuidora = async (id: number,
+    distribuidoraUpdate: DistribuidoraUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Distribuidora> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Distribuidora>(getUpdatePlataformaDistribuidoraUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(distribuidoraUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdatePlataformaDistribuidoraMutationKey = () => ['updatePlataformaDistribuidora'] as const;
+
+export const getUpdatePlataformaDistribuidoraMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaDistribuidora>>, TError,UpdatePlataformaDistribuidoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaDistribuidora>>, TError,UpdatePlataformaDistribuidoraMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePlataformaDistribuidoraMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlataformaDistribuidora>>, UpdatePlataformaDistribuidoraMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePlataformaDistribuidora(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlataformaDistribuidoraMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlataformaDistribuidora>>>
+    export type UpdatePlataformaDistribuidoraMutationBody = BodyType<DistribuidoraUpdate>
+    export type UpdatePlataformaDistribuidoraMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type UpdatePlataformaDistribuidoraMutationVariables = {id: number;data: BodyType<DistribuidoraUpdate>}
+
+    /**
+ * @summary Rename a catalog distributor or change its state (super administrators only)
+ */
+export const useUpdatePlataformaDistribuidora = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlataformaDistribuidora>>, TError,UpdatePlataformaDistribuidoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlataformaDistribuidora>>,
+        TError,
+        UpdatePlataformaDistribuidoraMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePlataformaDistribuidoraMutationOptions(options));
+    }
+
+export const getListDistribuidorasUrl = (params?: ListDistribuidorasParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/distribuidoras?${stringifiedParams}` : `/api/distribuidoras`
+}
+
+/**
+ * @summary List the shared distributor catalog, optionally by state (administrators and sellers)
+ */
+export const listDistribuidoras = async (params?: ListDistribuidorasParams, options?: Parameters<typeof customFetch>[1]): Promise<Distribuidora[]> => {
+
+  return customFetch<Distribuidora[]>(getListDistribuidorasUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDistribuidorasQueryKey = (params?: ListDistribuidorasParams,) => {
+    return [
+    `/api/distribuidoras`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListDistribuidorasQueryOptions = <TData = Awaited<ReturnType<typeof listDistribuidoras>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(params?: ListDistribuidorasParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDistribuidoras>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDistribuidorasQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDistribuidoras>>> = ({ signal }) => listDistribuidoras(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDistribuidoras>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDistribuidorasQueryResult = NonNullable<Awaited<ReturnType<typeof listDistribuidoras>>>
+export type ListDistribuidorasQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List the shared distributor catalog, optionally by state (administrators and sellers)
+ */
+
+export function useListDistribuidoras<TData = Awaited<ReturnType<typeof listDistribuidoras>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>>(
+ params?: ListDistribuidorasParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDistribuidoras>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDistribuidorasQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListGeradoresUrl = () => {
+
+
+
+
+  return `/api/geradores`
+}
+
+/**
+ * @summary List the company generators (administrators only)
+ */
+export const listGeradores = async ( options?: Parameters<typeof customFetch>[1]): Promise<Gerador[]> => {
+
+  return customFetch<Gerador[]>(getListGeradoresUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGeradoresQueryKey = () => {
+    return [
+    `/api/geradores`
+    ] as const;
+    }
+
+
+export const getListGeradoresQueryOptions = <TData = Awaited<ReturnType<typeof listGeradores>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGeradores>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGeradoresQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGeradores>>> = ({ signal }) => listGeradores({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGeradores>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListGeradoresQueryResult = NonNullable<Awaited<ReturnType<typeof listGeradores>>>
+export type ListGeradoresQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List the company generators (administrators only)
+ */
+
+export function useListGeradores<TData = Awaited<ReturnType<typeof listGeradores>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGeradores>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListGeradoresQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateGeradorUrl = () => {
+
+
+
+
+  return `/api/geradores`
+}
+
+/**
+ * @summary Register a generator (administrators only)
+ */
+export const createGerador = async (geradorNovo: GeradorNovo, options?: Parameters<typeof customFetch>[1]): Promise<Gerador> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Gerador>(getCreateGeradorUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(geradorNovo)
+  }
+);}
+
+
+
+
+
+export const getCreateGeradorMutationKey = () => ['createGerador'] as const;
+
+export const getCreateGeradorMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGerador>>, TError,CreateGeradorMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGerador>>, TError,CreateGeradorMutationVariables, TContext> => {
+
+const mutationKey = getCreateGeradorMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGerador>>, CreateGeradorMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGerador(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGeradorMutationResult = NonNullable<Awaited<ReturnType<typeof createGerador>>>
+    export type CreateGeradorMutationBody = BodyType<GeradorNovo>
+    export type CreateGeradorMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>
+    export type CreateGeradorMutationVariables = {data: BodyType<GeradorNovo>}
+
+    /**
+ * @summary Register a generator (administrators only)
+ */
+export const useCreateGerador = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGerador>>, TError,CreateGeradorMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createGerador>>,
+        TError,
+        CreateGeradorMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGeradorMutationOptions(options));
+    }
+
+export const getGetGeradorUrl = (id: number,) => {
+
+
+
+
+  return `/api/geradores/${id}`
+}
+
+/**
+ * @summary Get a generator with its plants (administrators only)
+ */
+export const getGerador = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<GeradorDetalhe> => {
+
+  return customFetch<GeradorDetalhe>(getGetGeradorUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGeradorQueryKey = (id: number,) => {
+    return [
+    `/api/geradores/${id}`
+    ] as const;
+    }
+
+
+export const getGetGeradorQueryOptions = <TData = Awaited<ReturnType<typeof getGerador>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGerador>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGeradorQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGerador>>> = ({ signal }) => getGerador(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGerador>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGeradorQueryResult = NonNullable<Awaited<ReturnType<typeof getGerador>>>
+export type GetGeradorQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+
+
+/**
+ * @summary Get a generator with its plants (administrators only)
+ */
+
+export function useGetGerador<TData = Awaited<ReturnType<typeof getGerador>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGerador>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGeradorQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateGeradorUrl = (id: number,) => {
+
+
+
+
+  return `/api/geradores/${id}`
+}
+
+/**
+ * @summary Change a generator; only the keys sent change (administrators only)
+ */
+export const updateGerador = async (id: number,
+    geradorUpdate: GeradorUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Gerador> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Gerador>(getUpdateGeradorUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(geradorUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateGeradorMutationKey = () => ['updateGerador'] as const;
+
+export const getUpdateGeradorMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGerador>>, TError,UpdateGeradorMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGerador>>, TError,UpdateGeradorMutationVariables, TContext> => {
+
+const mutationKey = getUpdateGeradorMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGerador>>, UpdateGeradorMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateGerador(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGeradorMutationResult = NonNullable<Awaited<ReturnType<typeof updateGerador>>>
+    export type UpdateGeradorMutationBody = BodyType<GeradorUpdate>
+    export type UpdateGeradorMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type UpdateGeradorMutationVariables = {id: number;data: BodyType<GeradorUpdate>}
+
+    /**
+ * @summary Change a generator; only the keys sent change (administrators only)
+ */
+export const useUpdateGerador = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGerador>>, TError,UpdateGeradorMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateGerador>>,
+        TError,
+        UpdateGeradorMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateGeradorMutationOptions(options));
+    }
+
+export const getCreateUsinaUrl = (id: number,) => {
+
+
+
+
+  return `/api/geradores/${id}/usinas`
+}
+
+/**
+ * @summary Register a plant of a generator (administrators only)
+ */
+export const createUsina = async (id: number,
+    usinaNova: UsinaNova, options?: Parameters<typeof customFetch>[1]): Promise<Usina> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Usina>(getCreateUsinaUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(usinaNova)
+  }
+);}
+
+
+
+
+
+export const getCreateUsinaMutationKey = () => ['createUsina'] as const;
+
+export const getCreateUsinaMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUsina>>, TError,CreateUsinaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createUsina>>, TError,CreateUsinaMutationVariables, TContext> => {
+
+const mutationKey = getCreateUsinaMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUsina>>, CreateUsinaMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createUsina(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateUsinaMutationResult = NonNullable<Awaited<ReturnType<typeof createUsina>>>
+    export type CreateUsinaMutationBody = BodyType<UsinaNova>
+    export type CreateUsinaMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type CreateUsinaMutationVariables = {id: number;data: BodyType<UsinaNova>}
+
+    /**
+ * @summary Register a plant of a generator (administrators only)
+ */
+export const useCreateUsina = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUsina>>, TError,CreateUsinaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createUsina>>,
+        TError,
+        CreateUsinaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateUsinaMutationOptions(options));
+    }
+
+export const getUpdateUsinaUrl = (id: number,) => {
+
+
+
+
+  return `/api/usinas/${id}`
+}
+
+/**
+ * @summary Change a plant; only the keys sent change, null margin or floor means inherit (administrators only)
+ */
+export const updateUsina = async (id: number,
+    usinaUpdate: UsinaUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Usina> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Usina>(getUpdateUsinaUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(usinaUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateUsinaMutationKey = () => ['updateUsina'] as const;
+
+export const getUpdateUsinaMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUsina>>, TError,UpdateUsinaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUsina>>, TError,UpdateUsinaMutationVariables, TContext> => {
+
+const mutationKey = getUpdateUsinaMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUsina>>, UpdateUsinaMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateUsina(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUsinaMutationResult = NonNullable<Awaited<ReturnType<typeof updateUsina>>>
+    export type UpdateUsinaMutationBody = BodyType<UsinaUpdate>
+    export type UpdateUsinaMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UpdateUsinaMutationVariables = {id: number;data: BodyType<UsinaUpdate>}
+
+    /**
+ * @summary Change a plant; only the keys sent change, null margin or floor means inherit (administrators only)
+ */
+export const useUpdateUsina = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUsina>>, TError,UpdateUsinaMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateUsina>>,
+        TError,
+        UpdateUsinaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateUsinaMutationOptions(options));
+    }
+
+export const getListEntidadesFaturadorasUrl = () => {
+
+
+
+
+  return `/api/entidades-faturadoras`
+}
+
+/**
+ * @summary List the billing entities, creating the company's own one when missing (administrators only)
+ */
+export const listEntidadesFaturadoras = async ( options?: Parameters<typeof customFetch>[1]): Promise<EntidadeFaturadora[]> => {
+
+  return customFetch<EntidadeFaturadora[]>(getListEntidadesFaturadorasUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEntidadesFaturadorasQueryKey = () => {
+    return [
+    `/api/entidades-faturadoras`
+    ] as const;
+    }
+
+
+export const getListEntidadesFaturadorasQueryOptions = <TData = Awaited<ReturnType<typeof listEntidadesFaturadoras>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listEntidadesFaturadoras>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEntidadesFaturadorasQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEntidadesFaturadoras>>> = ({ signal }) => listEntidadesFaturadoras({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEntidadesFaturadoras>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListEntidadesFaturadorasQueryResult = NonNullable<Awaited<ReturnType<typeof listEntidadesFaturadoras>>>
+export type ListEntidadesFaturadorasQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+
+
+/**
+ * @summary List the billing entities, creating the company's own one when missing (administrators only)
+ */
+
+export function useListEntidadesFaturadoras<TData = Awaited<ReturnType<typeof listEntidadesFaturadoras>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listEntidadesFaturadoras>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListEntidadesFaturadorasQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateEntidadeFaturadoraUrl = () => {
+
+
+
+
+  return `/api/entidades-faturadoras`
+}
+
+/**
+ * @summary Register a billing entity (administrators only)
+ */
+export const createEntidadeFaturadora = async (entidadeFaturadoraNova: EntidadeFaturadoraNova, options?: Parameters<typeof customFetch>[1]): Promise<EntidadeFaturadora> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EntidadeFaturadora>(getCreateEntidadeFaturadoraUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(entidadeFaturadoraNova)
+  }
+);}
+
+
+
+
+
+export const getCreateEntidadeFaturadoraMutationKey = () => ['createEntidadeFaturadora'] as const;
+
+export const getCreateEntidadeFaturadoraMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEntidadeFaturadora>>, TError,CreateEntidadeFaturadoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEntidadeFaturadora>>, TError,CreateEntidadeFaturadoraMutationVariables, TContext> => {
+
+const mutationKey = getCreateEntidadeFaturadoraMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEntidadeFaturadora>>, CreateEntidadeFaturadoraMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEntidadeFaturadora(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEntidadeFaturadoraMutationResult = NonNullable<Awaited<ReturnType<typeof createEntidadeFaturadora>>>
+    export type CreateEntidadeFaturadoraMutationBody = BodyType<EntidadeFaturadoraNova>
+    export type CreateEntidadeFaturadoraMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>
+    export type CreateEntidadeFaturadoraMutationVariables = {data: BodyType<EntidadeFaturadoraNova>}
+
+    /**
+ * @summary Register a billing entity (administrators only)
+ */
+export const useCreateEntidadeFaturadora = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEntidadeFaturadora>>, TError,CreateEntidadeFaturadoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createEntidadeFaturadora>>,
+        TError,
+        CreateEntidadeFaturadoraMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEntidadeFaturadoraMutationOptions(options));
+    }
+
+export const getUpdateEntidadeFaturadoraUrl = (id: number,) => {
+
+
+
+
+  return `/api/entidades-faturadoras/${id}`
+}
+
+/**
+ * @summary Change the name or CNPJ of a billing entity (administrators only)
+ */
+export const updateEntidadeFaturadora = async (id: number,
+    entidadeFaturadoraUpdate: EntidadeFaturadoraUpdate, options?: Parameters<typeof customFetch>[1]): Promise<EntidadeFaturadora> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EntidadeFaturadora>(getUpdateEntidadeFaturadoraUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(entidadeFaturadoraUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateEntidadeFaturadoraMutationKey = () => ['updateEntidadeFaturadora'] as const;
+
+export const getUpdateEntidadeFaturadoraMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEntidadeFaturadora>>, TError,UpdateEntidadeFaturadoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateEntidadeFaturadora>>, TError,UpdateEntidadeFaturadoraMutationVariables, TContext> => {
+
+const mutationKey = getUpdateEntidadeFaturadoraMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEntidadeFaturadora>>, UpdateEntidadeFaturadoraMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateEntidadeFaturadora(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateEntidadeFaturadoraMutationResult = NonNullable<Awaited<ReturnType<typeof updateEntidadeFaturadora>>>
+    export type UpdateEntidadeFaturadoraMutationBody = BodyType<EntidadeFaturadoraUpdate>
+    export type UpdateEntidadeFaturadoraMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UpdateEntidadeFaturadoraMutationVariables = {id: number;data: BodyType<EntidadeFaturadoraUpdate>}
+
+    /**
+ * @summary Change the name or CNPJ of a billing entity (administrators only)
+ */
+export const useUpdateEntidadeFaturadora = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEntidadeFaturadora>>, TError,UpdateEntidadeFaturadoraMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateEntidadeFaturadora>>,
+        TError,
+        UpdateEntidadeFaturadoraMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateEntidadeFaturadoraMutationOptions(options));
     }
 

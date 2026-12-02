@@ -9,4 +9,5 @@
 export type EmpresaDaPlataformaUso = {
   usuarios: number;
   leads: number;
+  clientes: number;
 };

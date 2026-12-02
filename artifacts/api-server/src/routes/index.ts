@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import type { Dependencias } from "../dependencias";
 import { exigirAcesso, exigirPerfil } from "../middlewares/contexto";
 import { rotasDeAcompanhamento } from "./acompanhamento";
+import { rotasDeCadastrosDaCarteira, rotasDeCadastrosDoAdministrador } from "./cadastros";
 import { rotasDoCrmDaCarteira, rotasDoCrmDoAdministrador } from "./crm";
 import { conversasDaCarteira, conversasDoAdministrador } from "./conversations";
 import campaignsRouter from "./campaigns";
@@ -19,10 +20,12 @@ export function criarRotasDeDados(deps: Dependencias): IRouter {
   rotasDaCarteira.use(exigirPerfil("administrador", "vendedor"));
   rotasDaCarteira.use(rotasDoCrmDaCarteira);
   rotasDaCarteira.use(conversasDaCarteira);
+  rotasDaCarteira.use(rotasDeCadastrosDaCarteira);
 
   const rotasDoAdministrador: IRouter = Router();
   rotasDoAdministrador.use(rotasDoCrmDoAdministrador);
   rotasDoAdministrador.use(conversasDoAdministrador);
+  rotasDoAdministrador.use(rotasDeCadastrosDoAdministrador);
   rotasDoAdministrador.use(rotasDeAcompanhamento);
   rotasDoAdministrador.use(campaignsRouter);
 

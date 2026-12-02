@@ -18,6 +18,7 @@ tags:
   - name: webhooks
   - name: identidade
   - name: plataforma
+  - name: cadastros
   - name: avisos
   - name: auditoria
 paths:
@@ -864,6 +865,246 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /plataforma/distribuidoras:
+    post:
+      operationId: createPlataformaDistribuidora
+      tags: [plataforma]
+      summary: Add a distributor to the shared catalog (super administrators only)
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DistribuidoraNova" }
+      responses:
+        "201":
+          description: Created distributor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Distribuidora" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /plataforma/distribuidoras/{id}:
+    patch:
+      operationId: updatePlataformaDistribuidora
+      tags: [plataforma]
+      summary: Rename a catalog distributor or change its state (super administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DistribuidoraUpdate" }
+      responses:
+        "200":
+          description: Updated distributor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Distribuidora" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /distribuidoras:
+    get:
+      operationId: listDistribuidoras
+      tags: [cadastros]
+      summary: List the shared distributor catalog, optionally by state (administrators and sellers)
+      security: [{ clerkSession: [] }]
+      parameters:
+        - name: uf
+          in: query
+          schema: { $ref: "#/components/schemas/BrazilState" }
+      responses:
+        "200":
+          description: Distributors ordered by state and name
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Distribuidora" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /geradores:
+    get:
+      operationId: listGeradores
+      tags: [cadastros]
+      summary: List the company generators (administrators only)
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Generators
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Gerador" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createGerador
+      tags: [cadastros]
+      summary: Register a generator (administrators only)
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GeradorNovo" }
+      responses:
+        "201":
+          description: Created generator
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Gerador" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /geradores/{id}:
+    get:
+      operationId: getGerador
+      tags: [cadastros]
+      summary: Get a generator with its plants (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200":
+          description: Generator and plants
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeradorDetalhe" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateGerador
+      tags: [cadastros]
+      summary: Change a generator; only the keys sent change (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GeradorUpdate" }
+      responses:
+        "200":
+          description: Updated generator
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Gerador" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /geradores/{id}/usinas:
+    post:
+      operationId: createUsina
+      tags: [cadastros]
+      summary: Register a plant of a generator (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UsinaNova" }
+      responses:
+        "201":
+          description: Created plant
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usina" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /usinas/{id}:
+    patch:
+      operationId: updateUsina
+      tags: [cadastros]
+      summary: Change a plant; only the keys sent change, null margin or floor means inherit (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UsinaUpdate" }
+      responses:
+        "200":
+          description: Updated plant
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usina" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /entidades-faturadoras:
+    get:
+      operationId: listEntidadesFaturadoras
+      tags: [cadastros]
+      summary: List the billing entities, creating the company's own one when missing (administrators only)
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: Billing entities
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EntidadeFaturadora" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createEntidadeFaturadora
+      tags: [cadastros]
+      summary: Register a billing entity (administrators only)
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntidadeFaturadoraNova" }
+      responses:
+        "201":
+          description: Created billing entity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntidadeFaturadora" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /entidades-faturadoras/{id}:
+    patch:
+      operationId: updateEntidadeFaturadora
+      tags: [cadastros]
+      summary: Change the name or CNPJ of a billing entity (administrators only)
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntidadeFaturadoraUpdate" }
+      responses:
+        "200":
+          description: Updated billing entity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntidadeFaturadora" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     clerkSession:
@@ -1605,10 +1846,11 @@ components:
         assinaturaVenceEm: { type: ["string", "null"], format: date-time }
         uso:
           type: object
-          required: [usuarios, leads]
+          required: [usuarios, leads, clientes]
           properties:
             usuarios: { type: integer }
             leads: { type: integer }
+            clientes: { type: integer }
     EmpresaNova:
       type: object
       additionalProperties: false
@@ -1637,3 +1879,154 @@ components:
         situacao: { type: string, enum: [ativa, suspensa] }
         planoId: { type: integer, minimum: 1 }
         assinaturaVenceEm: { type: ["string", "null"], format: date-time }
+    Distribuidora:
+      type: object
+      required: [id, nome, uf]
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        uf: { $ref: "#/components/schemas/BrazilState" }
+    DistribuidoraNova:
+      type: object
+      additionalProperties: false
+      required: [nome, uf]
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        uf: { $ref: "#/components/schemas/BrazilState" }
+    DistribuidoraUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        uf: { $ref: "#/components/schemas/BrazilState" }
+    CadastroSituacao:
+      type: string
+      enum: [ativo, inativo]
+    UsinaModalidade:
+      type: string
+      enum: [gd1, gd2]
+    Gerador:
+      type: object
+      required: [id, nome, cnpj, contatoNome, contatoEmail, contatoTelefone, situacao, margemPadrao, pisoSpreadPadrao, criadoEm, atualizadoEm]
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        cnpj: { type: ["string", "null"], description: Digits only }
+        contatoNome: { type: ["string", "null"] }
+        contatoEmail: { type: ["string", "null"] }
+        contatoTelefone: { type: ["string", "null"] }
+        situacao: { $ref: "#/components/schemas/CadastroSituacao" }
+        margemPadrao: { type: number }
+        pisoSpreadPadrao: { type: number }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+    GeradorNovo:
+      type: object
+      additionalProperties: false
+      required: [nome, margemPadrao, pisoSpreadPadrao]
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        cnpj: { type: ["string", "null"], maxLength: 30 }
+        contatoNome: { type: ["string", "null"], maxLength: 120 }
+        contatoEmail: { type: ["string", "null"], format: email, maxLength: 254 }
+        contatoTelefone: { type: ["string", "null"], maxLength: 40 }
+        situacao: { $ref: "#/components/schemas/CadastroSituacao" }
+        margemPadrao: { type: number }
+        pisoSpreadPadrao: { type: number }
+    GeradorUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        cnpj: { type: ["string", "null"], maxLength: 30 }
+        contatoNome: { type: ["string", "null"], maxLength: 120 }
+        contatoEmail: { type: ["string", "null"], format: email, maxLength: 254 }
+        contatoTelefone: { type: ["string", "null"], maxLength: 40 }
+        situacao: { $ref: "#/components/schemas/CadastroSituacao" }
+        margemPadrao: { type: number }
+        pisoSpreadPadrao: { type: number }
+    Usina:
+      type: object
+      required: [id, geradorId, nome, distribuidoraId, uf, capacidadeKwp, geracaoPrevistaKwhMes, energiaLivreKwhMes, modalidade, margemMaxima, pisoSpread, margemEfetiva, pisoEfetivo, situacao, criadoEm, atualizadoEm]
+      properties:
+        id: { type: integer }
+        geradorId: { type: integer }
+        nome: { type: string }
+        distribuidoraId: { type: integer }
+        uf: { $ref: "#/components/schemas/BrazilState" }
+        capacidadeKwp: { type: number }
+        geracaoPrevistaKwhMes: { type: number }
+        energiaLivreKwhMes: { type: number }
+        modalidade: { $ref: "#/components/schemas/UsinaModalidade" }
+        margemMaxima: { type: ["number", "null"], description: Own value; null inherits the generator default }
+        pisoSpread: { type: ["number", "null"], description: Own value; null inherits the generator default }
+        margemEfetiva: { type: number, description: The plant value when set, otherwise the generator default }
+        pisoEfetivo: { type: number, description: The plant value when set, otherwise the generator default }
+        situacao: { $ref: "#/components/schemas/CadastroSituacao" }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+    UsinaNova:
+      type: object
+      additionalProperties: false
+      required: [nome, distribuidoraId, uf, capacidadeKwp, geracaoPrevistaKwhMes, energiaLivreKwhMes]
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        distribuidoraId: { type: integer, minimum: 1, maximum: 2147483647 }
+        uf: { $ref: "#/components/schemas/BrazilState" }
+        capacidadeKwp: { type: number, minimum: 0.01 }
+        geracaoPrevistaKwhMes: { type: number, minimum: 0 }
+        energiaLivreKwhMes: { type: number, minimum: 0 }
+        modalidade: { $ref: "#/components/schemas/UsinaModalidade" }
+        margemMaxima: { type: ["number", "null"] }
+        pisoSpread: { type: ["number", "null"] }
+        situacao: { $ref: "#/components/schemas/CadastroSituacao" }
+    UsinaUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        distribuidoraId: { type: integer, minimum: 1, maximum: 2147483647 }
+        uf: { $ref: "#/components/schemas/BrazilState" }
+        capacidadeKwp: { type: number, minimum: 0.01 }
+        geracaoPrevistaKwhMes: { type: number, minimum: 0 }
+        energiaLivreKwhMes: { type: number, minimum: 0 }
+        modalidade: { $ref: "#/components/schemas/UsinaModalidade" }
+        margemMaxima: { type: ["number", "null"] }
+        pisoSpread: { type: ["number", "null"] }
+        situacao: { $ref: "#/components/schemas/CadastroSituacao" }
+    GeradorDetalhe:
+      allOf:
+        - $ref: "#/components/schemas/Gerador"
+        - type: object
+          required: [usinas]
+          properties:
+            usinas:
+              type: array
+              items: { $ref: "#/components/schemas/Usina" }
+    EntidadeFaturadoraTipo:
+      type: string
+      enum: [propria, cooperativa]
+    EntidadeFaturadora:
+      type: object
+      required: [id, nome, tipo, cnpj, criadoEm, atualizadoEm]
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        tipo: { $ref: "#/components/schemas/EntidadeFaturadoraTipo" }
+        cnpj: { type: ["string", "null"], description: Digits only }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+    EntidadeFaturadoraNova:
+      type: object
+      additionalProperties: false
+      required: [nome, tipo]
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        tipo: { $ref: "#/components/schemas/EntidadeFaturadoraTipo" }
+        cnpj: { type: ["string", "null"], maxLength: 30 }
+    EntidadeFaturadoraUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 120 }
+        cnpj: { type: ["string", "null"], maxLength: 30 }

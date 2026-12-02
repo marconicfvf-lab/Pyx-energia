@@ -2,6 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CONFIGURACOES_PADRAO, marcaPadrao } from "@workspace/db";
 import { clerkFalso, criarEmpresa, iniciarApp, vincularUsuario, type AppDeTeste } from "./apoio";
+import { gerarCpf } from "./documentos-de-teste";
 
 type Linha = Record<string, any>;
 
@@ -61,6 +62,8 @@ const ROTAS: Array<["get" | "post" | "patch" | "delete", string]> = [
   ["get", "/api/plataforma/planos"],
   ["post", "/api/plataforma/planos"],
   ["patch", "/api/plataforma/planos/1"],
+  ["post", "/api/plataforma/distribuidoras"],
+  ["patch", "/api/plataforma/distribuidoras/1"],
 ];
 
 describe("acesso às rotas de plataforma", () => {
@@ -133,7 +136,7 @@ describe("empresas da plataforma", () => {
       situacao: "ativa",
       plano: { id: planoInterno, nome: "Interno" },
       assinaturaVenceEm: null,
-      uso: { usuarios: 0, leads: 0 },
+      uso: { usuarios: 0, leads: 0, clientes: 0 },
     });
     expect(res.body.convite).toMatchObject({ link: "https://exemplo.test/convite" });
     expect(JSON.stringify(res.body)).not.toMatch(/token/i);
@@ -320,7 +323,7 @@ describe("empresas da plataforma", () => {
       situacao: "ativa",
       plano: { id: planoInterno, nome: "Interno" },
       assinaturaVenceEm: null,
-      uso: { usuarios: 2, leads: 2 },
+      uso: { usuarios: 2, leads: 2, clientes: 0 },
     });
     for (const empresa of res.body as Linha[]) {
       expect(Object.keys(empresa).sort()).toEqual(["assinaturaVenceEm", "id", "nome", "plano", "situacao", "slug", "uso"]);
@@ -375,5 +378,119 @@ describe("planos da plataforma", () => {
     expect(renomear.body.erro).toBe("nome_em_uso");
     expect(inexistente.status).toBe(404);
     expect(await consultar("select 1 from planos where nome in ('A', 'Ok')")).toHaveLength(0);
+  });
+});
+
+describe("clientes no uso da empresa", () => {
+  it("GET /plataforma/empresas conta os clientes que não estão inativos, sem expor nenhum dado deles", async () => {
+    const [entidade] = await consultar("insert into entidades_faturadoras (empresa_id, nome, tipo) values ($1, 'Entidade Sigilosa', 'propria') returning id", [empresaA]);
+    const situacoes = ["ativo", "em_adesao", "inativo"];
+    for (const [i, situacao] of situacoes.entries()) {
+      await consultar(
+        "insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id, situacao) values ($1, 'fisica', $2, $3, $4, $5)",
+        [empresaA, `Cliente Sigiloso ${i}`, gerarCpf([2, 3, 4, 5, 6, 7, 8, 9, i]), entidade.id, situacao],
+      );
+    }
+
+    const res = await superAgente.get("/api/plataforma/empresas");
+
+    expect(res.status).toBe(200);
+    expect((res.body as Linha[]).find((e) => e.id === empresaA)?.uso).toEqual({ usuarios: 2, leads: 2, clientes: 2 });
+    expect((res.body as Linha[]).find((e) => e.id === empresaB)?.uso.clientes).toBe(0);
+    expect(JSON.stringify(res.body)).not.toContain("Sigiloso");
+  });
+});
+
+describe("entidade faturadora própria da empresa criada pela plataforma", () => {
+  it("GET /entidades-faturadoras da empresa recém-criada traz a própria, com o nome da empresa", async () => {
+    const criada = await superAgente
+      .post("/api/plataforma/empresas")
+      .send({ nome: "Energia Das Entidades", slug: "spy-entidades", planoId: planoInterno, administradorEmail: "donoentidades@exemplo.test" });
+    expect(criada.status).toBe(201);
+    expect(await app.comoUsuario("dono_entidades").get("/api/eu").then((r) => r.status)).toBe(200);
+
+    const res = await app.comoUsuario("dono_entidades").get("/api/entidades-faturadoras");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0]).toMatchObject({ nome: "Energia Das Entidades", tipo: "propria", cnpj: null });
+    const linhas = await consultar("select empresa_id, tipo from entidades_faturadoras where empresa_id = $1", [criada.body.empresa.id]);
+    expect(linhas).toEqual([{ empresa_id: criada.body.empresa.id, tipo: "propria" }]);
+  });
+});
+
+describe("catálogo de distribuidoras da plataforma", () => {
+  it("super administrador cria Cooperativa Exemplo/SC: 201, aparece para a empresa, e a auditoria é de super_admin", async () => {
+    const res = await superAgente.post("/api/plataforma/distribuidoras").send({ nome: "Cooperativa Exemplo", uf: "SC" });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ id: expect.any(Number), nome: "Cooperativa Exemplo", uf: "SC" });
+    const lista = await app.comoUsuario("vendedor_a").get("/api/distribuidoras?uf=SC");
+    expect((lista.body as Linha[]).map((d) => d.nome)).toContain("Cooperativa Exemplo");
+    const registros = await consultar(
+      "select perfil, usuario_id, membro_id, empresa_id, antes, depois from auditoria where acao = 'distribuidora.criar' and entidade_id = $1",
+      [String(res.body.id)],
+    );
+    expect(registros).toHaveLength(1);
+    expect(registros[0]).toMatchObject({ perfil: "super_admin", usuario_id: usuarioSuper, membro_id: null, empresa_id: null, antes: null });
+    expect(registros[0].depois).toEqual({ id: res.body.id, nome: "informado", uf: "SC" });
+    expect(JSON.stringify(registros)).not.toContain("Cooperativa Exemplo");
+  });
+
+  it("repetir o par nome e UF: 409 distribuidora_em_uso, na criação e na renomeação; o mesmo nome em outra UF é permitido", async () => {
+    const repetida = await superAgente.post("/api/plataforma/distribuidoras").send({ nome: "Cooperativa Exemplo", uf: "SC" });
+    const outraUf = await superAgente.post("/api/plataforma/distribuidoras").send({ nome: "Cooperativa Exemplo", uf: "PR" });
+    const renomear = await superAgente.patch(`/api/plataforma/distribuidoras/${outraUf.body.id}`).send({ uf: "SC" });
+    const existente = await superAgente.post("/api/plataforma/distribuidoras").send({ nome: "Celesc", uf: "SC" });
+
+    expect(repetida.status).toBe(409);
+    expect(repetida.body.erro).toBe("distribuidora_em_uso");
+    expect(outraUf.status).toBe(201);
+    expect(renomear.status).toBe(409);
+    expect(renomear.body.erro).toBe("distribuidora_em_uso");
+    expect(existente.status).toBe(409);
+    const [{ n }] = await consultar("select count(*)::int as n from distribuidoras where nome = 'Cooperativa Exemplo'");
+    expect(n).toBe(2);
+    const [linha] = await consultar("select uf from distribuidoras where id = $1", [outraUf.body.id]);
+    expect(linha.uf).toBe("PR");
+  });
+
+  it("renomear: 200 com a auditoria antes e depois; só o enviado muda; inexistente 404; corpo ruim 400", async () => {
+    const [{ id }] = await consultar("select id from distribuidoras where nome = 'Cooperativa Exemplo' and uf = 'SC'");
+
+    const renomeada = await superAgente.patch(`/api/plataforma/distribuidoras/${id}`).send({ nome: "Cooperativa Exemplo Renomeada" });
+    const inexistente = await superAgente.patch("/api/plataforma/distribuidoras/2147483647").send({ nome: "Qualquer Nome" });
+    const maus = [{}, { nome: "A" }, { uf: "XX" }, { nome: "Nome Ok", id: 3 }, { nome: 5 }];
+
+    expect(renomeada.status).toBe(200);
+    expect(renomeada.body).toEqual({ id, nome: "Cooperativa Exemplo Renomeada", uf: "SC" });
+    const [registro] = await consultar("select perfil, antes, depois from auditoria where acao = 'distribuidora.alterar' and entidade_id = $1", [String(id)]);
+    expect(registro).toMatchObject({ perfil: "super_admin", antes: { nome: "alterado" }, depois: { nome: "alterado" } });
+    expect(inexistente.status).toBe(404);
+    for (const corpo of maus) {
+      const res = await superAgente.patch(`/api/plataforma/distribuidoras/${id}`).send(corpo);
+      expect({ corpo, status: res.status, erro: res.body.erro }).toEqual({ corpo, status: 400, erro: "corpo_invalido" });
+    }
+    for (const corpo of [{}, { nome: "A", uf: "SC" }, { nome: "Boa Distribuidora", uf: "XX" }, { nome: "Boa", uf: "SC", extra: 1 }]) {
+      const res = await superAgente.post("/api/plataforma/distribuidoras").send(corpo);
+      expect({ corpo, status: res.status, erro: res.body.erro }).toEqual({ corpo, status: 400, erro: "corpo_invalido" });
+    }
+  });
+
+  it("administrador comum e vendedor recebem 403 e nada muda no catálogo; não há exclusão", async () => {
+    const [{ n: antes }] = await consultar("select count(*)::int as n from distribuidoras");
+
+    const admin = await app.comoUsuario("admin_a").post("/api/plataforma/distribuidoras").send({ nome: "Intrusa", uf: "SC" });
+    const vendedor = await app.comoUsuario("vendedor_a").patch("/api/plataforma/distribuidoras/1").send({ nome: "Invadida" });
+    const apagar = await superAgente.delete("/api/plataforma/distribuidoras/1");
+
+    for (const res of [admin, vendedor]) {
+      expect(res.status).toBe(403);
+      expect(res.body.erro).toBe("sem_acesso");
+    }
+    expect(apagar.status).toBe(404);
+    const [{ n: depois }] = await consultar("select count(*)::int as n from distribuidoras");
+    expect(depois).toBe(antes);
+    expect(await consultar("select 1 from distribuidoras where nome in ('Intrusa', 'Invadida')")).toHaveLength(0);
   });
 });

@@ -1,7 +1,10 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
+  CreatePlataformaDistribuidoraBody,
   CreatePlataformaEmpresaBody,
   CreatePlataformaPlanoBody,
+  UpdatePlataformaDistribuidoraBody,
+  UpdatePlataformaDistribuidoraParams,
   UpdatePlataformaEmpresaBody,
   UpdatePlataformaEmpresaParams,
   UpdatePlataformaPlanoBody,
@@ -11,11 +14,15 @@ import type { Dependencias } from "../dependencias";
 import { lerCorpo, temChave } from "../lib/corpo";
 import { exigirSuperAdmin, responderErro } from "../middlewares/contexto";
 import {
+  alterarDistribuidora,
   alterarEmpresa,
   alterarPlano,
+  criarDistribuidora,
   criarEmpresa,
   criarPlano,
   DadosInvalidos,
+  DistribuidoraEmUso,
+  DistribuidoraInexistente,
   EmpresaNaoEncontrada,
   EmpresaPadraoIndefinida,
   listarEmpresas,
@@ -129,6 +136,42 @@ export function criarRotasDaPlataforma(deps: Dependencias): IRouter {
     } catch (erro) {
       if (erro instanceof PlanoInexistente) responderErro(res, 404, "nao_encontrado");
       else if (erro instanceof NomeDePlanoEmUso) responderErro(res, 409, "nome_em_uso");
+      else if (erro instanceof DadosInvalidos) corpoInvalido(res);
+      else throw erro;
+    }
+  });
+
+  router.post("/distribuidoras", async (req, res): Promise<void> => {
+    const dados = lerCorpo(CreatePlataformaDistribuidoraBody, req.body, ["nome", "uf"]);
+    if (!dados) {
+      corpoInvalido(res);
+      return;
+    }
+    try {
+      res.status(201).json(await criarDistribuidora(quem(req), dados));
+    } catch (erro) {
+      if (erro instanceof DistribuidoraEmUso) responderErro(res, 409, "distribuidora_em_uso");
+      else if (erro instanceof DadosInvalidos) corpoInvalido(res);
+      else throw erro;
+    }
+  });
+
+  router.patch("/distribuidoras/:id", async (req, res): Promise<void> => {
+    const id = idDoParametro(req, UpdatePlataformaDistribuidoraParams);
+    if (id === null) {
+      responderErro(res, 404, "nao_encontrado");
+      return;
+    }
+    const mudanca = lerCorpo(UpdatePlataformaDistribuidoraBody, req.body, ["nome", "uf"]);
+    if (!mudanca) {
+      corpoInvalido(res);
+      return;
+    }
+    try {
+      res.json(await alterarDistribuidora(quem(req), id, mudanca));
+    } catch (erro) {
+      if (erro instanceof DistribuidoraInexistente) responderErro(res, 404, "nao_encontrado");
+      else if (erro instanceof DistribuidoraEmUso) responderErro(res, 409, "distribuidora_em_uso");
       else if (erro instanceof DadosInvalidos) corpoInvalido(res);
       else throw erro;
     }

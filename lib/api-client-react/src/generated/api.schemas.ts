@@ -972,6 +972,7 @@ export type EmpresaDaPlataformaPlano = {
 export type EmpresaDaPlataformaUso = {
   usuarios: number;
   leads: number;
+  clientes: number;
 };
 
 export interface EmpresaDaPlataforma {
@@ -1029,6 +1030,262 @@ export interface EmpresaDaPlataformaUpdate {
   planoId?: number;
   /** @nullable */
   assinaturaVenceEm?: string | null;
+}
+
+export interface Distribuidora {
+  id: number;
+  nome: string;
+  uf: BrazilState;
+}
+
+export interface DistribuidoraNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  uf: BrazilState;
+}
+
+export interface DistribuidoraUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  uf?: BrazilState;
+}
+
+export type CadastroSituacao = typeof CadastroSituacao[keyof typeof CadastroSituacao];
+
+
+export const CadastroSituacao = {
+  ativo: 'ativo',
+  inativo: 'inativo',
+} as const;
+
+export type UsinaModalidade = typeof UsinaModalidade[keyof typeof UsinaModalidade];
+
+
+export const UsinaModalidade = {
+  gd1: 'gd1',
+  gd2: 'gd2',
+} as const;
+
+export interface Gerador {
+  id: number;
+  nome: string;
+  /**
+     * Digits only
+     * @nullable
+     */
+  cnpj: string | null;
+  /** @nullable */
+  contatoNome: string | null;
+  /** @nullable */
+  contatoEmail: string | null;
+  /** @nullable */
+  contatoTelefone: string | null;
+  situacao: CadastroSituacao;
+  margemPadrao: number;
+  pisoSpreadPadrao: number;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface GeradorNovo {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  contatoNome?: string | null;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  contatoEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  contatoTelefone?: string | null;
+  situacao?: CadastroSituacao;
+  margemPadrao: number;
+  pisoSpreadPadrao: number;
+}
+
+export interface GeradorUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  contatoNome?: string | null;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  contatoEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  contatoTelefone?: string | null;
+  situacao?: CadastroSituacao;
+  margemPadrao?: number;
+  pisoSpreadPadrao?: number;
+}
+
+export interface Usina {
+  id: number;
+  geradorId: number;
+  nome: string;
+  distribuidoraId: number;
+  uf: BrazilState;
+  capacidadeKwp: number;
+  geracaoPrevistaKwhMes: number;
+  energiaLivreKwhMes: number;
+  modalidade: UsinaModalidade;
+  /**
+     * Own value; null inherits the generator default
+     * @nullable
+     */
+  margemMaxima: number | null;
+  /**
+     * Own value; null inherits the generator default
+     * @nullable
+     */
+  pisoSpread: number | null;
+  /** The plant value when set */
+  margemEfetiva: number;
+  /** The plant value when set */
+  pisoEfetivo: number;
+  situacao: CadastroSituacao;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface UsinaNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId: number;
+  uf: BrazilState;
+  /** @minimum 0.01 */
+  capacidadeKwp: number;
+  /** @minimum 0 */
+  geracaoPrevistaKwhMes: number;
+  /** @minimum 0 */
+  energiaLivreKwhMes: number;
+  modalidade?: UsinaModalidade;
+  /** @nullable */
+  margemMaxima?: number | null;
+  /** @nullable */
+  pisoSpread?: number | null;
+  situacao?: CadastroSituacao;
+}
+
+export interface UsinaUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId?: number;
+  uf?: BrazilState;
+  /** @minimum 0.01 */
+  capacidadeKwp?: number;
+  /** @minimum 0 */
+  geracaoPrevistaKwhMes?: number;
+  /** @minimum 0 */
+  energiaLivreKwhMes?: number;
+  modalidade?: UsinaModalidade;
+  /** @nullable */
+  margemMaxima?: number | null;
+  /** @nullable */
+  pisoSpread?: number | null;
+  situacao?: CadastroSituacao;
+}
+
+export type GeradorDetalhe = Gerador & {
+  usinas: Usina[];
+};
+
+export type EntidadeFaturadoraTipo = typeof EntidadeFaturadoraTipo[keyof typeof EntidadeFaturadoraTipo];
+
+
+export const EntidadeFaturadoraTipo = {
+  propria: 'propria',
+  cooperativa: 'cooperativa',
+} as const;
+
+export interface EntidadeFaturadora {
+  id: number;
+  nome: string;
+  tipo: EntidadeFaturadoraTipo;
+  /**
+     * Digits only
+     * @nullable
+     */
+  cnpj: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface EntidadeFaturadoraNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  tipo: EntidadeFaturadoraTipo;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
+}
+
+export interface EntidadeFaturadoraUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
 }
 
 /**
@@ -1115,5 +1372,9 @@ token?: string;
 export type ListConversationsParams = {
 channel?: ConversationChannel;
 status?: ConversationStatus;
+};
+
+export type ListDistribuidorasParams = {
+uf?: BrazilState;
 };
 

@@ -3,6 +3,7 @@ import { asc, eq, ne, and, sql } from "drizzle-orm";
 import {
   CONFIGURACOES_PADRAO,
   convitesTable,
+  distribuidorasTable,
   empresasTable,
   marcaPadrao,
   planosTable,
@@ -40,6 +41,18 @@ export class PlanoInexistente extends Error {
     this.name = "PlanoInexistente";
   }
 }
+export class DistribuidoraEmUso extends Error {
+  constructor() {
+    super("Já existe uma distribuidora com este nome neste estado");
+    this.name = "DistribuidoraEmUso";
+  }
+}
+export class DistribuidoraInexistente extends Error {
+  constructor() {
+    super("Distribuidora não encontrada");
+    this.name = "DistribuidoraInexistente";
+  }
+}
 export class EmpresaPadraoIndefinida extends Error {
   constructor() {
     super("EMPRESA_PADRAO_SLUG não aponta para uma empresa existente");
@@ -73,6 +86,7 @@ const colunasDaEmpresa = {
   assinaturaVenceEm: empresasTable.assinaturaVenceEm,
   usuarios: sql<number>`(select usuarios from app.uso_da_empresa(${empresasTable.id}))`,
   leads: sql<number>`(select leads from app.uso_da_empresa(${empresasTable.id}))`,
+  clientes: sql<number>`(select clientes from app.uso_da_empresa(${empresasTable.id}))`,
 };
 
 async function lerEmpresas(tx: Tx, empresaId?: number) {
@@ -89,7 +103,7 @@ async function lerEmpresas(tx: Tx, empresaId?: number) {
     situacao: l.situacao,
     plano: { id: l.planoId, nome: l.planoNome },
     assinaturaVenceEm: l.assinaturaVenceEm,
-    uso: { usuarios: l.usuarios, leads: l.leads },
+    uso: { usuarios: l.usuarios, leads: l.leads, clientes: l.clientes },
   }));
 }
 
@@ -304,5 +318,58 @@ async function alterarPlanoNaPlataforma(
       depois: novos,
     });
     return plano;
+  });
+}
+
+const colunasDaDistribuidora = {
+  id: distribuidorasTable.id,
+  nome: distribuidorasTable.nome,
+  uf: distribuidorasTable.uf,
+};
+
+export async function criarDistribuidora(quem: SuperAdmin, dados: { nome: string; uf: string }) {
+  const nome = dados.nome.trim();
+  if (nome.length < 2) throw new DadosInvalidos("Nome inválido");
+  return plataforma(async (tx) => {
+    const [distribuidora] = await tx
+      .insert(distribuidorasTable)
+      .values({ nome, uf: dados.uf })
+      .onConflictDoNothing({ target: [distribuidorasTable.nome, distribuidorasTable.uf] })
+      .returning(colunasDaDistribuidora);
+    if (!distribuidora) throw new DistribuidoraEmUso();
+    await auditarComoSuperAdmin(tx, quem, null, {
+      acao: "distribuidora.criar",
+      entidade: "distribuidora",
+      entidadeId: distribuidora.id,
+      depois: { ...distribuidora },
+    });
+    return distribuidora;
+  });
+}
+
+export async function alterarDistribuidora(quem: SuperAdmin, id: number, mudanca: { nome?: string; uf?: string }) {
+  const nome = mudanca.nome?.trim();
+  if (nome !== undefined && nome.length < 2) throw new DadosInvalidos("Nome inválido");
+  return alterarDistribuidoraNaPlataforma(quem, id, { ...(nome !== undefined ? { nome } : {}), ...(mudanca.uf !== undefined ? { uf: mudanca.uf } : {}) }).catch(
+    (erro: unknown) => {
+      throw violacaoUnica(erro) ? new DistribuidoraEmUso() : erro;
+    },
+  );
+}
+
+async function alterarDistribuidoraNaPlataforma(quem: SuperAdmin, id: number, novos: { nome?: string; uf?: string }) {
+  return plataforma(async (tx) => {
+    const [atual] = await tx.select(colunasDaDistribuidora).from(distribuidorasTable).where(eq(distribuidorasTable.id, id)).for("update");
+    if (!atual) throw new DistribuidoraInexistente();
+    const antes = Object.fromEntries(Object.keys(novos).map((chave) => [chave, atual[chave as keyof typeof atual]]));
+    const [distribuidora] = await tx.update(distribuidorasTable).set(novos).where(eq(distribuidorasTable.id, id)).returning(colunasDaDistribuidora);
+    await auditarComoSuperAdmin(tx, quem, null, {
+      acao: "distribuidora.alterar",
+      entidade: "distribuidora",
+      entidadeId: id,
+      antes,
+      depois: novos,
+    });
+    return distribuidora;
   });
 }
