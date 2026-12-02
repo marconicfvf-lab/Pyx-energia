@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { urlDeFerramenta } from "./ferramentas-do-banco";
 
 const PASTA_PADRAO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -101,6 +102,11 @@ async function comCliente<T>(
   } finally {
     await c.end();
   }
+}
+
+/** As tags (nome do arquivo sem `.sql`) da pasta de migrações, em ordem. */
+export async function listarTags(pasta: string = PASTA_PADRAO): Promise<string[]> {
+  return (await listarArquivos(pasta)).map((a) => a.replace(/\.sql$/, ""));
 }
 
 async function listarArquivos(pasta: string): Promise<string[]> {
@@ -224,8 +230,10 @@ async function cli(argv: string[]): Promise<void> {
     process.stdout.write(await imprimirMigracao(tag));
     return;
   }
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL must be set.");
+  const informada = process.env.DATABASE_URL;
+  if (!informada) throw new Error("DATABASE_URL must be set.");
+  // Só na linha de comando: criptografa como o psql (ver urlDeFerramenta). A API não passa por aqui.
+  const url = urlDeFerramenta(informada);
   if (argv.includes("--marcar-base")) {
     await marcarBase(url);
     console.log(`${TAG_BASE} marcada como aplicada (nada foi executado).`);

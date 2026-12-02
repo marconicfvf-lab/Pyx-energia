@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { ErroDaFerramenta, mensagemSegura, urlDeFerramenta } from "../src/ferramentas-do-banco";
+
+describe("urlDeFerramenta", () => {
+  it("sslmode=require ganha uselibpqcompat=true: criptografa sem verificar a cadeia, como o psql", () => {
+    expect(urlDeFerramenta("postgresql://u:p@h:5432/db?sslmode=require")).toBe(
+      "postgresql://u:p@h:5432/db?sslmode=require&uselibpqcompat=true",
+    );
+  });
+
+  it("sslmode=prefer também", () => {
+    expect(urlDeFerramenta("postgresql://u:p@h/db?sslmode=prefer")).toBe(
+      "postgresql://u:p@h/db?sslmode=prefer&uselibpqcompat=true",
+    );
+  });
+
+  it("mantém os outros parâmetros e a ordem, e não reescreve a senha", () => {
+    expect(urlDeFerramenta("postgresql://u:p%40ss%2Fw@h/db?application_name=x&sslmode=require")).toBe(
+      "postgresql://u:p%40ss%2Fw@h/db?application_name=x&sslmode=require&uselibpqcompat=true",
+    );
+  });
+
+  it("não mexe quando uselibpqcompat já foi dito, nem em verify-ca, verify-full, disable ou sem sslmode", () => {
+    for (const url of [
+      "postgresql://u:p@h/db?sslmode=require&uselibpqcompat=false",
+      "postgresql://u:p@h/db?uselibpqcompat=true&sslmode=prefer",
+      "postgresql://u:p@h/db?sslmode=verify-ca",
+      "postgresql://u:p@h/db?sslmode=verify-full",
+      "postgresql://u:p@h/db?sslmode=disable",
+      "postgresql://u:p@h/db",
+      "postgresql://u:p@h/db?ssl=true",
+    ]) {
+      expect(urlDeFerramenta(url)).toBe(url);
+    }
+  });
+
+  it("sslmode só vale no texto de consulta, não na senha", () => {
+    const url = "postgresql://u:sslmode=require@h/db";
+    expect(urlDeFerramenta(url)).toBe(url);
+  });
+});
+
+describe("mensagemSegura", () => {
+  it("mostra a mensagem das próprias ferramentas", () => {
+    expect(mensagemSegura(new ErroDaFerramenta("faltou algo"))).toBe("faltou algo");
+  });
+
+  it("de um erro do driver mostra só o código, sem mensagem, detalhe, host nem usuário", () => {
+    const erro = Object.assign(
+      new Error('password authentication failed for user "usuario_secreto" at 10.1.2.3'),
+      { code: "28P01", detail: "Key (phone)=(+5581987654321) already exists." },
+    );
+    const texto = mensagemSegura(erro);
+    expect(texto).toContain("28P01");
+    expect(texto).not.toContain("usuario_secreto");
+    expect(texto).not.toContain("10.1.2.3");
+    expect(texto).not.toContain("5581987654321");
+  });
+
+  it("de qualquer outra coisa não mostra nada do conteúdo", () => {
+    expect(mensagemSegura(new Error("tem 127.0.0.1 aqui"))).not.toContain("127.0.0.1");
+    expect(mensagemSegura("texto solto com senha")).not.toContain("senha");
+  });
+});

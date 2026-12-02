@@ -11,6 +11,8 @@ const CHAVE_PREPARO = 7_203_002;
 export type BancoDeTeste = {
   /** Conecta como o dono do banco, um papel de login sem superusuário. */
   url: string;
+  /** O mesmo banco, conectado como o superusuário do cluster de teste. */
+  urlSuperusuario: string;
   /** Superusuário, para montar o cenário e conferir. */
   sql: pg.Client;
   destruir(): Promise<void>;
@@ -69,9 +71,11 @@ async function prepararPapeis(adm: pg.Client): Promise<void> {
   }
 }
 
-export async function criarBancoDeTeste(
-  opcoes: { ate?: string } = {},
-): Promise<BancoDeTeste> {
+/**
+ * Um banco recém-criado, sem nenhuma tabela, cujo dono é o papel de teste. Serve de destino para
+ * quem monta o próprio cenário (banco de referência, esquema antigo à mão).
+ */
+export async function criarBancoVazio(): Promise<BancoDeTeste> {
   const admin = urlDeAdministracao();
   const nome = `pyx_teste_${randomBytes(6).toString("hex")}`;
 
@@ -104,11 +108,23 @@ export async function criarBancoDeTeste(
   };
 
   try {
-    await aplicarMigracoes(url, { ate: opcoes.ate });
     await sql.connect();
   } catch (erro) {
     await destruir();
     throw erro;
   }
-  return { url, sql, destruir };
+  return { url, urlSuperusuario: superusuario.toString(), sql, destruir };
+}
+
+export async function criarBancoDeTeste(
+  opcoes: { ate?: string } = {},
+): Promise<BancoDeTeste> {
+  const banco = await criarBancoVazio();
+  try {
+    await aplicarMigracoes(banco.url, { ate: opcoes.ate });
+  } catch (erro) {
+    await banco.destruir();
+    throw erro;
+  }
+  return banco;
 }
