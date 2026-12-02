@@ -2,7 +2,8 @@ import { Link } from "wouter";
 import { MessageCircle } from "lucide-react";
 import type { Conversation } from "@workspace/api-client-react";
 import { Carregando, ErroDeTela, EstadoVazio, Etiqueta } from "../../componentes";
-import { linhaDaConversa } from "./conversas";
+import { useSessao } from "../../sessao/Sessao";
+import { linhaDaConversa, textoDaListaVazia } from "./conversas";
 import "./conversas.css";
 
 function Linha({ conversa, selecionada, agora }: { conversa: Conversation; selecionada: boolean; agora: Date }) {
@@ -42,6 +43,7 @@ interface ListaProps {
 
 /** As conversas da carteira, da mais recente para a mais antiga (a ordem vem da API). */
 export function Lista({ conversas, carregando, erro, tentarDeNovo, selecionada }: ListaProps) {
+  const { perfil } = useSessao();
   if (carregando) return <Carregando rotulo="Carregando as conversas…" />;
   if (erro) return <ErroDeTela erro={erro} tentarDeNovo={tentarDeNovo} />;
   if (!conversas || conversas.length === 0) {
@@ -49,7 +51,7 @@ export function Lista({ conversas, carregando, erro, tentarDeNovo, selecionada }
       <EstadoVazio
         icone={<MessageCircle size={26} />}
         titulo="Nenhuma conversa ainda"
-        texto="Elas aparecem assim que alguém falar no site ou no WhatsApp."
+        texto={textoDaListaVazia(perfil)}
       />
     );
   }

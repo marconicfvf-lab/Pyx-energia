@@ -113,6 +113,9 @@ describe("textos das confirmações", () => {
     assert.match(t, /acesso desta empresa está suspenso/);
     assert.match(t, /dados continuam guardados/);
     assert.match(t, /campanhas/i);
+    // As campanhas de qualquer empresa suspensa param, não só as da empresa padrão.
+    assert.match(t, /disparos automáticos das campanhas desta empresa param/);
+    assert.doesNotMatch(t, /Se esta for a empresa dona do site e do WhatsApp \(a empresa padrão do servidor\), os disparos/);
     assert.doesNotMatch(t, /perde o acesso ao painel/);
   });
 
@@ -182,6 +185,15 @@ describe("vencimento da assinatura", () => {
     assert.match(t, /já passou/);
     assert.match(t, /agora/);
     assert.match(t, /ninguém consegue gravar/i);
+    // Com a assinatura vencida, os envios automáticos (campanhas agendadas, robô) continuam.
+    assert.match(t, /pelo painel/);
+    assert.match(t, /envios automáticos .*continuam/i);
+  });
+
+  it("data futura: diz que, vencida, as pessoas não gravam nem enviam pelo painel e os envios automáticos continuam", () => {
+    const t = textoDeVencimento({ nome: "PYX", de: null, para: vencimentoDoDia("2027-03-10"), agora });
+    assert.match(t, /pelo painel/);
+    assert.match(t, /envios automáticos .*continuam/i);
   });
 
   it("tirar o vencimento: nunca vira só leitura por data", () => {

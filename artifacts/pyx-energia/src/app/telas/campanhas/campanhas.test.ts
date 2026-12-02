@@ -117,6 +117,9 @@ describe("confirmacaoDaAcao", () => {
     const c = confirmacaoDaAcao("disparar", "Farmácias", 12);
     assert.equal(c.rotuloConfirmar, "Disparar agora");
     assert.match(c.texto, /1 mensagem/);
+    // O servidor pode não enviar (horário, limite diário, intervalo): a frase não promete.
+    assert.match(c.texto, /tenta enviar 1 mensagem agora/i);
+    assert.doesNotMatch(c.texto, /Sai 1 mensagem/);
     assert.match(c.texto, /12 contatos/);
     assert.match(c.texto, /horário/);
   });

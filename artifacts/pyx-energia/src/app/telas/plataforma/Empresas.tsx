@@ -87,7 +87,7 @@ function Acoes({ empresa, aoPedir, aoEscolher }: AcoesProps) {
           Suspender
         </Botao>
       )}
-      <Botao variante="secundario" aria-label={`Trocar o plano de ${empresa.nome}`} onClick={() => aoEscolher({ tipo: "plano", empresa })}>
+      <Botao variante="secundario" aria-label={`Trocar plano de ${empresa.nome}`} onClick={() => aoEscolher({ tipo: "plano", empresa })}>
         Trocar plano
       </Botao>
       <Botao variante="secundario" aria-label={`Vencimento de ${empresa.nome}`} onClick={() => aoEscolher({ tipo: "vencimento", empresa })}>

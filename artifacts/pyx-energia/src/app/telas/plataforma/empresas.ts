@@ -68,7 +68,7 @@ export function mensagemDaRecusaDaEmpresa(codigo: string | null, mensagemDaApi: 
 }
 
 const PADRAO =
-  "Se esta for a empresa dona do site e do WhatsApp (a empresa padrão do servidor), os disparos automáticos de campanhas e as respostas automáticas do WhatsApp também param; as mensagens recebidas continuam registradas.";
+  "Os disparos automáticos das campanhas desta empresa param. Se ela for a dona do site e do WhatsApp (a empresa padrão do servidor), as respostas automáticas do WhatsApp também param; as mensagens recebidas continuam registradas.";
 
 /**
  * Confere com o servidor: o acesso é lido a cada pedido, então todos os perfis da empresa saem na hora
@@ -161,7 +161,7 @@ export function textoDeVencimento({
       : `${nome} fica sem vencimento: deixa de existir uma data para virar somente leitura.`;
   }
   if (new Date(para).getTime() < agora.getTime()) {
-    return `Esta data já passou: ${nome} passa a ser somente leitura agora. Todos continuam vendo os dados, mas ninguém consegue gravar (cadastrar, editar, enviar) até o vencimento ser ajustado.`;
+    return `Esta data já passou: ${nome} passa a ser somente leitura agora. Todos continuam vendo os dados, mas ninguém consegue gravar nem enviar mensagens pelo painel (cadastrar, editar, enviar) até o vencimento ser ajustado. Os envios automáticos (campanhas já ativas e o robô do WhatsApp) continuam.`;
   }
-  return `${nome} continua gravando normalmente até o fim de ${data(para)} (horário de Recife) e, depois dessa data, passa a ser somente leitura: todos veem os dados, ninguém grava, e um aviso fixo explica.`;
+  return `${nome} continua gravando normalmente até o fim de ${data(para)} (horário de Recife) e, depois dessa data, passa a ser somente leitura: todos veem os dados, ninguém grava nem envia mensagens pelo painel, e um aviso fixo explica. Os envios automáticos (campanhas já ativas e o robô do WhatsApp) continuam.`;
 }

@@ -140,3 +140,12 @@ export function mensagemDoEnvio(erro: unknown): string {
   }
   return mensagemDoErro(erro);
 }
+
+/**
+ * O texto da lista vazia. O vendedor só vê as conversas dos leads da carteira dele, e o lead que
+ * chega pelo site ou pelo WhatsApp nasce sem responsável: a ele não se promete o que não vem.
+ */
+export function textoDaListaVazia(perfil: Perfil): string {
+  if (perfil === "administrador") return "Elas aparecem assim que alguém falar no site ou no WhatsApp.";
+  return "Aqui aparecem as conversas dos leads da sua carteira. Quem chega pelo site ou pelo WhatsApp fica com o administrador até ele passar o lead para alguém.";
+}

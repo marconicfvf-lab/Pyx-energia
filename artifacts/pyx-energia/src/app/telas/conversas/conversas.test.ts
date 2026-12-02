@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { Conversation } from "@workspace/api-client-react";
 import {
   agruparPorDia,
+  textoDaListaVazia,
   aguardandoResposta,
   alternancia,
   autorDaMensagem,
@@ -14,6 +15,7 @@ import {
   textoParaEnviar,
   tituloDaConversa,
 } from "./conversas.ts";
+
 
 // 02/12/2026 12:00 em Recife (UTC-3)
 const AGORA = new Date("2026-12-02T15:00:00Z");
@@ -218,5 +220,17 @@ describe("mensagemDoEnvio", () => {
   it("as demais recusas: a mensagem da API, ou a padrão", () => {
     assert.equal(mensagemDoEnvio({ status: 403, data: { erro: "assinatura_vencida", error: "A assinatura venceu" } }), "A assinatura venceu");
     assert.equal(mensagemDoEnvio(new Error("rede")), "Não foi possível concluir. Tente de novo.");
+  });
+});
+
+describe("textoDaListaVazia", () => {
+  it("administrador: as conversas chegam pelo site e pelo WhatsApp", () => {
+    assert.match(textoDaListaVazia("administrador"), /site ou no WhatsApp/);
+  });
+
+  it("vendedor: só as dos leads da carteira dele (lead novo nasce sem responsável)", () => {
+    const t = textoDaListaVazia("vendedor");
+    assert.match(t, /carteira/);
+    assert.doesNotMatch(t, /assim que alguém falar/);
   });
 });

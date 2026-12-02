@@ -129,6 +129,8 @@ export function Membros({ membros, meuEmail, somenteLeitura, aoMudarPerfil, aoMu
                 {acoes.podeMudarPerfil && (
                   <CampoSelecao
                     rotulo="Perfil"
+                    // O nome acessível começa pelo texto visível e diz de quem é (um seletor por membro).
+                    aria-label={`Perfil de ${nomeDoMembro(m)}`}
                     value={m.perfil}
                     opcoes={OPCOES}
                     disabled={somenteLeitura}

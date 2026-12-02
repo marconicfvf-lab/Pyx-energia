@@ -138,7 +138,8 @@ export function motivoDeNaoDisparar(status: CampaignStatus, naFila: number): str
   return null;
 }
 
-const CAUTELAS = "O envio respeita o horário comercial, o limite diário e quem pediu para sair.";
+const CAUTELAS =
+  "O envio respeita o horário comercial, o limite diário, o intervalo entre mensagens e quem pediu para sair: fora disso, nada sai e o motivo aparece aqui.";
 
 /** O que a folha de confirmação diz: quantos contatos vão receber a mensagem. */
 export function confirmacaoDaAcao(tipo: TipoDeAcao | "disparar", campanha: string, naFila: number): Confirmacao {
@@ -147,7 +148,7 @@ export function confirmacaoDaAcao(tipo: TipoDeAcao | "disparar", campanha: strin
     case "disparar":
       return {
         titulo: `Disparar "${campanha}"?`,
-        texto: `Sai 1 mensagem agora, para o próximo contato da fila (${fila} ainda ${naFila === 1 ? "não recebeu" : "não receberam"}). ${CAUTELAS}`,
+        texto: `O servidor tenta enviar 1 mensagem agora, para o próximo contato da fila (${fila} ainda ${naFila === 1 ? "não recebeu" : "não receberam"}). ${CAUTELAS}`,
         rotuloConfirmar: "Disparar agora",
       };
     case "pausar":
