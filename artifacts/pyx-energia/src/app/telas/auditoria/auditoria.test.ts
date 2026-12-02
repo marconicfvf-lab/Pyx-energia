@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LIMITE_DA_PAGINA, opcoesDaConsultaDaPagina, proximoCursor, quemFez } from "./auditoria.ts";
+import { LIMITE_DA_PAGINA, cursoresAposMudarLayout, opcoesDaConsultaDaPagina, proximoCursor, quemFez } from "./auditoria.ts";
 
 describe("proximoCursor", () => {
   it("página cheia: o cursor é o id da última linha (a mais antiga; a lista vem da mais nova para a mais antiga)", () => {
@@ -40,5 +40,19 @@ describe("opcoesDaConsultaDaPagina", () => {
   });
   it("as páginas mais antigas não mudam (só entram entradas novas no topo): podem ficar guardadas", () => {
     assert.equal(opcoesDaConsultaDaPagina(120).gcTime, undefined);
+  });
+});
+
+describe("cursoresAposMudarLayout", () => {
+  const carregadas = [undefined, 120, 90];
+
+  it("layout igual: as páginas já pedidas continuam", () => {
+    assert.deepEqual(cursoresAposMudarLayout(true, true, carregadas), carregadas);
+    assert.deepEqual(cursoresAposMudarLayout(false, false, carregadas), carregadas);
+  });
+
+  it("layout trocado (tabela <-> lista): volta só à primeira página, para os cursores das de baixo não virem de uma primeira página velha", () => {
+    assert.deepEqual(cursoresAposMudarLayout(true, false, carregadas), [undefined]);
+    assert.deepEqual(cursoresAposMudarLayout(false, true, carregadas), [undefined]);
   });
 });

@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { Botao, Carregando, ErroDeTela, EstadoVazio, Pagina, useTelaGrande } from "../../componentes";
 import { dataHora } from "../../lib/formato";
-import { LIMITE_DA_PAGINA, opcoesDaConsultaDaPagina, proximoCursor, quemFez } from "./auditoria";
+import { LIMITE_DA_PAGINA, cursoresAposMudarLayout, opcoesDaConsultaDaPagina, proximoCursor, quemFez } from "./auditoria";
 import { descreverAuditoria, type OpcoesDaDescricao } from "./descricao";
 import "../administracao.css";
 import "./auditoria.css";
@@ -125,6 +125,12 @@ export default function Auditoria({ titulo }: { titulo: string }) {
   const grande = useTelaGrande();
   // Os cursores das páginas já pedidas: [undefined] é a primeira (a mais recente).
   const [cursores, setCursores] = useState<(number | undefined)[]>([undefined]);
+  // Trocar o layout remonta as páginas; ver `cursoresAposMudarLayout`. Ajuste durante a renderização.
+  const [grandeAntes, setGrandeAntes] = useState(grande);
+  if (grande !== grandeAntes) {
+    setGrandeAntes(grande);
+    setCursores(cursoresAposMudarLayout(grandeAntes, grande, cursores));
+  }
   const membros = useListMembros({ query: { queryKey: getListMembrosQueryKey() } });
   const opcoes = useMemo<OpcoesDaDescricao>(() => {
     const nomes = new Map((membros.data ?? []).map((m) => [m.id, m.nome?.trim() || m.email]));

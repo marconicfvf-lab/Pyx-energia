@@ -113,13 +113,22 @@ describe("documento do lead para quem não é administrador", () => {
     expect(await documentoGuardado(id)).toBe(mascaraDoOutro);
   });
 
-  it("lead sem documento: a máscara de nada não vira valor; o vendedor ainda pode limpar com null", async () => {
+  it("o vendedor pode limpar o documento enviando null", async () => {
     const id = await inserirLead(CPF);
 
     const res = await vendedor().patch(`/api/leads/${id}`).send({ cpfCnpj: null });
 
     expect(res.status).toBe(200);
     expect(await documentoGuardado(id)).toBeNull();
+  });
+
+  it("lead sem documento guardado: não há máscara a ignorar, então o valor com cara de máscara é gravado como qualquer texto (comportamento de hoje)", async () => {
+    const id = await inserirLead(null);
+
+    const res = await vendedor().patch(`/api/leads/${id}`).send({ cpfCnpj: CPF_MASCARADO });
+
+    expect(res.status).toBe(200);
+    expect(await documentoGuardado(id)).toBe(CPF_MASCARADO);
   });
 
   it("o administrador que envia a máscara grava a máscara: a regra é de quem não é administrador", async () => {

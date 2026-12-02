@@ -22,6 +22,21 @@ export function opcoesDaConsultaDaPagina(antesDe: number | undefined): {
 }
 
 /**
+ * Os cursores das páginas pedidas depois de a tela trocar de layout (tabela no computador, lista no
+ * celular). Trocar o layout remonta todas as páginas: a primeira, que não é guardada, busca de novo,
+ * e as de baixo viriam do cache com cursores tirados da primeira página antiga; com entradas novas
+ * no meio, as que ficam entre o fim da primeira nova e o cursor velho sumiriam em silêncio. Por
+ * isso, ao trocar, só a primeira página fica ("Carregar mais" segue dela). `undefined` = a primeira.
+ */
+export function cursoresAposMudarLayout(
+  grandeAntes: boolean,
+  grandeAgora: boolean,
+  cursores: readonly (number | undefined)[],
+): (number | undefined)[] {
+  return grandeAntes === grandeAgora ? [...cursores] : [undefined];
+}
+
+/**
  * O `antesDe` da próxima página: o id da última linha, se a página veio cheia. A lista vem da mais
  * nova para a mais antiga, então a última é a mais antiga. Página incompleta: acabou.
  */
