@@ -15,7 +15,7 @@ import {
   type Tx,
 } from "@workspace/db";
 import { getOrCreateConversation, recordMessage } from "./conversations";
-import { empresaTemCanal } from "./empresaDoCanal";
+import { empresaPodeEnviarAutomaticamente, empresaTemCanal } from "./empresaDoCanal";
 import { normalizePhone } from "./phone";
 import { sendWhatsApp } from "./whatsapp";
 import { logger, resumoDoErro } from "../lib/logger";
@@ -381,12 +381,12 @@ export async function runCompanyCampaignPass(acesso: Acesso): Promise<void> {
  * One dispatch pass over every active company, each in its own system context. Only the
  * company of the WhatsApp channel sends: the others would use the environment's number.
  */
-export async function runCampaignPass(): Promise<void> {
-  const empresas = await plataforma((tx) =>
-    tx.select({ id: empresasTable.id }).from(empresasTable).where(eq(empresasTable.situacao, "ativa")),
-  );
+export async function runCampaignPass(agora: number = Date.now()): Promise<void> {
+  const empresas = await plataforma((tx) => tx.select({ id: empresasTable.id }).from(empresasTable));
   for (const empresa of empresas) {
     try {
+      // Suspensa ou com a assinatura vencida: os contatos ficam na fila e a campanha segue ativa.
+      if (!(await empresaPodeEnviarAutomaticamente(empresa.id, agora))) continue;
       const acesso = acessoSistema(empresa.id);
       if (!(await empresaTemCanal(acesso, "whatsapp"))) {
         logger.warn({ empresaId: empresa.id }, "Empresa sem canal de WhatsApp: campanhas não disparadas");

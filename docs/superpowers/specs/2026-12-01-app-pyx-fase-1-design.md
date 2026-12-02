@@ -120,7 +120,7 @@ O dono do projeto deixou a escolha de tecnologia com o Claude ("a que for melhor
   - Uma empresa não fica sem administrador: o sistema recusa desativar ou rebaixar o último administrador ativo.
   - Quem está logado mas não tem vínculo ativo recebe "sem acesso" em todas as rotas de dados. Isso fecha a brecha atual independentemente da configuração do Clerk.
   - Não existe mais link público de "criar conta".
-- **Empresa suspensa** pelo super administrador: ninguém da empresa acessa. **Assinatura vencida:** bloqueio suave, a empresa continua lendo os dados, mas não grava, e vê um aviso. A PYX usa um plano interno sem vencimento.
+- **Empresa suspensa** pelo super administrador: ninguém da empresa acessa. **Assinatura vencida:** bloqueio suave, a empresa continua lendo os dados, mas não grava, e vê um aviso. Com a assinatura vencida também param as mensagens automáticas (campanhas e robô; item 69 da seção 7). A PYX usa um plano interno sem vencimento.
 - **Planos:** nome e limites de usuários, clientes e mensagens por mês (vazio = sem limite). Na fase 1 valem os limites de usuários (ao convidar) e de clientes (ao cadastrar). O de mensagens passa a valer na fase 4. Preço não entra agora.
 
 ### 6.3 Quem vê o quê na fase 1
@@ -380,6 +380,7 @@ Escolhas da onda final de correções da 1C (revisão final, 02/12/2026):
 66. Quadro de leads no computador: as seis etapas lado a lado a partir de 1366 px de janela (o quadro mede o próprio espaço: 1040 px ou mais), com cartão compacto (nome numa linha, telefone, "Parado" e "Sem responsável", próxima ação numa linha); abaixo disso, rolagem lateral dentro do quadro. Entre 1024 e 1439 px o menu lateral tem 216 px; com mouse, o botão de etapa do cartão compacto aparece ao passar o mouse ou com o foco do teclado.
 67. A guarda do `semear` ficou mais larga: além de lead que não é de exemplo, recusa usuário cujo identificador não começa com `dev_`, empresa que não seja `pyx` ou `demonstracao`, gerador ou cliente que não veio do próprio comando e a PYX num plano que não é o inicial (`Interno`) nem o de exemplo. Nada é gravado; rodar de novo sobre um banco já semeado continua valendo.
 68. O servidor mascara também o documento do lead para o vendedor (e para qualquer perfil que não seja administrador), pela mesma função do cliente (`documentoParaQuemLe`): `GET /leads`, `GET /leads/{id}` e toda rota que devolve o lead (cadastrar e alterar) o entregam como `***.456.789-**`. O ponto único é a leitura do lead no serviço (`lerLeads`). Na alteração, quando quem não é administrador devolve exatamente a máscara do documento guardado, o campo conta como não enviado e o documento fica; qualquer outro valor segue a validação de sempre. A busca de leads é só por nome e telefone, então não há busca por documento a preservar. A ficha não devolve a máscara: o campo intocado não vai no pedido, e uma máscara mexida pela metade é recusada na tela. A conversão em cliente segue a mesma regra: com o documento do lead mascarado e intocado, o pedido vai sem `cpfCnpj` e o servidor usa o documento guardado no lead.
+69. **Decisão do dono (02/12/2026):** com a assinatura vencida a empresa deixa de enviar mensagens automáticas, além de ficar só leitura para as pessoas. À pergunta "quem não paga deve continuar com o robô e as campanhas funcionando?", ele respondeu "Não". Uma função só decide (`empresaPodeEnviarAutomaticamente(empresaId, agora)`, em `empresaDoCanal.ts`): a empresa precisa estar ativa e com a assinatura em dia, e o vencimento é comparado pela mesma função do modo somente leitura (`assinaturaVencida`: vence só depois do instante do vencimento). Ela vale para o passo do agendador de campanhas (os contatos ficam na fila e a campanha continua ativa; renovada a assinatura, o envio retoma sozinho), para o robô do WhatsApp e do chat do site (a mensagem que chega continua gravada e o descadastro por SAIR vale, mas nada é respondido) e para o aviso de conta alta (do robô e do formulário público do site). Mesmo comportamento da empresa suspensa em cada ponto, com uma exceção: o aviso de conta alta do formulário público (`POST /api/leads`) antes não olhava a situação da empresa e uma empresa suspensa continuava mandando; agora ele também para, para a suspensa e para a vencida (o lead e a tarefa "Ligar agora" continuam sendo gravados, só a mensagem não sai; um teste cobre cada caso). O envio manual pelo painel não muda (as pessoas já estão em somente leitura). O plano interno da PYX não tem vencimento e não é afetado.
 
 ## 8. O que o dono do projeto precisa fazer ou informar
 
@@ -431,7 +432,6 @@ Fica para a 1D (publicação) ou depois:
 - O servidor permite suspender a empresa padrão (formulário do site e WhatsApp param); a tela só avisa de forma condicional porque o front não sabe qual é a empresa padrão.
 - Mensagem de `valores_invalidos` única para margem/piso, teto da usina e energia livre maior que a geração.
 - Fase 2: o robô oferece até 40% na Altis; pela especificação, margem 40 menos piso 5 dá no máximo 35%. Continua aguardando decisão do dono.
-- **Pergunta aberta ao dono:** com a assinatura vencida a empresa fica só leitura para as pessoas, mas as campanhas já ativas (agendador) e o robô do WhatsApp continuam enviando sozinhos (`runCampaignPass` só olha a situação da empresa). Os envios automáticos também devem parar? A tela de vencimento da plataforma já diz a verdade de hoje; o servidor não mudou.
 - Recusa no servidor do envio por provedor real a contato de exemplo (item 62): pede passar a empresa ou o lead a `sendWhatsApp` em todas as chamadas, ou um registro de contatos de exemplo; até lá vale a regra da prévia só com `log`.
 - Índice em `unidades_consumidoras (empresa_id, cliente_id)` para a contagem da lista de clientes.
 - `GET /clientes?search=` leva o documento digitado na cadeia de consulta (a tela já não o põe na URL do navegador).
@@ -480,7 +480,7 @@ Vindos da 1B:
 
 Telas e comportamento que continuam:
 
-- Chat do site em empresa suspensa: hoje promete um consultor e ainda cria lead.
+- Chat do site em empresa suspensa ou com a assinatura vencida: hoje promete um consultor ("Já chamei um consultor da PYX...") e, se o visitante informou o telefone, ainda cria lead.
 - Empresa com assinatura vencida não consegue desativar membro nem revogar convite; decidir se ações de segurança ficam liberadas no modo somente leitura.
 
 Outros:

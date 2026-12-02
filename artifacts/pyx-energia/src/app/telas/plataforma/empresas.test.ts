@@ -185,15 +185,21 @@ describe("vencimento da assinatura", () => {
     assert.match(t, /já passou/);
     assert.match(t, /agora/);
     assert.match(t, /ninguém consegue gravar/i);
-    // Com a assinatura vencida, os envios automáticos (campanhas agendadas, robô) continuam.
+    // Com a assinatura vencida, nada é enviado: nem pelas pessoas, nem automaticamente.
     assert.match(t, /pelo painel/);
-    assert.match(t, /envios automáticos .*continuam/i);
+    assert.match(t, /nada é enviado/i);
+    assert.match(t, /campanhas e o robô/i);
+    assert.match(t, /até a renovação/i);
+    assert.doesNotMatch(t, /automáticos .*continuam/i);
   });
 
-  it("data futura: diz que, vencida, as pessoas não gravam nem enviam pelo painel e os envios automáticos continuam", () => {
+  it("data futura: diz que, vencida, as pessoas não gravam nem enviam pelo painel e os envios automáticos param", () => {
     const t = textoDeVencimento({ nome: "PYX", de: null, para: vencimentoDoDia("2027-03-10"), agora });
     assert.match(t, /pelo painel/);
-    assert.match(t, /envios automáticos .*continuam/i);
+    assert.match(t, /nada é enviado/i);
+    assert.match(t, /campanhas e o robô/i);
+    assert.match(t, /até a renovação/i);
+    assert.doesNotMatch(t, /automáticos .*continuam/i);
   });
 
   it("tirar o vencimento: nunca vira só leitura por data", () => {

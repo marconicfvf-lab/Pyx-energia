@@ -82,7 +82,7 @@ export function textoDeSuspender({ nome, ehAEmpresaDaSessao }: { nome: string; e
 }
 
 export function textoDeReativar({ nome }: { nome: string }): string {
-  return `${nome} volta a entrar no painel, com os mesmos perfis de antes. Se a assinatura estiver vencida, a empresa abre só para leitura até o vencimento ser ajustado. Os disparos automáticos de campanhas e as respostas do WhatsApp voltam (se for a empresa do canal).`;
+  return `${nome} volta a entrar no painel, com os mesmos perfis de antes. Se a assinatura estiver vencida, a empresa abre só para leitura até o vencimento ser ajustado. Os disparos automáticos de campanhas e as respostas do WhatsApp voltam (se for a empresa do canal), desde que a assinatura esteja em dia.`;
 }
 
 export interface Limites {
@@ -161,7 +161,7 @@ export function textoDeVencimento({
       : `${nome} fica sem vencimento: deixa de existir uma data para virar somente leitura.`;
   }
   if (new Date(para).getTime() < agora.getTime()) {
-    return `Esta data já passou: ${nome} passa a ser somente leitura agora. Todos continuam vendo os dados, mas ninguém consegue gravar nem enviar mensagens pelo painel (cadastrar, editar, enviar) até o vencimento ser ajustado. Os envios automáticos (campanhas já ativas e o robô do WhatsApp) continuam.`;
+    return `Esta data já passou: ${nome} passa a ser somente leitura agora. Todos continuam vendo os dados, mas ninguém consegue gravar nem enviar mensagens pelo painel (cadastrar, editar, enviar) até o vencimento ser ajustado. Nada é enviado, nem pelas pessoas nem automaticamente (as campanhas e o robô do WhatsApp param, e os contatos das campanhas ficam na fila), até a renovação da assinatura.`;
   }
-  return `${nome} continua gravando normalmente até o fim de ${data(para)} (horário de Recife) e, depois dessa data, passa a ser somente leitura: todos veem os dados, ninguém grava nem envia mensagens pelo painel, e um aviso fixo explica. Os envios automáticos (campanhas já ativas e o robô do WhatsApp) continuam.`;
+  return `${nome} continua gravando normalmente até o fim de ${data(para)} (horário de Recife) e, depois dessa data, passa a ser somente leitura: todos veem os dados, ninguém grava nem envia mensagens pelo painel, e um aviso fixo explica. Nada é enviado, nem pelas pessoas nem automaticamente (as campanhas e o robô do WhatsApp param, e os contatos das campanhas ficam na fila), até a renovação da assinatura.`;
 }

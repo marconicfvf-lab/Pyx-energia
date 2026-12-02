@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
+import { empresaPodeEnviarAutomaticamente } from "./empresaDoCanal";
 import { estimateSavings, formatBRL } from "./pricing";
 import { sendWhatsApp } from "./whatsapp";
 
@@ -97,6 +98,9 @@ export async function flagHighValueLead(acesso: Acesso, lead: Lead): Promise<voi
     });
 
     if (!flaggedLead) return;
+
+    // Empresa suspensa ou com a assinatura vencida: o lead e a tarefa ficam, mas nada sai sozinho.
+    if (!(await empresaPodeEnviarAutomaticamente(acesso.empresaId, Date.now()))) return;
 
     const result = await sendWhatsApp(env.alertWhatsapp, buildAlertText(flaggedLead));
     if (!result.ok) {

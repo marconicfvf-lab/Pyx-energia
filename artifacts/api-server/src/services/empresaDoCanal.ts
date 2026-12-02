@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { empresasTable, plataforma, type Acesso } from "@workspace/db";
-import { empresaPadraoId } from "./identidade";
+import { assinaturaVencida, empresaPadraoId } from "./identidade";
 
 export type Canal = "site" | "whatsapp";
 
@@ -34,12 +34,17 @@ export async function empresaTemCanal(acesso: Acesso, canal: Canal): Promise<boo
   }
 }
 
-export async function empresaEstaAtiva(empresaId: number): Promise<boolean> {
+/**
+ * A regra única dos envios automáticos (campanhas, robô do WhatsApp e do site, avisos da equipe):
+ * só a empresa ativa e com a assinatura em dia envia. Suspensa ou com a assinatura vencida, as
+ * mensagens que chegam continuam gravadas, mas nada sai sozinho. O instante vem por parâmetro.
+ */
+export async function empresaPodeEnviarAutomaticamente(empresaId: number, agora: number): Promise<boolean> {
   const [empresa] = await plataforma((tx) =>
     tx
-      .select({ situacao: empresasTable.situacao })
+      .select({ situacao: empresasTable.situacao, assinaturaVenceEm: empresasTable.assinaturaVenceEm })
       .from(empresasTable)
       .where(eq(empresasTable.id, empresaId)),
   );
-  return empresa?.situacao === "ativa";
+  return empresa?.situacao === "ativa" && !assinaturaVencida(empresa.assinaturaVenceEm, agora);
 }

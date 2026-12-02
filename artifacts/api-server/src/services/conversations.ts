@@ -15,7 +15,7 @@ import {
   type Tx,
 } from "@workspace/db";
 import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
-import { empresaEstaAtiva } from "./empresaDoCanal";
+import { empresaPodeEnviarAutomaticamente } from "./empresaDoCanal";
 import { avancarPeloRobo } from "./funil";
 import { flagHighValueLead } from "./highValue";
 import { extractPhone, stripPhones } from "./phone";
@@ -296,8 +296,9 @@ export async function handleInbound(acesso: Acesso, input: {
     return atual;
   });
 
-  // Empresa suspensa: a mensagem fica registrada e o descadastro vale, mas o robô não responde.
-  const ativa = await empresaEstaAtiva(acesso.empresaId);
+  // Empresa suspensa ou com a assinatura vencida: a mensagem fica registrada e o descadastro vale,
+  // mas o robô não responde.
+  const ativa = await empresaPodeEnviarAutomaticamente(acesso.empresaId, Date.now());
 
   if (phone && (await isOptOutMessage(input.text))) {
     const reply = "Tudo bem, não vamos mais te enviar mensagens. Obrigado!";

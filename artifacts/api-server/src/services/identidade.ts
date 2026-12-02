@@ -254,6 +254,14 @@ async function sincronizar(tx: Tx, clerkUserId: string, pessoa: UsuarioClerk): P
   return usuario;
 }
 
+/**
+ * A assinatura venceu quando o instante do vencimento já passou (vencer exatamente agora ainda vale).
+ * É a comparação única do modo somente leitura e da parada dos envios automáticos.
+ */
+export function assinaturaVencida(venceEm: Date | null, agora: number): boolean {
+  return venceEm !== null && venceEm.getTime() < agora;
+}
+
 async function resolvido(tx: Tx, usuario: Usuario): Promise<UsuarioResolvido> {
   const linhas = await tx
     .select({
@@ -276,7 +284,7 @@ async function resolvido(tx: Tx, usuario: Usuario): Promise<UsuarioResolvido> {
     superAdmin: usuario.superAdmin,
     vinculos: linhas.map(({ assinaturaVenceEm, ...vinculo }) => ({
       ...vinculo,
-      assinaturaVencida: assinaturaVenceEm !== null && assinaturaVenceEm.getTime() < agora,
+      assinaturaVencida: assinaturaVencida(assinaturaVenceEm, agora),
     })),
   };
 }
