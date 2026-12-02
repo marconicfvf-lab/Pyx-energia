@@ -1,6 +1,6 @@
 import { obterPool } from "./conexao";
 
-export const ESQUEMA_REQUERIDO: string = "0007_acertos_da_revisao";
+export const ESQUEMA_REQUERIDO: string = "0008_teto_da_margem_da_usina";
 
 const TABELA_INEXISTENTE = "42P01";
 

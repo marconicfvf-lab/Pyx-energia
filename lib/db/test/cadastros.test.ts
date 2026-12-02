@@ -215,6 +215,98 @@ describe("geradores: alteração confere as usinas", () => {
   });
 });
 
+describe("teto da margem da usina (0008, decisão do dono)", () => {
+  it("usina com margem igual à do gerador é aceita; menor também; sem margem própria (herda) também", async () => {
+    const g = await novoGerador(pyx, 40, 3);
+    expect(await codigoDoErro(() => insereUsina(b.sql, g.id, { margem: 40 }))).toBeUndefined();
+    expect(await codigoDoErro(() => insereUsina(b.sql, g.id, { margem: 35 }))).toBeUndefined();
+    expect(await codigoDoErro(() => insereUsina(b.sql, g.id))).toBeUndefined();
+  });
+
+  it("usina com margem acima da do gerador é recusada na inclusão e na alteração, com a regra na mensagem", async () => {
+    const g = await novoGerador(pyx, 40, 3);
+    let mensagem = "";
+    expect(
+      await codigoDoErro(async () => {
+        try {
+          await insereUsina(b.sql, g.id, { margem: 40.01 });
+        } catch (e) {
+          mensagem = (e as Error).message;
+          throw e;
+        }
+      }),
+    ).toBe(CHECK);
+    expect(mensagem).toMatch(/margem própria da usina não pode passar da margem do gerador/);
+    const u = (await insereUsina(b.sql, g.id, { margem: 30 })).rows[0];
+    expect(await codigoDoErro(() => b.sql.query("update usinas set margem_maxima = 45 where id = $1", [u.id]))).toBe(CHECK);
+    expect(await codigoDoErro(() => b.sql.query("update usinas set margem_maxima = 40 where id = $1", [u.id]))).toBeUndefined();
+  });
+
+  it("trocar a usina de gerador para um de margem menor que a dela é recusado", async () => {
+    const alto = await novoGerador(pyx, 40, 3);
+    const baixo = await novoGerador(pyx, 30, 3);
+    const u = (await insereUsina(b.sql, alto.id, { margem: 40 })).rows[0];
+    expect(await codigoDoErro(() => b.sql.query("update usinas set gerador_id = $2 where id = $1", [u.id, baixo.id]))).toBe(CHECK);
+  });
+
+  it("baixar a margem do gerador abaixo da margem própria de uma usina dele é recusado, com a regra na mensagem", async () => {
+    const g = await novoGerador(pyx, 40, 3);
+    await insereUsina(b.sql, g.id, { margem: 40 });
+    await insereUsina(b.sql, g.id);
+    let mensagem = "";
+    expect(
+      await codigoDoErro(async () => {
+        try {
+          await b.sql.query("update geradores set margem_padrao = 35 where id = $1", [g.id]);
+        } catch (e) {
+          mensagem = (e as Error).message;
+          throw e;
+        }
+      }),
+    ).toBe(CHECK);
+    expect(mensagem).toMatch(/margem do gerador não pode ficar abaixo da margem própria de uma usina/);
+  });
+
+  it("baixar a margem do gerador para um valor ainda igual ou acima de todas as usinas dele é aceito", async () => {
+    const g = await novoGerador(pyx, 40, 3);
+    await insereUsina(b.sql, g.id, { margem: 30 });
+    await insereUsina(b.sql, g.id, { margem: 25 });
+    await insereUsina(b.sql, g.id);
+    expect(await codigoDoErro(() => b.sql.query("update geradores set margem_padrao = 30 where id = $1", [g.id]))).toBeUndefined();
+    expect(await codigoDoErro(() => b.sql.query("update geradores set margem_padrao = 29.99 where id = $1", [g.id]))).toBe(CHECK);
+  });
+
+  it("usina de outro gerador, com margem maior, não interfere", async () => {
+    const baixo = await novoGerador(pyx, 30, 3);
+    const alto = await novoGerador(pyx, 40, 3);
+    await insereUsina(b.sql, alto.id, { margem: 40 });
+    expect(await codigoDoErro(() => b.sql.query("update geradores set margem_padrao = 20 where id = $1", [baixo.id]))).toBeUndefined();
+    expect(await codigoDoErro(() => insereUsina(b.sql, baixo.id, { margem: 20 }))).toBeUndefined();
+  });
+
+  it("as regras de piso continuam valendo junto com o teto", async () => {
+    const g = await novoGerador(pyx, 40, 3);
+    expect(await codigoDoErro(() => insereUsina(b.sql, g.id, { margem: 20, piso: 21 }))).toBe(CHECK);
+    expect(await codigoDoErro(() => insereUsina(b.sql, g.id, { margem: 20, piso: 20 }))).toBeUndefined();
+    expect(await codigoDoErro(() => insereUsina(b.sql, g.id, { piso: 41 }))).toBe(CHECK);
+  });
+
+  it("o gatilho vale também para o administrador sob segurança por linha", async () => {
+    const g = await novoGerador(pyx, 40, 3);
+    const resultado = await comoApp(admin(), async (c) => {
+      await c.query("savepoint s");
+      const acima = await codigoDoErro(() => insereUsina(c, g.id, { margem: 45 }));
+      await c.query("rollback to savepoint s");
+      const igual = await insereUsina(c, g.id, { margem: 40 });
+      await c.query("savepoint t");
+      const baixar = await codigoDoErro(() => c.query("update geradores set margem_padrao = 35 where id = $1", [g.id]));
+      await c.query("rollback to savepoint t");
+      return [acima, igual.rowCount, baixar];
+    });
+    expect(resultado).toEqual([CHECK, 1, CHECK]);
+  });
+});
+
 describe("chaves compostas e unicidade", () => {
   it("usina com gerador de outra empresa viola a chave estrangeira", async () => {
     const gOutra = await novoGerador(outra, 30, 3);

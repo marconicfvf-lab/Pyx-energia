@@ -7,7 +7,8 @@ import { lerNumeroBr, mensagemDoNumero } from "./numeros.ts";
  * Os limites do cadastro, num lugar só. Vêm do banco, que é quem recusa de verdade:
  * `lib/db/migrations/0005_cadastros.sql` (colunas `numeric(5,2)`, `numeric(12,2)` e
  * `numeric(14,2)`, CHECKs `*_faixa`, `*_minimo`, `*_positiva`, `*_ate_margem` e o gatilho
- * `app.confere_margem_efetiva`) e os tamanhos do contrato da API (`lib/api-spec`). Aqui só se
+ * `app.confere_margem_efetiva`, que desde a `0008_teto_da_margem_da_usina.sql` também recusa a
+ * margem da usina acima da do gerador) e os tamanhos do contrato da API (`lib/api-spec`). Aqui só se
  * evita a ida e volta com um valor que o servidor recusaria.
  */
 export const LIMITES = {
@@ -57,4 +58,24 @@ export function descricaoDoEfetivo(proprio: number | null, padrao: number): stri
 export function mensagemDoPisoAcimaDaMargem(margem: number, piso: number): string | null {
   if (piso <= margem) return null;
   return `O piso de spread (${percentual(piso, 2)}) não pode ser maior que a margem (${percentual(margem, 2)}).`;
+}
+
+/**
+ * O teto da margem da usina (decisão do dono, 02/12/2026): a margem própria de uma usina nunca passa
+ * da margem do gerador; igual vale. Quem recusa de verdade é o banco, na migração
+ * `lib/db/migrations/0008_teto_da_margem_da_usina.sql`; este é o único lugar da lógica da tela que
+ * conhece a regra, e os dois formulários (usina e gerador) usam estas três funções.
+ */
+export function margemDaUsinaPassaDoTeto(margemDaUsina: number, margemDoGerador: number): boolean {
+  return margemDaUsina > margemDoGerador;
+}
+
+/** A frase do formulário da usina, junto do campo da margem. */
+export function mensagemDaUsinaAcimaDoGerador(margemDoGerador: number): string {
+  return `A margem da usina não pode passar da margem do gerador (${percentual(margemDoGerador, 2)}).`;
+}
+
+/** A frase do formulário do gerador, junto da margem padrão: diz qual usina ficaria acima. */
+export function mensagemDoGeradorAbaixoDaUsina(nomeDaUsina: string, margemDaUsina: number, margemDoGerador: number): string {
+  return `A usina "${nomeDaUsina}" tem margem própria (${percentual(margemDaUsina, 2)}) acima da margem do gerador (${percentual(margemDoGerador, 2)}).`;
 }

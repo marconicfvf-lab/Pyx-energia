@@ -5,7 +5,13 @@ import type { CadastroSituacao, Gerador, GeradorNovo, GeradorUpdate, Usina } fro
 import { percentual } from "../../lib/formato.ts";
 import { mascararEntrada, somenteDigitos } from "../clientes/documento.ts";
 import { mascararTelefone, telefoneParaEnviar } from "../leads/formulario.ts";
-import { LIMITES, lerPercentual, mensagemDoPisoAcimaDaMargem } from "./margens.ts";
+import {
+  LIMITES,
+  lerPercentual,
+  margemDaUsinaPassaDoTeto,
+  mensagemDoGeradorAbaixoDaUsina,
+  mensagemDoPisoAcimaDaMargem,
+} from "./margens.ts";
 import { textoDoNumero } from "./numeros.ts";
 
 export interface CamposDoGerador {
@@ -105,10 +111,17 @@ function conferir(campos: CamposDoGerador, usinas: readonly UsinaParaConferir[])
   return { erros, numeros };
 }
 
-/** O banco recusa quando uma usina ficaria com piso efetivo acima da margem efetiva: avisa antes, citando a usina. */
+/**
+ * O banco recusa quando uma usina ficaria com margem própria acima da do gerador (teto, migração
+ * 0008) ou com piso efetivo acima da margem efetiva: avisa antes, citando a usina.
+ */
 function conferirUsinas(margem: number, piso: number, usinas: readonly UsinaParaConferir[]): ErrosDoGerador {
   const erros: ErrosDoGerador = {};
   for (const u of usinas) {
+    if (u.margemMaxima !== null && margemDaUsinaPassaDoTeto(u.margemMaxima, margem)) {
+      erros.margemPadrao ??= mensagemDoGeradorAbaixoDaUsina(u.nome, u.margemMaxima, margem);
+      continue;
+    }
     if (u.margemMaxima !== null && u.pisoSpread !== null) continue; // não depende do gerador
     const margemDela = u.margemMaxima ?? margem;
     const pisoDela = u.pisoSpread ?? piso;

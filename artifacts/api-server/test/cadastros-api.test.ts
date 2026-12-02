@@ -12,7 +12,7 @@ let distribuidoraPe: number;
 let distribuidoraSp: number;
 
 const TEXTO_VALORES_INVALIDOS =
-  "Margem e piso inválidos: o piso não pode ser negativo nem maior que a margem, e a margem não pode passar de 100%";
+  "Margem e piso inválidos: o piso não pode ser negativo nem maior que a margem, a margem não pode passar de 100% e a margem da usina não pode passar da margem do gerador";
 
 async function consultar(sql: string, valores: unknown[] = []): Promise<Linha[]> {
   return (await app.banco.sql.query(sql, valores)).rows;
@@ -289,12 +289,12 @@ describe("usinas", () => {
   it("criar deixa auditoria usina.criar com margem, UF e vínculos com valor, e o nome sem ele", async () => {
     const gerador = await criarGerador();
 
-    const usina = await criarUsina(gerador.id, { nome: "Usina Sigilosa", margemMaxima: 35 });
+    const usina = await criarUsina(gerador.id, { nome: "Usina Sigilosa", margemMaxima: 25 });
 
     const [registro, ...resto] = await auditoriaDe("usina.criar", usina.id);
     expect(resto).toHaveLength(0);
     expect(registro).toMatchObject({ perfil: "administrador", empresa_id: empresa, antes: null });
-    expect(registro.depois).toMatchObject({ geradorId: gerador.id, distribuidoraId: distribuidoraPe, uf: "PE", margemMaxima: 35, nome: "informado" });
+    expect(registro.depois).toMatchObject({ geradorId: gerador.id, distribuidoraId: distribuidoraPe, uf: "PE", margemMaxima: 25, nome: "informado" });
     expect(JSON.stringify(registro)).not.toContain("Usina Sigilosa");
   });
 
@@ -338,6 +338,44 @@ describe("usinas", () => {
     expect(linha).toEqual({ margem: 20, piso: 10 });
     const [{ n }] = await consultar("select count(*)::int as n from usinas where gerador_id = $1", [gerador.id]);
     expect(n).toBe(1);
+  });
+
+  it("teto da margem: usina acima da margem do gerador (criar ou alterar) e gerador abaixo de uma usina: 400 valores_invalidos com a regra no texto", async () => {
+    const gerador = await criarGerador({ margemPadrao: 40, pisoSpreadPadrao: 5 });
+    const usina = await criarUsina(gerador.id, { margemMaxima: 40 });
+    const [{ n: antes }] = await consultar("select count(*)::int as n from usinas where gerador_id = $1", [gerador.id]);
+
+    const criarAcima = await admin().post(`/api/geradores/${gerador.id}/usinas`).send(novaUsina({ margemMaxima: 45 }));
+    const alterarAcima = await admin().patch(`/api/usinas/${usina.id}`).send({ margemMaxima: 40.01 });
+    const baixarGerador = await admin().patch(`/api/geradores/${gerador.id}`).send({ margemPadrao: 35 });
+
+    for (const res of [criarAcima, alterarAcima, baixarGerador]) {
+      expect(res.status).toBe(400);
+      expect(res.body.erro).toBe("valores_invalidos");
+      expect(res.body.error).toBe(TEXTO_VALORES_INVALIDOS);
+      expect(res.body.error).toMatch(/margem da usina não pode passar da margem do gerador/);
+    }
+    const [usinaDepois] = await consultar("select margem_maxima::float as margem from usinas where id = $1", [usina.id]);
+    const [geradorDepois] = await consultar("select margem_padrao::float as margem from geradores where id = $1", [gerador.id]);
+    const [{ n: depois }] = await consultar("select count(*)::int as n from usinas where gerador_id = $1", [gerador.id]);
+    expect({ usina: usinaDepois.margem, gerador: geradorDepois.margem, usinas: depois }).toEqual({ usina: 40, gerador: 40, usinas: antes });
+    expect(await auditoriaDe("gerador.alterar", gerador.id)).toHaveLength(0);
+    expect(await auditoriaDe("usina.alterar", usina.id)).toHaveLength(0);
+  });
+
+  it("teto da margem: igual à do gerador, menor, sem margem própria e baixar o gerador sem passar por nenhuma usina são aceitos", async () => {
+    const gerador = await criarGerador({ margemPadrao: 40, pisoSpreadPadrao: 5 });
+    const igual = await criarUsina(gerador.id, { margemMaxima: 40 });
+    await criarUsina(gerador.id, { margemMaxima: 30 });
+    await criarUsina(gerador.id);
+
+    const menor = await admin().patch(`/api/usinas/${igual.id}`).send({ margemMaxima: 30 });
+    const gerador35 = await admin().patch(`/api/geradores/${gerador.id}`).send({ margemPadrao: 35 });
+    const gerador30 = await admin().patch(`/api/geradores/${gerador.id}`).send({ margemPadrao: 30 });
+    const gerador29 = await admin().patch(`/api/geradores/${gerador.id}`).send({ margemPadrao: 29 });
+
+    expect([menor.status, gerador35.status, gerador30.status, gerador29.status]).toEqual([200, 200, 200, 400]);
+    expect(gerador29.body.erro).toBe("valores_invalidos");
   });
 
   it("distribuidora inexistente: 400 corpo_invalido, na criação e na alteração; UF fora da lista e chave desconhecida também", async () => {

@@ -57,6 +57,13 @@
       "when": 1796186488580,
       "tag": "0007_acertos_da_revisao",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796186548580,
+      "tag": "0008_teto_da_margem_da_usina",
+      "breakpoints": true
     }
   ]
 }

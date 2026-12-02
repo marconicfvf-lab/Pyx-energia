@@ -86,7 +86,7 @@ const MENSAGENS: Record<CodigoDeErro, string> = {
   telefone_invalido: "Telefone inválido",
   responsavel_invalido: "O responsável precisa ser um administrador ou vendedor ativo da empresa",
   valores_invalidos:
-    "Margem e piso inválidos: o piso não pode ser negativo nem maior que a margem, e a margem não pode passar de 100%",
+    "Margem e piso inválidos: o piso não pode ser negativo nem maior que a margem, a margem não pode passar de 100% e a margem da usina não pode passar da margem do gerador",
   documento_invalido: "CPF ou CNPJ inválido",
   documento_em_uso: "Já existe um cadastro com este documento nesta empresa",
   entidade_propria_existente: "A empresa já tem uma entidade faturadora própria",

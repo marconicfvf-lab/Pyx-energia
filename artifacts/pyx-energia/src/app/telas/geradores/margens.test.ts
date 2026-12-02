@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { descricaoDoEfetivo, efetivo, LIMITES, lerPercentual, mensagemDoPisoAcimaDaMargem } from "./margens.ts";
+import {
+  descricaoDoEfetivo,
+  efetivo,
+  LIMITES,
+  lerPercentual,
+  margemDaUsinaPassaDoTeto,
+  mensagemDaUsinaAcimaDoGerador,
+  mensagemDoGeradorAbaixoDaUsina,
+  mensagemDoPisoAcimaDaMargem,
+} from "./margens.ts";
 
 const lido = (texto: string) => {
   const r = lerPercentual(texto);
@@ -57,5 +66,22 @@ describe("mensagemDoPisoAcimaDaMargem", () => {
     assert.equal(mensagemDoPisoAcimaDaMargem(30, 3), null);
     assert.equal(mensagemDoPisoAcimaDaMargem(3, 3), null);
     assert.equal(mensagemDoPisoAcimaDaMargem(3, 5), "O piso de spread (5%) não pode ser maior que a margem (3%).");
+  });
+});
+
+describe("teto da margem da usina (decisão do dono, migração 0008)", () => {
+  it("a margem própria passa do teto só quando é maior que a do gerador (igual vale)", () => {
+    assert.equal(margemDaUsinaPassaDoTeto(40, 40), false);
+    assert.equal(margemDaUsinaPassaDoTeto(35, 40), false);
+    assert.equal(margemDaUsinaPassaDoTeto(0, 0), false);
+    assert.equal(margemDaUsinaPassaDoTeto(40.01, 40), true);
+  });
+
+  it("as frases dizem a regra e o valor do gerador", () => {
+    assert.equal(mensagemDaUsinaAcimaDoGerador(40), "A margem da usina não pode passar da margem do gerador (40%).");
+    assert.equal(
+      mensagemDoGeradorAbaixoDaUsina("Usina Mossoró", 40, 35),
+      'A usina "Usina Mossoró" tem margem própria (40%) acima da margem do gerador (35%).',
+    );
   });
 });

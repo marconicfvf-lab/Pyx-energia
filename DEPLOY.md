@@ -149,7 +149,7 @@ segurança por linha) e a API passa a exigir esse esquema. Na ordem:
 5. **Conexão direta para migrar**, não um pooler em modo transação (como o
    PgBouncer na porta de transação do Supabase): cada arquivo roda numa
    transação e o executor usa trava consultiva de sessão.
-6. **Migrar ANTES de publicar o código.** Sem a migração `0007_acertos_da_revisao`
+6. **Migrar ANTES de publicar o código.** Sem a migração `0008_teto_da_margem_da_usina`
    registrada (ou sem o papel da API conseguir assumir `app_pyx` e
    `plataforma_pyx`), toda rota `/api` responde `503` (exceto `/api/healthz`); o webhook do WhatsApp
    responde `200` e não processa a mensagem.
@@ -165,8 +165,10 @@ segurança por linha) e a API passa a exigir esse esquema. Na ordem:
 ### As migrações da fase 1
 
 `0001` a `0004` (empresas, identidade, auditoria, segurança por linha), `0005`
-(cadastros), `0006` (funil de 6 etapas, origem, carteira do vendedor) e `0007`
-(acertos da revisão) são todas de expansão: o código que está hoje no `main`
+(cadastros), `0006` (funil de 6 etapas, origem, carteira do vendedor), `0007`
+(acertos da revisão) e `0008` (teto da margem da usina: a margem própria da usina
+nunca passa da do gerador; a migração para, listando as usinas, se já houver uma
+acima do gerador) são todas de expansão: o código que está hoje no `main`
 continua funcionando sobre o banco migrado. Rodam juntas, na ordem, antes de
 publicar o código novo. A contração (remover a coluna antiga de etapa, os
 índices únicos antigos e forçar a segurança por linha) é uma migração à parte,

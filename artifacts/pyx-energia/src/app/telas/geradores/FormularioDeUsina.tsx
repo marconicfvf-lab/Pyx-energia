@@ -229,7 +229,7 @@ export function FormularioDeUsina({ gerador, usina, aberta, aoFechar }: Formular
             value={campos.margemMaxima}
             erro={erros.margemMaxima}
             placeholder={`Herda: ${percentual(gerador.margemPadrao, 2)}`}
-            ajuda={`Em branco: herda do gerador (${percentual(gerador.margemPadrao, 2)}).`}
+            ajuda={`Em branco: herda do gerador (${percentual(gerador.margemPadrao, 2)}). Não passa disso.`}
             onChange={(e) => mudar("margemMaxima", e.target.value)}
             autoComplete="off"
           />

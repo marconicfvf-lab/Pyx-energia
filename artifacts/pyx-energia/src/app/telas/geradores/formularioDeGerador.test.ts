@@ -159,10 +159,36 @@ describe("validarGerador: edição", () => {
     });
   });
 
-  it("usina com margem e piso próprios não depende do gerador", () => {
-    const campos = { ...camposDoGerador(GERADOR), margemPadrao: "5", pisoSpreadPadrao: "1" };
+  it("usina com margem e piso próprios não depende do piso nem da margem do gerador, desde que a margem dela caiba", () => {
+    const campos = { ...camposDoGerador(GERADOR), margemPadrao: "25", pisoSpreadPadrao: "1" };
     const usinas = [{ nome: "Usina Sobral", margemMaxima: 20, pisoSpread: 15 }];
     assert.deepEqual(validarGerador(campos, { modo: "editar", original: GERADOR, usinas }).erros, {});
+  });
+
+  it("baixar a margem abaixo da margem própria de uma usina é recusado junto da margem, dizendo qual usina", () => {
+    const campos = { ...camposDoGerador(GERADOR), margemPadrao: "35" };
+    const usinas = [
+      { nome: "Usina Petrolina", margemMaxima: null, pisoSpread: null },
+      { nome: "Usina Sobral", margemMaxima: 40, pisoSpread: null },
+    ];
+    const r = validarGerador(campos, { modo: "editar", original: GERADOR, usinas });
+    assert.deepEqual(r.erros, {
+      margemPadrao: 'A usina "Usina Sobral" tem margem própria (40%) acima da margem do gerador (35%).',
+    });
+    assert.equal(r.dados, undefined);
+  });
+
+  it("baixar a margem até a margem própria da usina (igual) é aceito; usina com margem e piso próprios também conta", () => {
+    const usinas = [
+      { nome: "Usina Sobral", margemMaxima: 30, pisoSpread: null },
+      { nome: "Usina Mossoró", margemMaxima: 25, pisoSpread: 10 },
+    ];
+    const igual = { ...camposDoGerador(GERADOR), margemPadrao: "30" };
+    assert.deepEqual(validarGerador(igual, { modo: "editar", original: GERADOR, usinas }).erros, {});
+    const abaixo = { ...camposDoGerador(GERADOR), margemPadrao: "24,99" };
+    assert.deepEqual(validarGerador(abaixo, { modo: "editar", original: GERADOR, usinas }).erros, {
+      margemPadrao: 'A usina "Usina Sobral" tem margem própria (30%) acima da margem do gerador (24,99%).',
+    });
   });
 });
 

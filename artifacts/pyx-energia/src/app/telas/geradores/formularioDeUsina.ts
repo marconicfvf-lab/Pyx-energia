@@ -1,6 +1,6 @@
 // O formulário da usina (cadastro e edição pelo administrador): campos, conferência local, corpo da
 // API (na edição, só o que mudou) e onde cada recusa do servidor aparece. Margem e piso próprios
-// vazios querem dizer "herda do gerador" e vão como null. Arquivo puro (sem React): testado com
+// vazios querem dizer "herda do gerador" e vão como null; a margem própria não passa da do gerador. Arquivo puro (sem React): testado com
 // `node --test`.
 import type {
   BrazilState,
@@ -12,7 +12,13 @@ import type {
   UsinaUpdate,
 } from "@workspace/api-client-react";
 import { energiaKwhMes, percentual } from "../../lib/formato.ts";
-import { LIMITES, lerPercentual, mensagemDoPisoAcimaDaMargem } from "./margens.ts";
+import {
+  LIMITES,
+  lerPercentual,
+  margemDaUsinaPassaDoTeto,
+  mensagemDaUsinaAcimaDoGerador,
+  mensagemDoPisoAcimaDaMargem,
+} from "./margens.ts";
 import { lerNumeroBr, mensagemDoNumero, textoDoNumero } from "./numeros.ts";
 
 export interface CamposDaUsina {
@@ -172,6 +178,10 @@ function conferir(campos: CamposDaUsina, gerador: PadroesDoGerador): { erros: Er
     } else if (lidos.margem !== null && lidos.margem < gerador.pisoSpreadPadrao) {
       erros.margemMaxima = `A margem (${percentual(lidos.margem, 2)}) ficaria abaixo do piso de spread herdado do gerador (${percentual(gerador.pisoSpreadPadrao, 2)}).`;
     }
+  }
+  // O teto (migração 0008): a margem própria não passa da margem do gerador.
+  if (lidos.margem != null && !erros.margemMaxima && margemDaUsinaPassaDoTeto(lidos.margem, gerador.margemPadrao)) {
+    erros.margemMaxima = mensagemDaUsinaAcimaDoGerador(gerador.margemPadrao);
   }
   return { erros, lidos };
 }

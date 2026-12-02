@@ -152,8 +152,26 @@ describe("validarUsina: cadastro", () => {
     assert.deepEqual(criar({ margemMaxima: "3" }).erros, {});
   });
 
-  it("margem própria acima do padrão do gerador vale (o servidor não limita isso)", () => {
-    assert.deepEqual(criar({ margemMaxima: "45" }).erros, {});
+  it("margem própria acima da margem do gerador é recusada junto do campo da margem (teto, migração 0008)", () => {
+    const r = criar({ margemMaxima: "45" });
+    assert.deepEqual(r.erros, { margemMaxima: "A margem da usina não pode passar da margem do gerador (30%)." });
+    assert.equal(r.dados, undefined);
+    assert.equal(criar({ margemMaxima: "30,01" }).erros.margemMaxima, "A margem da usina não pode passar da margem do gerador (30%).");
+  });
+
+  it("margem própria igual à do gerador, menor, ou vazia (herda) é aceita", () => {
+    assert.deepEqual(criar({ margemMaxima: "30" }).erros, {});
+    assert.deepEqual(criar({ margemMaxima: "29,99" }).erros, {});
+    assert.deepEqual(criar({ margemMaxima: "" }).erros, {});
+  });
+
+  it("o teto usa a margem do gerador desta tela (Altis 40%)", () => {
+    const altis = { margemPadrao: 40, pisoSpreadPadrao: 5 };
+    assert.equal(
+      validarUsina(preenchidos({ margemMaxima: "45" }), { modo: "criar", gerador: altis }).erros.margemMaxima,
+      "A margem da usina não pode passar da margem do gerador (40%).",
+    );
+    assert.deepEqual(validarUsina(preenchidos({ margemMaxima: "40" }), { modo: "criar", gerador: altis }).erros, {});
   });
 });
 
