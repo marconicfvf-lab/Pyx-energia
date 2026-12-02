@@ -8,6 +8,7 @@ servers:
     description: Base API path
 tags:
   - name: health
+  - name: publico
   - name: leads
   - name: activities
   - name: follow-ups
@@ -38,7 +39,7 @@ paths:
   /leads:
     post:
       operationId: createLead
-      tags: [leads]
+      tags: [publico]
       summary: Capture a calculator lead
       description: Public endpoint used before opening WhatsApp. Requires explicit LGPD consent.
       requestBody:

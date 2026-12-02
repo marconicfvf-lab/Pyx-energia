@@ -3,6 +3,7 @@ import path from "path";
 
 const root = path.resolve(__dirname, "..", "..");
 const apiClientReactSrc = path.resolve(root, "lib", "api-client-react", "src");
+const apiClientReactGenerated = path.resolve(apiClientReactSrc, "generated");
 const apiZodSrc = path.resolve(root, "lib", "api-zod", "src");
 
 // Our exports make assumptions about the title of the API being "Api" (i.e. generated output is `api.ts`).
@@ -22,10 +23,12 @@ export default defineConfig({
       },
     },
     output: {
-      workspace: apiClientReactSrc,
-      target: "generated",
+      // Workspace dentro de generated/: o orval escreve o index.ts dele na raiz do
+      // workspace e, em src/, acumularia linhas no index.ts escrito à mão.
+      workspace: apiClientReactGenerated,
+      target: ".",
       client: "react-query",
-      mode: "split",
+      mode: "tags-split",
       baseUrl: "/api",
       clean: true,
       prettier: true,
