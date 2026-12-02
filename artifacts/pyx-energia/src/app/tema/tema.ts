@@ -70,31 +70,52 @@ export function misturar(a: string, b: string, pesoDeA: number): string {
   return hex(ca.map((c, i) => c * pesoDeA + cb[i] * (1 - pesoDeA)) as Rgb);
 }
 
+/**
+ * Texto secundário: a mistura do texto cheio com o fundo, se ainda for legível sobre todos os
+ * fundos em que aparece; senão, o próprio texto cheio.
+ */
+function suave(texto: string, fundo: string, peso: number, fundos: string[]): string {
+  const misturado = misturar(texto, fundo, peso);
+  return fundos.every((f) => contraste(misturado, f) >= LEITURA) ? misturado : texto;
+}
+
 function corOuPadrao(cor: string, padrao: string): string {
   return HEX.test(cor) ? cor.toUpperCase() : padrao;
 }
 
 /**
  * Variáveis do contêiner `.app`. Cada cor de fundo `--app-x` tem o seu texto `--app-sobre-x`.
- * `--app-claro` é a base das superfícies (cartões): branco em fundo claro, o próprio fundo um
- * pouco mais claro em fundo escuro. Superfície, texto secundário e bordas saem do app.css.
+ * As versões `--app-sobre-x-suave` são o texto secundário, já conferido (≥ 4,5:1).
+ * `--app-claro` é a base das superfícies (cartões): branco em fundo claro; em fundo escuro,
+ * o fundo um pouco mais claro (ou o que mantiver o texto legível). Superfície e bordas saem do app.css.
  */
 export function variaveisDaMarca(marca: Marca): Record<`--app-${string}`, string> {
   const fundo = corOuPadrao(marca.corFundo, MARCA_PADRAO.corFundo);
   const primaria = corOuPadrao(marca.corPrimaria, MARCA_PADRAO.corPrimaria);
   const destaque = corOuPadrao(marca.corDestaque, MARCA_PADRAO.corDestaque);
+  const sobreFundo = preferir(fundo, primaria, LEITURA_FOLGADA);
+  // Base dos cartões: branco em fundo claro; em fundo escuro ou médio, o fundo um pouco mais
+  // claro, o próprio fundo ou um pouco mais escuro — o primeiro em que o texto continua legível.
   const fundoClaro = textoSobre(fundo) !== CLARO;
+  const bases = fundoClaro ? [CLARO] : [misturar(fundo, CLARO, 0.88), fundo, misturar(fundo, "#000000", 0.88)];
+  const superficieDe = (base: string) => misturar(base, destaque, 0.96); // a mesma conta do app.css
+  const claro = bases.find((b) => contraste(sobreFundo, superficieDe(b)) >= LEITURA) ?? bases[bases.length - 1];
+  const superficie = superficieDe(claro);
   const sobrePrimaria = preferir(primaria, fundo, LEITURA);
 
   return {
     "--app-fundo": fundo,
-    "--app-sobre-fundo": preferir(fundo, primaria, LEITURA_FOLGADA),
+    "--app-sobre-fundo": sobreFundo,
+    /** Texto secundário (no fundo e nos cartões). */
+    "--app-sobre-fundo-suave": suave(sobreFundo, fundo, 0.78, [fundo, superficie]),
     "--app-primaria": primaria,
     "--app-sobre-primaria": sobrePrimaria,
+    /** Texto secundário sobre a primária (rótulos inativos da barra, subtítulo do menu). */
+    "--app-sobre-primaria-suave": suave(sobrePrimaria, primaria, 0.72, [primaria]),
     /** O nome da empresa no menu (sobre a primária): no destaque, como na maquete, se for legível. */
     "--app-marca-sobre-primaria": contraste(destaque, primaria) >= LEITURA ? destaque : sobrePrimaria,
     "--app-destaque": destaque,
     "--app-sobre-destaque": preferir(destaque, primaria, LEITURA),
-    "--app-claro": fundoClaro ? CLARO : misturar(fundo, CLARO, 0.88),
+    "--app-claro": claro,
   };
 }

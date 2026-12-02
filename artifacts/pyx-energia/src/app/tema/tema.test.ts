@@ -32,12 +32,21 @@ const FUNDO_ESCURO: Marca = {
   feitoComPyx: false,
 };
 
-/** Os pares texto/fundo devolvidos: cada `--app-sobre-x` com o seu `--app-x`. */
+// Primária verde média: o texto cheio passa (4,6:1), a versão suave misturada não passaria.
+const VERDE_MEDIO: Marca = { ...PYX, nomeExibicao: "Verde médio", corPrimaria: "#2E7D32" };
+
+// Fundo de tom médio: o texto cheio mal passa, o secundário misturado não passaria.
+const FUNDO_MEDIO: Marca = { ...PYX, nomeExibicao: "Fundo médio", corFundo: "#767676" };
+
+/**
+ * Os pares texto/fundo devolvidos: cada `--app-sobre-x` (e a versão `--app-sobre-x-suave`,
+ * texto secundário) com o seu `--app-x`.
+ */
 function pares(variaveis: Record<string, string>): Array<[string, string, string]> {
   return Object.entries(variaveis)
     .filter(([nome]) => nome.startsWith("--app-sobre-"))
     .map(([nome, texto]) => {
-      const fundo = `--app-${nome.slice("--app-sobre-".length)}`;
+      const fundo = `--app-${nome.slice("--app-sobre-".length).replace(/-suave$/, "")}`;
       assert.ok(variaveis[fundo], `${nome} sem o fundo ${fundo}`);
       return [fundo, texto, variaveis[fundo]];
     });
@@ -47,7 +56,7 @@ function pares(variaveis: Record<string, string>): Array<[string, string, string
 function derivadas(v: Record<string, string>) {
   return {
     superficie: misturar(v["--app-claro"], v["--app-destaque"], 0.96),
-    secundario: misturar(v["--app-sobre-fundo"], v["--app-fundo"], 0.78),
+    secundario: v["--app-sobre-fundo-suave"],
   };
 }
 
@@ -112,7 +121,31 @@ describe("variaveisDaMarca", () => {
     assert.ok(perto(secundario, "#46544E"), `secundário ${secundario}`);
   });
 
-  for (const marca of [PYX, DESTAQUE_CLARO, TUDO_CLARO, FUNDO_ESCURO]) {
+  it("as versões suaves (texto secundário) vêm calculadas, para o fundo e para a primária", () => {
+    for (const marca of [PYX, VERDE_MEDIO, FUNDO_MEDIO]) {
+      const v = variaveisDaMarca(marca);
+      assert.ok(v["--app-sobre-fundo-suave"], `${marca.nomeExibicao} sem --app-sobre-fundo-suave`);
+      assert.ok(v["--app-sobre-primaria-suave"], `${marca.nomeExibicao} sem --app-sobre-primaria-suave`);
+    }
+  });
+
+  it("PYX: as versões suaves ficam onde a mistura as põe (sem cair no texto cheio)", () => {
+    const v = variaveisDaMarca(PYX);
+    assert.equal(v["--app-sobre-fundo-suave"], misturar("#0E2A22", "#F6F4EC", 0.78));
+    assert.equal(v["--app-sobre-primaria-suave"], misturar("#F6F4EC", "#0E2A22", 0.72));
+  });
+
+  it("verde médio (#2E7D32): o texto suave sobre a primária volta ao texto cheio", () => {
+    const v = variaveisDaMarca(VERDE_MEDIO);
+    assert.ok(contraste(v["--app-sobre-primaria-suave"], "#2E7D32") >= 4.5);
+  });
+
+  it("fundo médio (#767676): o texto secundário volta ao texto cheio", () => {
+    const v = variaveisDaMarca(FUNDO_MEDIO);
+    assert.ok(contraste(v["--app-sobre-fundo-suave"], "#767676") >= 4.5);
+  });
+
+  for (const marca of [PYX, DESTAQUE_CLARO, TUDO_CLARO, FUNDO_ESCURO, VERDE_MEDIO, FUNDO_MEDIO]) {
     it(`${marca.nomeExibicao}: todo par texto/fundo devolvido tem contraste de pelo menos 4,5`, () => {
       const v = variaveisDaMarca(marca);
       const lista = pares(v);

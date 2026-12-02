@@ -12,7 +12,7 @@ import {
   type Marca,
   type Perfil,
 } from "@workspace/api-client-react";
-import { marcarSessaoExpirada, useAutenticacao } from "../autenticacao";
+import { esquecerSessaoExpirada, marcarSessaoExpirada, useAutenticacao } from "../autenticacao";
 import { codigoDoErro, statusDoErro } from "../lib/erros";
 import { Tema } from "../tema/Tema";
 import { estadoDoEu, estadoPorCodigo } from "./estadoDoEu";
@@ -99,6 +99,11 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   // Volta a conferir o acesso sempre que o app volta para a frente (suspensão, vencimento).
   const eu = useGetEu({ query: { queryKey: getGetEuQueryKey(), refetchOnWindowFocus: true } });
   const { isFetching: buscandoEu, refetch: buscarEu } = eu;
+
+  // Entrou de novo: o aviso de sessão expirada já cumpriu o papel.
+  useEffect(() => {
+    esquecerSessaoExpirada();
+  }, []);
 
   // Erros de qualquer consulta ou gravação, durante o uso.
   useEffect(() => {

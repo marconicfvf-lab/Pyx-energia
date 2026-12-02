@@ -40,14 +40,24 @@ export function marcarSessaoExpirada(): void {
   }
 }
 
-/** Lê e apaga a marca de sessão expirada. */
+/**
+ * Lê a marca de sessão expirada sem apagar: o Clerk pode recarregar a tela de entrar ao
+ * redirecionar depois do signOut, e o aviso precisa continuar lá.
+ */
 export function lerSessaoExpirada(): boolean {
   try {
-    const marcada = sessionStorage.getItem(SESSAO_EXPIRADA) === "1";
-    sessionStorage.removeItem(SESSAO_EXPIRADA);
-    return marcada;
+    return sessionStorage.getItem(SESSAO_EXPIRADA) === "1";
   } catch {
     return false;
+  }
+}
+
+/** Apaga a marca quando a pessoa entra de novo. */
+export function esquecerSessaoExpirada(): void {
+  try {
+    sessionStorage.removeItem(SESSAO_EXPIRADA);
+  } catch {
+    // sem sessionStorage: nada guardado
   }
 }
 

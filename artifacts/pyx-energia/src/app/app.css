@@ -3,8 +3,9 @@
  * As cores vêm de variáveis no contêiner `.app`, postas por `variaveisDaMarca(marca)`:
  *   --app-fundo / --app-sobre-fundo, --app-primaria / --app-sobre-primaria,
  *   --app-destaque / --app-sobre-destaque, --app-marca-sobre-primaria, --app-claro.
- * Daqui saem as derivadas (superfície, texto secundário, bordas). Para a marca da PYX elas caem
- * nos valores da maquete (#FFFDF6, #46544E, #D9D4C3, #E6E1D0); o teste de tema.ts confere as contas.
+ *   e os textos secundários --app-sobre-fundo-suave e --app-sobre-primaria-suave (já conferidos).
+ * Daqui saem as derivadas (superfície, bordas). Para a marca da PYX caem nos valores da
+ * maquete (#FFFDF6, #46544E, #D9D4C3, #E6E1D0); o teste de tema.ts confere as contas.
  */
 
 /* Em camadas (base e components): as classes utilitárias do Tailwind que as telas usarem
@@ -49,7 +50,9 @@
   .app {
     /* Derivadas da marca */
     --app-superficie: color-mix(in srgb, var(--app-claro) 96%, var(--app-destaque));
-    --app-texto-secundario: color-mix(in srgb, var(--app-sobre-fundo) 78%, var(--app-fundo));
+    /* Texto secundário: calculado em tema.ts (mistura com o fundo, ou o texto cheio quando a
+       mistura não chegaria a 4,5:1). O nome antigo fica como apelido para as telas. */
+    --app-texto-secundario: var(--app-sobre-fundo-suave);
     --app-borda: color-mix(
       in srgb,
       color-mix(in srgb, var(--app-fundo) 90%, var(--app-destaque)) 87%,
@@ -60,7 +63,6 @@
       color-mix(in srgb, var(--app-fundo) 90%, var(--app-destaque)) 94%,
       var(--app-sobre-fundo)
     );
-    --app-sobre-primaria-suave: color-mix(in srgb, var(--app-sobre-primaria) 72%, var(--app-primaria));
     --app-realce: color-mix(in srgb, var(--app-destaque) 22%, var(--app-superficie));
     --app-sombra: 0 1px 2px color-mix(in srgb, var(--app-sobre-fundo) 8%, transparent),
       0 8px 24px -12px color-mix(in srgb, var(--app-sobre-fundo) 22%, transparent);

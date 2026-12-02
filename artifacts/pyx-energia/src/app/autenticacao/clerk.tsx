@@ -94,7 +94,8 @@ function ImplementacaoClerk({ children }: { children: ReactNode }) {
     () => ({
       estado: !isLoaded ? "carregando" : isSignedIn ? "autenticado" : "anonimo",
       nome: user?.fullName || user?.primaryEmailAddress?.emailAddress || null,
-      sair: () => signOut(),
+      // Sair (e o 401 no meio do uso) volta para a tela de entrar do app, nunca para a home do site.
+      sair: () => signOut({ redirectUrl: entrar }),
       FormularioDeEntrar,
       FormularioDeCriarConta,
     }),
@@ -112,6 +113,7 @@ export function ProvedorClerk({ children }: { children: ReactNode }) {
       appearance={clerkAppearance}
       signInUrl={entrar}
       signUpUrl={criarConta}
+      afterSignOutUrl={entrar}
       localization={{
         signIn: { start: { title: "Bem-vindo de volta", subtitle: "Entre para acessar o painel" } },
         signUp: { start: { title: "Crie sua conta", subtitle: "Use o e-mail em que você recebeu o convite" } },
