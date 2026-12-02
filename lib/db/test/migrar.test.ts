@@ -129,7 +129,7 @@ describe("lock_timeout da migração", () => {
 
   it("recusa um valor fora do padrão antes de tocar no banco", async () => {
     const b = await banco({ ate: "0000_base" });
-    for (const ruim of ["5; drop table leads", "abc", "-1s", "5 s", "1h"]) {
+    for (const ruim of ["5; drop table leads", "abc", "-1s", "5 s", "1h", "0s", "0ms", "0min"]) {
       process.env.MIGRAR_LOCK_TIMEOUT = ruim;
       await expect(aplicarMigracoes(b.url, { pasta: await pastaCom({}) })).rejects.toThrow(
         /MIGRAR_LOCK_TIMEOUT/,

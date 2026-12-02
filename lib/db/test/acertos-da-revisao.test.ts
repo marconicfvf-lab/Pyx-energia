@@ -168,8 +168,8 @@ describe("clientes e o robô", () => {
   it("o perfil sistema não lê nenhum cliente; o administrador lê", async () => {
     await b.sql.query(
       `insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id)
-       values ($1, 'fisica', 'Cliente', '39053344705', $2)`,
-      [pyx, entidadePyx],
+       values ($1, 'fisica', 'Cliente', $3, $2)`,
+      [pyx, entidadePyx, String(10_000_000_000 + ++sequencia * 7)],
     );
     const sistema = await comoApp({ empresa: pyx, perfil: "sistema" }, (c) => c.query("select id from clientes"));
     expect(sistema.rowCount).toBe(0);

@@ -16,7 +16,7 @@ const CRIAR_TABELA = `create table if not exists public.migracoes_aplicadas (
   aplicada_em timestamptz not null default now()
 )`;
 
-const PADRAO_LOCK_TIMEOUT = /^\d+(ms|s|min)$/;
+const PADRAO_LOCK_TIMEOUT = /^[1-9]\d*(ms|s|min)$/;
 const LOCK_TIMEOUT_PADRAO = "5s";
 const LOCK_NAO_DISPONIVEL = "55P03";
 
@@ -26,7 +26,7 @@ function lerLockTimeout(): string {
   const valor = process.env.MIGRAR_LOCK_TIMEOUT?.trim() || LOCK_TIMEOUT_PADRAO;
   if (!PADRAO_LOCK_TIMEOUT.test(valor)) {
     throw new Error(
-      `MIGRAR_LOCK_TIMEOUT="${valor}" é inválido: use um número seguido de ms, s ou min (por exemplo 5s). Nada foi aplicado.`,
+      `MIGRAR_LOCK_TIMEOUT="${valor}" é inválido: use um número maior que zero seguido de ms, s ou min (por exemplo 5s; zero desliga o limite). Nada foi aplicado.`,
     );
   }
   return valor;

@@ -518,7 +518,7 @@ export function definirResponsavel(
 export function excluirLead(acesso: Acesso, leadId: number): Promise<boolean> {
   return acesso.run(async (tx) => {
     // Ordem de travas do webhook: conversa primeiro, depois o lead (o gatilho de mensagem trava o lead).
-    const conversas = await tx
+    await tx
       .select({ id: conversationsTable.id })
       .from(conversationsTable)
       .where(and(eq(conversationsTable.leadId, leadId), eq(conversationsTable.empresaId, acesso.empresaId)))
@@ -529,10 +529,11 @@ export function excluirLead(acesso: Acesso, leadId: number): Promise<boolean> {
       .where(and(eq(leadsTable.id, leadId), eq(leadsTable.empresaId, acesso.empresaId)))
       .for("update");
     // O lead apagado leva o histórico inteiro: as mensagens saem em cascata com a conversa.
+    // Apaga por predicado, já com o lead travado: conversa ligada a ele entre uma leitura e outra não sobra órfã.
     // Descadastros (opt_outs) e contatos de campanha não são do lead e ficam.
-    if (conversas.length > 0) {
-      await tx.delete(conversationsTable).where(inArray(conversationsTable.id, conversas.map((c) => c.id)));
-    }
+    await tx
+      .delete(conversationsTable)
+      .where(and(eq(conversationsTable.leadId, leadId), eq(conversationsTable.empresaId, acesso.empresaId)));
     const [apagado] = await tx
       .delete(leadsTable)
       .where(and(eq(leadsTable.id, leadId), eq(leadsTable.empresaId, acesso.empresaId)))

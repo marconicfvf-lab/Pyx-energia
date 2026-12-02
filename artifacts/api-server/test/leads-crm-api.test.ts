@@ -337,7 +337,7 @@ describe("GET /api/leads e GET /api/leads/resumo", () => {
     const [cliente] = await consultar(
       `insert into clientes (empresa_id, tipo_pessoa, nome, cpf_cnpj, entidade_faturadora_id, lead_id)
        values ($1, 'fisica', 'Com Cliente', $4, $2, $3) returning id`,
-      [empresaLista, entidade.id, id, gerarCpf([1, 3, 5, 7, 9, 2, 4, 6, 8])],
+      [empresaLista, entidade.id, id, gerarCpf([2, 0, 0, 0, 0, 0, 0, 0, 2])],
     );
 
     const res = await lista().get(`/api/leads/${id}`);
@@ -516,6 +516,7 @@ describe("DELETE /api/leads/:id", () => {
       return conversa.id as number;
     };
     const conversaDoLead = await novaConversa(id, telefone, ["primeira mensagem", "segunda mensagem"]);
+    const segundaConversa = await novaConversa(id, "sessao-site-do-lead", ["mensagem do site"]);
     const conversaDoOutro = await novaConversa(outro, "5581990000054", ["mensagem do vizinho"]);
     await consultar("insert into opt_outs (empresa_id, phone, reason) values ($1, $2, 'pediu para sair')", [empresaA, telefone]);
 
@@ -524,6 +525,8 @@ describe("DELETE /api/leads/:id", () => {
     expect(res.status).toBe(204);
     expect(await consultar("select id from conversations where id = $1", [conversaDoLead])).toEqual([]);
     expect(await consultar("select id from messages where conversation_id = $1", [conversaDoLead])).toEqual([]);
+    expect(await consultar("select id from conversations where id = $1", [segundaConversa])).toEqual([]);
+    expect(await consultar("select id from messages where conversation_id = $1", [segundaConversa])).toEqual([]);
     expect(await consultar("select 1 from conversations where id = $1", [conversaDoOutro])).toHaveLength(1);
     expect(await consultar("select body from messages where conversation_id = $1", [conversaDoOutro])).toEqual([
       { body: "mensagem do vizinho" },
