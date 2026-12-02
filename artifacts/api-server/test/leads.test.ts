@@ -53,7 +53,7 @@ describe("POST /api/leads", () => {
     });
 
     const { rows } = await app.banco.sql.query(
-      "select name, phone, customer_type, state, city, average_bill, estimated_monthly_savings, estimated_annual_savings, source, stage, consent_at, consent_text from leads where id = $1",
+      "select name, phone, customer_type, state, city, average_bill, estimated_monthly_savings, estimated_annual_savings, source, origem, etapa, stage, consent_at, consent_text from leads where id = $1",
       [res.body.id],
     );
     expect(rows).toHaveLength(1);
@@ -67,12 +67,24 @@ describe("POST /api/leads", () => {
       estimated_monthly_savings: 160,
       estimated_annual_savings: 1920,
       source: "calculator",
+      origem: "site",
+      etapa: "novo_lead",
       stage: "novo",
       consent_text: CONSENTIMENTO,
     });
     expect(rows[0].consent_at).toBeInstanceOf(Date);
     expect(rows[0].consent_at.getTime()).toBeGreaterThanOrEqual(antes - 1000);
     expect(rows[0].consent_at.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+
+  it("formulário com parâmetro de anúncio na origem grava a origem anúncio", async () => {
+    const res = await app.anonimo
+      .post("/api/leads")
+      .send(corpoDeLead({ phone: "81 99999-0004", source: "calculator | gclid=abc" }));
+
+    expect(res.status).toBe(201);
+    const { rows } = await app.banco.sql.query("select source, origem from leads where id = $1", [res.body.id]);
+    expect(rows).toEqual([{ source: "calculator | gclid=abc", origem: "anúncio" }]);
   });
 
   it("com o mesmo telefone, em outro formato, não cria um segundo lead", async () => {

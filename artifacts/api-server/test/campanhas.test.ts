@@ -176,7 +176,7 @@ describe("campanha: disparo", () => {
     );
     expect(envios[0].provider_message_id).toMatch(/^log-\d+$/);
     const lead = (await consultar("select * from leads where phone = '5581999990301'"))[0];
-    expect(lead).toMatchObject({ name: "Ana Teste", source: "campanha:Disparo Teste", city: "Recife" });
+    expect(lead).toMatchObject({ name: "Ana Teste", source: "campanha:Disparo Teste", origem: "campanha", city: "Recife" });
     expect(primeiro.lead_id).toBe(lead.id);
     const atividades = await consultar("select type, content from activities where lead_id = $1", [lead.id]);
     expect(atividades).toEqual([

@@ -93,11 +93,16 @@ describe("POST /api/chat/messages", () => {
       name: "Contato sem nome",
       phone: `site:${conversaId}`,
       source: "chat-site",
-      stage: "qualificacao",
+      origem: "site",
+      etapa: "novo_lead",
+      stage: "novo",
       city: null,
       customer_type: null,
       average_bill: null,
     });
+    expect(
+      await consultar("select 1 from activities where lead_id = $1 and type = 'mudanca_etapa'", [leadId]),
+    ).toEqual([]);
 
     const nome = await chat(sessao, "Ana Teste");
     expect(nome.body.reply).toBe("Prazer, Ana Teste! Em qual cidade fica o imóvel?");
@@ -112,7 +117,7 @@ describe("POST /api/chat/messages", () => {
     const tipo = await chat(sessao, "CPF");
     expect(tipo.body.reply).toBe("Perfeito, Ana Teste. Qual é o valor médio da sua conta de luz por mês?");
     lead = (await consultar("select * from leads where id = $1", [leadId]))[0];
-    expect(lead).toMatchObject({ customer_type: "CPF", average_bill: null, stage: "qualificacao" });
+    expect(lead).toMatchObject({ customer_type: "CPF", average_bill: null, etapa: "novo_lead", stage: "novo" });
 
     const conta = await chat(sessao, "R$ 800");
     expect(conta.body.reply).toMatch(/R\$\s*28 por mês \(R\$\s*339 por ano\)/);
@@ -125,6 +130,7 @@ describe("POST /api/chat/messages", () => {
       average_bill: 800,
       estimated_monthly_savings: 28.25,
       estimated_annual_savings: 339,
+      etapa: "proposta_enviada",
       stage: "proposta",
     });
 
@@ -145,8 +151,7 @@ describe("POST /api/chat/messages", () => {
       [leadId],
     );
     expect(etapas.map((a) => a.content)).toEqual([
-      "Etapa alterada de novo para qualificacao pelo robô.",
-      "Etapa alterada de qualificacao para proposta pelo robô.",
+      "Etapa alterada de Novo lead para Proposta enviada pelo robô.",
     ]);
   });
 
@@ -165,6 +170,7 @@ describe("POST /api/chat/messages", () => {
       city: "Fortaleza",
       customer_type: "CNPJ",
       average_bill: 2000,
+      etapa: "proposta_enviada",
       stage: "proposta",
     });
     expect(lead.estimated_monthly_savings).toBeGreaterThan(0);
@@ -176,7 +182,7 @@ describe("POST /api/chat/messages", () => {
 
     expect(res.status).toBe(200);
     const lead = await leadPorTelefone("5581999990301");
-    expect(lead).toMatchObject({ name: "Dora Teste", source: "chat-site" });
+    expect(lead).toMatchObject({ name: "Dora Teste", source: "chat-site", origem: "site" });
     expect(res.body.leadId).toBe(lead!.id);
     const conversa = (await consultar("select lead_id from conversations where id = $1", [res.body.conversationId]))[0];
     expect(conversa.lead_id).toBe(lead!.id);
@@ -237,7 +243,7 @@ describe("POST /api/webhooks/whatsapp", () => {
     expect(mensagens[1].provider_message_id).toMatch(/^log-\d+$/);
 
     const lead = await leadPorTelefone(telefone);
-    expect(lead).toMatchObject({ name: "Ana Teste", source: "whatsapp" });
+    expect(lead).toMatchObject({ name: "Ana Teste", source: "whatsapp", origem: "WhatsApp" });
     const conversa = (
       await consultar("select * from conversations where channel = 'whatsapp' and contact_key = $1", [telefone])
     )[0];
@@ -269,7 +275,7 @@ describe("POST /api/webhooks/whatsapp", () => {
     expect(mensagens[1].body).toBe("Prazer, Bruno Teste! Em qual cidade fica o imóvel?");
     expect(mensagens[1].provider_message_id).toMatch(/^log-\d+$/);
     const lead = await leadPorTelefone(telefone);
-    expect(lead).toMatchObject({ name: "Bruno Teste", source: "whatsapp" });
+    expect(lead).toMatchObject({ name: "Bruno Teste", source: "whatsapp", origem: "WhatsApp" });
     const conversa = (
       await consultar("select lead_id from conversations where channel = 'whatsapp' and contact_key = $1", [telefone])
     )[0];
@@ -290,6 +296,7 @@ describe("POST /api/webhooks/whatsapp", () => {
       city: "Recife",
       customer_type: "CNPJ",
       average_bill: 3000,
+      etapa: "proposta_enviada",
       stage: "proposta",
     });
     const mensagens = await mensagensDoTelefone(telefone);
@@ -376,6 +383,7 @@ describe("POST /api/webhooks/whatsapp", () => {
     expect(Buffer.compare(documento.content, bytes)).toBe(0);
     const lead = (await leadPorTelefone(telefone))!;
     expect(documento.lead_id).toBe(lead.id);
+    expect(lead.etapa).toBe("fatura_recebida");
     expect(lead.stage).toBe("fatura");
     const atividades = await consultar(
       "select type, content from activities where lead_id = $1 order by id",
@@ -383,7 +391,7 @@ describe("POST /api/webhooks/whatsapp", () => {
     );
     expect(atividades).toEqual([
       { type: "whatsapp", content: "Fatura recebida pelo WhatsApp (image/jpeg, 1 KB)." },
-      { type: "mudanca_etapa", content: "Etapa alterada de novo para fatura pelo robô." },
+      { type: "mudanca_etapa", content: "Etapa alterada de Novo lead para Fatura recebida pelo robô." },
     ]);
     const mensagens = await mensagensDoTelefone(telefone);
     expect(mensagens[mensagens.length - 1]).toMatchObject({ direction: "saida", from_agent: true });
@@ -426,7 +434,35 @@ describe("POST /api/webhooks/whatsapp", () => {
     );
     const lead = (await leadPorTelefone(telefone))!;
     expect(await consultar("select 1 from lead_documents where lead_id = $1", [lead.id])).toHaveLength(0);
+    expect(lead.etapa).toBe("novo_lead");
     expect(lead.stage).toBe("novo");
+  });
+
+  it("lead perdido que manda uma conta de luz continua perdido, com o documento guardado e sem mudança de etapa", async () => {
+    const telefone = "5581999990124";
+    const [criado] = await consultar(
+      "insert into leads (name, phone, source, etapa, motivo_perda) values ('Paula Perdida', $1, 'whatsapp', 'perdido', 'Sem interesse') returning id",
+      [telefone],
+    );
+
+    await webhook({
+      event: "messages.upsert",
+      data: {
+        key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false, id: "EVO-IMG-0124" },
+        pushName: "Paula Perdida",
+        base64: Buffer.from("fatura-ficticia-perdida").toString("base64"),
+        message: { imageMessage: { mimetype: "image/jpeg", caption: "minha fatura de energia" } },
+      },
+    });
+
+    const documentos = await consultar("select kind from lead_documents where lead_id = $1", [criado.id]);
+    expect(documentos).toEqual([{ kind: "fatura" }]);
+    const lead = (await leadPorTelefone(telefone))!;
+    expect(lead.etapa).toBe("perdido");
+    expect(lead.stage).toBe("perdido");
+    expect(
+      await consultar("select 1 from activities where lead_id = $1 and type = 'mudanca_etapa'", [criado.id]),
+    ).toEqual([]);
   });
 
   it("fatura de quem já tem valor da conta devolve o PDF da simulação", async () => {

@@ -16,6 +16,7 @@ import {
 } from "@workspace/db";
 import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
 import { empresaEstaAtiva } from "./empresaDoCanal";
+import { avancarPeloRobo } from "./funil";
 import { flagHighValueLead } from "./highValue";
 import { extractPhone, stripPhones } from "./phone";
 import { estimateSavings } from "./pricing";
@@ -251,27 +252,6 @@ async function scheduleFollowUp(tx: Tx, leadId: number, title: string, hours: nu
   await tx.update(leadsTable).set({ nextFollowUpAt: dueAt }).where(eq(leadsTable.id, leadId));
 }
 
-async function advanceStage(tx: Tx, lead: Lead, stage: Lead["stage"]): Promise<void> {
-  const order = [
-    "novo",
-    "qualificacao",
-    "fatura",
-    "proposta",
-    "documentos",
-    "assinatura",
-    "ativacao",
-  ];
-  const current = order.indexOf(lead.stage);
-  const next = order.indexOf(stage);
-  if (current < 0 || next <= current) return;
-  await tx.update(leadsTable).set({ stage }).where(eq(leadsTable.id, lead.id));
-  await tx.insert(activitiesTable).values({
-    leadId: lead.id,
-    type: "mudanca_etapa",
-    content: `Etapa alterada de ${lead.stage} para ${stage} pelo robô.`,
-  });
-}
-
 export interface InboundMediaInput {
   mimeType: string;
   fileName?: string;
@@ -470,7 +450,7 @@ export async function handleInbound(acesso: Acesso, input: {
           type: "whatsapp",
           content: `${kind === "fatura" ? "Fatura recebida" : kind === "documento" ? "Documento recebido" : "Arquivo recebido"} pelo WhatsApp (${media.mimeType}, ${sizeKb} KB).`,
         });
-        if (kind === "fatura") await advanceStage(tx, lead, "fatura");
+        if (kind === "fatura") await avancarPeloRobo(acesso, tx, lead, "fatura_recebida");
       });
       stored = true;
       if (kind === "fatura") {
@@ -678,7 +658,7 @@ async function sendContractAndTermo(params: {
           generatorName: generator,
         });
         if (sent === 2) {
-          await acesso.run((tx) => advanceStage(tx, lead, "assinatura"));
+          await acesso.run((tx) => avancarPeloRobo(acesso, tx, lead, "assinatura"));
           const reply =
             "Anotado: usina " + generator + "! Acabei de te enviar o contrato e o termo de adesão, ambos com a referência " +
             reference +
@@ -739,7 +719,7 @@ async function sendContractAndTermo(params: {
         generatorName: generator,
       });
       if (sent === 2) {
-        await acesso.run((tx) => advanceStage(tx, lead, "assinatura"));
+        await acesso.run((tx) => avancarPeloRobo(acesso, tx, lead, "assinatura"));
         const reply =
           "Perfeito! Acabei de te enviar dois documentos: o contrato de adesão e o termo de adesão, ambos com a referência " +
           reference +
@@ -817,7 +797,7 @@ async function sendContractAndTermo(params: {
         type: "whatsapp",
         content: `${input.channel === "site" ? "Chat do site" : "WhatsApp"} — lead: ${input.text}`,
       });
-      await advanceStage(tx, lead, result.qualified && ready ? "proposta" : "qualificacao");
+      if (result.qualified && ready) await avancarPeloRobo(acesso, tx, lead, "proposta_enviada");
       await scheduleFollowUp(
         tx,
         lead.id,

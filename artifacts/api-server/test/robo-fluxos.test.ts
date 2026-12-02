@@ -86,8 +86,8 @@ describe("indicação e cadastro de representante", () => {
     const res = await webhook(telefone, "Carla Souza 81 98888-7701");
 
     expect(res.body).toEqual({ received: true });
-    const [indicado] = await consultar("select id, name, phone, source, stage, empresa_id from leads where phone = '5581988887701'");
-    expect(indicado).toMatchObject({ name: "Carla Souza", phone: "5581988887701", source: "indicacao", stage: "novo" });
+    const [indicado] = await consultar("select id, name, phone, source, origem, etapa, stage, empresa_id from leads where phone = '5581988887701'");
+    expect(indicado).toMatchObject({ name: "Carla Souza", phone: "5581988887701", source: "indicacao", origem: "indicação", etapa: "novo_lead", stage: "novo" });
     expect(await consultar("select title, completed from follow_up_tasks where lead_id = $1", [indicado.id])).toEqual([
       { title: "Contatar indicação de Ana Indica", completed: false },
     ]);
@@ -184,10 +184,10 @@ describe("simulação, usina, plano e contrato", () => {
     expect(saidas[0]).toMatch(/^\[PDF\] Seu contrato de adesão · ref\. /);
     expect(saidas[1]).toMatch(/^\[PDF\] Termo de adesão · ref\. /);
     expect(saidas[2]).toMatch(/^Perfeito! Acabei de te enviar dois documentos: o contrato de adesão e o termo de adesão/);
-    const [lead] = await consultar("select stage, generator_name from leads where id = $1", [leadId]);
-    expect(lead).toEqual({ stage: "assinatura", generator_name: "Joa Energia" });
+    const [lead] = await consultar("select etapa, stage, generator_name from leads where id = $1", [leadId]);
+    expect(lead).toEqual({ etapa: "assinatura", stage: "assinatura", generator_name: "Joa Energia" });
     expect(await consultar("select content from activities where lead_id = $1 and type = 'mudanca_etapa'", [leadId])).toEqual([
-      { content: "Etapa alterada de fatura para assinatura pelo robô." },
+      { content: "Etapa alterada de Fatura recebida para Assinatura pelo robô." },
     ]);
   });
 
@@ -204,8 +204,8 @@ describe("simulação, usina, plano e contrato", () => {
     const saidas = await saidasDepoisDoCenario(conversaId, 1);
     expect(saidas).toHaveLength(1);
     expect(saidas[0]).toMatch(/^\[ESCOLHA-USINA\] Antes de eu gerar seu contrato: no seu estado atendemos com duas usinas parceiras\. Altis Energia: .*\. Já a Conecta Energia: .*\. Qual você prefere\?$/);
-    const [lead] = await consultar("select stage, generator_name from leads where id = $1", [leadId]);
-    expect(lead).toEqual({ stage: "fatura", generator_name: null });
+    const [lead] = await consultar("select etapa, stage, generator_name from leads where id = $1", [leadId]);
+    expect(lead).toEqual({ etapa: "fatura_recebida", stage: "fatura", generator_name: null });
   });
 
   it("escolha da usina com plano inequívoco grava usina e plano, envia o contrato e avança para assinatura", async () => {
@@ -221,8 +221,8 @@ describe("simulação, usina, plano e contrato", () => {
     const saidas = await saidasDepoisDoCenario(conversaId, 2);
     expect(saidas.map((s) => s.slice(0, 22))).toEqual(["[PDF] Seu contrato de ", "[PDF] Termo de adesão ", "Anotado: usina Conecta"]);
     expect(saidas[2]).toMatch(/^Anotado: usina Conecta Energia! Acabei de te enviar o contrato e o termo de adesão/);
-    const [lead] = await consultar("select stage, generator_name, contract_years from leads where id = $1", [leadId]);
-    expect(lead).toEqual({ stage: "assinatura", generator_name: "Conecta Energia", contract_years: 1 });
+    const [lead] = await consultar("select etapa, stage, generator_name, contract_years from leads where id = $1", [leadId]);
+    expect(lead).toEqual({ etapa: "assinatura", stage: "assinatura", generator_name: "Conecta Energia", contract_years: 1 });
   });
 
   it("escolha ambígua do plano pede confirmação; a confirmação inequívoca envia o contrato", async () => {
@@ -239,8 +239,8 @@ describe("simulação, usina, plano e contrato", () => {
     expect(saidas).toEqual([
       "[CONFIRMA-PLANO] Anotado: Conecta Energia! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?",
     ]);
-    let [lead] = await consultar("select stage, generator_name, contract_years from leads where id = $1", [leadId]);
-    expect(lead).toEqual({ stage: "fatura", generator_name: "Conecta Energia", contract_years: null });
+    let [lead] = await consultar("select etapa, stage, generator_name, contract_years from leads where id = $1", [leadId]);
+    expect(lead).toEqual({ etapa: "fatura_recebida", stage: "fatura", generator_name: "Conecta Energia", contract_years: null });
 
     await webhook(telefone, "sem fidelidade");
 
@@ -248,8 +248,8 @@ describe("simulação, usina, plano e contrato", () => {
     expect(saidas).toHaveLength(3);
     expect(saidas[0]).toMatch(/^\[PDF\] Seu contrato de adesão/);
     expect(saidas[2]).toMatch(/^Anotado: usina Conecta Energia!/);
-    [lead] = await consultar("select stage, generator_name, contract_years from leads where id = $1", [leadId]);
-    expect(lead).toEqual({ stage: "assinatura", generator_name: "Conecta Energia", contract_years: 0 });
+    [lead] = await consultar("select etapa, stage, generator_name, contract_years from leads where id = $1", [leadId]);
+    expect(lead).toEqual({ etapa: "assinatura", stage: "assinatura", generator_name: "Conecta Energia", contract_years: 0 });
   });
 });
 
