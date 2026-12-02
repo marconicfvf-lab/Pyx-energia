@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { empresaIdColunaDoContexto } from "./empresas";
 
@@ -50,7 +51,13 @@ export const entidadesFaturadorasTable = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [unique("entidades_faturadoras_empresa_id_id").on(t.empresaId, t.id)],
+  (t) => [
+    unique("entidades_faturadoras_empresa_id_id").on(t.empresaId, t.id),
+    // Uma entidade própria por empresa; cooperativas podem ser várias.
+    uniqueIndex("entidades_faturadoras_uma_propria_por_empresa")
+      .on(t.empresaId)
+      .where(sql`${t.tipo} = 'propria'`),
+  ],
 );
 
 export const geradoresTable = pgTable(

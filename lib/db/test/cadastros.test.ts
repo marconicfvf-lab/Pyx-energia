@@ -339,7 +339,7 @@ describe("políticas por perfil", () => {
     await expect(comoApp(vendedor(), (c) => insereUnidade(c, pyx, doVendedor, "pol-nova"))).rejects.toThrow(ERRO_POLITICA);
   });
 
-  it("administrador e sistema leem todos os clientes da empresa; sistema não lê geradores nem usinas", async () => {
+  it("administrador lê todos os clientes da empresa; sistema não lê clientes, geradores nem usinas", async () => {
     const adm = await comoApp(admin(), (c) => ids(c, "clientes"));
     expect(adm).toEqual(expect.arrayContaining([doVendedor, deOutro]));
     const sis = await comoApp({ empresa: pyx, perfil: "sistema" }, async (c) => ({
@@ -350,8 +350,9 @@ describe("políticas por perfil", () => {
       entidades: (await ids(c, "entidades_faturadoras")).length,
       distribuidoras: (await ids(c, "distribuidoras")).length,
     }));
-    expect(sis.clientes).toEqual(adm);
-    expect(sis.unidades).toEqual(expect.arrayContaining([unidadeDoVendedor, unidadeDeOutro]));
+    expect(sis.clientes).toEqual([]);
+    // A leitura de unidades depende de enxergar o cliente: sem clientes, sem unidades.
+    expect(sis.unidades).toEqual([]);
     expect([sis.geradores, sis.usinas, sis.entidades]).toEqual([0, 0, 0]);
     expect(sis.distribuidoras).toBe(57);
     await expect(comoApp({ empresa: pyx, perfil: "sistema" }, (c) => insereCliente(c, pyx, entidadePyx))).rejects.toThrow(ERRO_POLITICA);

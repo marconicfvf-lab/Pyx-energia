@@ -111,6 +111,18 @@ describe("serviço do funil", () => {
     expect((await lerLead(leadId)).motivo_perda).toBe("Outro");
   });
 
+  it("ao sair de cliente_ativo, só um cliente ativo muda; inativo e em_adesao ficam como estão", async () => {
+    for (const situacao of ["inativo", "em_adesao"]) {
+      for (const destino of [{ etapa: "assinatura" }, { etapa: "perdido", motivoPerda: "Outro" }] as const) {
+        const leadId = await criarLead("cliente_ativo", true);
+        await banco.sql.query("update clientes set situacao = $2 where lead_id = $1", [leadId, situacao]);
+        await admin.run((tx) => funil.mudarEtapa(admin, tx, leadId, destino));
+        expect(await situacaoDoCliente(leadId), `${situacao} -> ${destino.etapa}`).toBe(situacao);
+        expect((await lerLead(leadId)).etapa).toBe(destino.etapa);
+      }
+    }
+  });
+
   it("mudança sem cliente_ativo não mexe no cliente vinculado", async () => {
     const aberto = await criarLead("proposta_enviada", true);
     await banco.sql.query("update clientes set situacao = 'inativo' where lead_id = $1", [aberto]);

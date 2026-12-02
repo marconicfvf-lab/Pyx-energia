@@ -579,10 +579,30 @@ describe("limite de clientes do plano", () => {
     expect(await situacaoDeA()).toBe("inativo");
     expect(await registros()).toEqual(antes);
 
-    await quem().patch(`/api/clientes/${b.id}`).send({ situacao: "inativo" });
+    const inativarB = await quem().patch(`/api/clientes/${b.id}`).send({ situacao: "inativo" });
+    expect(inativarB.status).toBe(200);
     const liberado = await quem().post(`/api/leads/${lead}/etapa`).send({ etapa: "cliente_ativo" });
     expect(liberado.status).toBe(200);
     expect(await situacaoDeA()).toBe("ativo");
+  });
+
+  it("sair de cliente_ativo não reativa na contagem um cliente que o administrador inativou: o limite não é contornado", async () => {
+    const { id, quem } = await empresaComLimite("limite-saida-funil", 1);
+    const leadA = await inserirLead("assinatura", { empresaId: id, cpfCnpj: cpfNovo() });
+    const a = (await quem().post(`/api/leads/${leadA}/converter`).send({})).body;
+    const ativar = await quem().post(`/api/leads/${leadA}/etapa`).send({ etapa: "cliente_ativo" });
+    expect(ativar.status).toBe(200);
+    const inativarA = await quem().patch(`/api/clientes/${a.id}`).send({ situacao: "inativo" });
+    expect(inativarA.status).toBe(200);
+    const b = await quem().post("/api/clientes").send({ nome: "Cliente B", cpfCnpj: cpfNovo() });
+    expect(b.status).toBe(201);
+
+    const sair = await quem().post(`/api/leads/${leadA}/etapa`).send({ etapa: "assinatura" });
+
+    expect(sair.status).toBe(200);
+    expect((await consultar("select situacao from clientes where id = $1", [a.id]))[0]!.situacao).toBe("inativo");
+    const [{ n }] = await consultar("select count(*)::int as n from clientes where empresa_id = $1 and situacao <> 'inativo'", [id]);
+    expect(n).toBe(1);
   });
 
   it("rajada de conversões simultâneas de leads diferentes: com o plano uma abaixo do limite, só uma passa", async () => {

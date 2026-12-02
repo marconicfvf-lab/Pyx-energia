@@ -73,10 +73,18 @@ export function planejarMudanca(
 
 type SituacaoDoCliente = "em_adesao" | "ativo" | "inativo";
 
-/** Só mudanças que entram ou saem de cliente_ativo mexem no cliente; as demais devolvem null. */
-function situacaoDoCliente(de: LeadEtapa, para: LeadEtapa): SituacaoDoCliente | null {
+/**
+ * Só mudanças que entram ou saem de cliente_ativo mexem no cliente; as demais devolvem null.
+ * Ao sair, só um cliente ativo muda: um inativo (ou em adesão) fica como está, senão voltaria a
+ * contar para o limite do plano sem conferência.
+ */
+function situacaoDoCliente(
+  de: LeadEtapa,
+  para: LeadEtapa,
+  atual: SituacaoDoCliente | undefined,
+): SituacaoDoCliente | null {
   if (para === "cliente_ativo") return "ativo";
-  if (de !== "cliente_ativo") return null;
+  if (de !== "cliente_ativo" || atual !== "ativo") return null;
   return para === "perdido" ? "inativo" : "em_adesao";
 }
 
@@ -87,6 +95,7 @@ async function aplicar(
   lead: Lead,
   plano: MudancaPlanejada,
   sufixoDoTexto: string,
+  situacaoAtualDoCliente?: SituacaoDoCliente,
 ): Promise<Lead> {
   const [atualizado] = await tx
     .update(leadsTable)
@@ -106,12 +115,20 @@ async function aplicar(
     autorMembroId: acesso.membroId,
   });
 
-  const situacao = situacaoDoCliente(lead.etapa, plano.etapa);
+  const situacao = situacaoDoCliente(lead.etapa, plano.etapa, situacaoAtualDoCliente);
   if (situacao) {
+    const saindo = lead.etapa === "cliente_ativo";
     await tx
       .update(clientesTable)
       .set({ situacao })
-      .where(and(eq(clientesTable.leadId, lead.id), eq(clientesTable.empresaId, acesso.empresaId)));
+      .where(
+        and(
+          eq(clientesTable.leadId, lead.id),
+          eq(clientesTable.empresaId, acesso.empresaId),
+          // Ao sair, a escrita só vale se o cliente ainda estiver ativo.
+          saindo ? eq(clientesTable.situacao, "ativo") : undefined,
+        ),
+      );
   }
 
   await auditar(acesso, tx, {
@@ -163,7 +180,7 @@ export async function mudarEtapa(
   if (!plano) return lead;
   // Um cliente inativo que volta a ativo passa a contar para o limite; em adesão já contava.
   if (plano.etapa === "cliente_ativo" && cliente?.situacao === "inativo") await conferirLimite(acesso, tx);
-  return aplicar(acesso, tx, lead, plano, "");
+  return aplicar(acesso, tx, lead, plano, "", cliente?.situacao);
 }
 
 const POSICAO_ABERTA = new Map(ETAPAS_ABERTAS.map((etapa, i) => [etapa, i]));

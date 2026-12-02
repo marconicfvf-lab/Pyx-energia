@@ -246,8 +246,9 @@ describe("atividades, tarefas e documentos do vendedor", () => {
     ]);
 
   it("inclui nota no próprio lead e a movimentação avança", async () => {
+    // O vendedor não grava ultima_movimentacao_em direto: o passado é montado pelo dono, fora do contexto.
+    await b.sql.query("update leads set ultima_movimentacao_em = now() - interval '1 day' where id = $1", [seed.bia.lead]);
     const r = await comoApp(bia(), async (c) => {
-      await c.query("update leads set ultima_movimentacao_em = now() - interval '1 day' where id = $1", [seed.bia.lead]);
       const nova = await nota(c, seed.bia.lead, { tipo: "ligacao" });
       const lead = await c.query("select ultima_movimentacao_em > now() - interval '1 hour' as recente from leads where id = $1", [seed.bia.lead]);
       return [nova.rowCount, lead.rows[0].recente];
