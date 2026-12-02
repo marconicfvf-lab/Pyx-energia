@@ -35,6 +35,7 @@ import {
 import { acessoDe, acessoDoCanal } from "../middlewares/contexto";
 import { flagHighValueLead } from "../services/highValue";
 import { normalizePhone } from "../services/phone";
+import { publicLeadResponse } from "../services/publicLead";
 
 export const leadsDoSiteRouter: IRouter = Router();
 const router: IRouter = Router();
@@ -140,35 +141,7 @@ leadsDoSiteRouter.post("/leads", async (req, res): Promise<void> => {
   });
   if (!lead) throw new Error("Lead do site não foi gravado");
   await flagHighValueLead(acesso, lead);
-  // A resposta vai a um visitante anônimo: leva só o que esta submissão informou,
-  // nunca dados do registro que já existia com o mesmo telefone.
-  const agora = new Date();
-  const safeLead = {
-    id: lead.id,
-    name: fields.name,
-    phone,
-    customerType: fields.customerType,
-    cpfCnpj: fields.cpfCnpj ?? null,
-    company: parsed.data.company ?? null,
-    jobTitle: parsed.data.jobTitle ?? null,
-    segment: parsed.data.segment ?? null,
-    unitCount: parsed.data.unitCount ?? null,
-    state: fields.state,
-    city: fields.city,
-    distributor: parsed.data.distributor ?? null,
-    averageBill: fields.averageBill,
-    estimatedMonthlySavings: fields.estimatedMonthlySavings,
-    estimatedAnnualSavings: fields.estimatedAnnualSavings,
-    source: parsed.data.source,
-    stage: "novo" as const,
-    consentAt: fields.consentAt,
-    consentText: fields.consentText,
-    createdAt: agora,
-    updatedAt: agora,
-    nextFollowUpAt: null,
-    notes: null,
-  };
-  res.status(201).json(CreateLeadResponse.parse(safeLead));
+  res.status(201).json(CreateLeadResponse.parse(publicLeadResponse(lead.id, phone, parsed.data, new Date())));
 });
 
 
