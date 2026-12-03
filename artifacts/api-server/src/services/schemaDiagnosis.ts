@@ -19,7 +19,7 @@ export function expectedSchema(): SchemaShape {
 }
 
 export type SchemaDiagnosis =
-  | ({ conexao: true } & SchemaGaps)
+  | ({ conexao: true; podeCriar: boolean; donoDeLeads: boolean } & SchemaGaps)
   | { conexao: false; codigo: string };
 
 /**
@@ -47,6 +47,15 @@ export async function diagnoseSchema(): Promise<SchemaDiagnosis> {
          join pg_namespace n on n.oid = t.typnamespace
         where n.nspname = 'public'`,
     );
+    // Criar tabela ou tipo pede permissão no esquema; acrescentar coluna pede
+    // ser dono da tabela. As duas perguntas só consultam o catálogo.
+    const privileges = await client.query<{ pode_criar: boolean; dono_de_leads: boolean | null }>(
+      `select has_schema_privilege(current_user, 'public', 'CREATE') as pode_criar,
+              (select pg_has_role(current_user, c.relowner, 'USAGE')
+                 from pg_class c
+                 join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'public' and c.relname = 'leads' and c.relkind = 'r') as dono_de_leads`,
+    );
     await client.query("rollback");
     const found: SchemaShape = { tables: {}, enums: {} };
     for (const row of columns.rows) {
@@ -55,7 +64,12 @@ export async function diagnoseSchema(): Promise<SchemaDiagnosis> {
     for (const row of enums.rows) {
       (found.enums[row.typname] ??= []).push(row.enumlabel);
     }
-    return { conexao: true, ...compareSchema(expectedSchema(), found) };
+    return {
+      conexao: true,
+      podeCriar: privileges.rows[0]?.pode_criar === true,
+      donoDeLeads: privileges.rows[0]?.dono_de_leads === true,
+      ...compareSchema(expectedSchema(), found),
+    };
   } catch (error) {
     await client.query("rollback").catch(() => undefined);
     return { conexao: false, codigo: errorCode(error) };
