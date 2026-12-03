@@ -25,6 +25,39 @@ export class ErroDaFerramenta extends Error {
 }
 
 /**
+ * Confere, antes de qualquer conexão, se o valor tem o formato de um endereço de banco, e devolve
+ * o valor sem espaços nas pontas (a colagem pelo celular costuma trazer uma quebra de linha). Sem
+ * isto, um texto qualquer vira um nome de servidor inexistente e o erro que aparece é de rede. As
+ * mensagens dizem o que está errado, nunca o valor.
+ */
+export function enderecoDeBanco(valor: string, variavel: string): string {
+  const url = valor.trim();
+  const naoRepetido = "O valor não é repetido aqui porque o log é público.";
+  if (/\s/.test(url)) {
+    throw new ErroDaFerramenta(
+      `${variavel} tem espaço ou quebra de linha no meio do valor: cole o endereço inteiro, numa linha só. ${naoRepetido}`,
+    );
+  }
+  if (!/^postgres(ql)?:\/\//i.test(url)) {
+    throw new ErroDaFerramenta(
+      `${variavel} não tem o formato de um endereço de banco: deveria começar com postgres:// ou postgresql://. ${naoRepetido}`,
+    );
+  }
+  let servidor = "";
+  try {
+    servidor = new URL(url).hostname;
+  } catch {
+    throw new ErroDaFerramenta(
+      `${variavel} começa como um endereço de banco, mas não pôde ser lido até o fim (um caractere especial na senha costuma causar isso). ${naoRepetido}`,
+    );
+  }
+  if (!servidor) {
+    throw new ErroDaFerramenta(`${variavel} não diz qual é o servidor do banco. ${naoRepetido}`);
+  }
+  return url;
+}
+
+/**
  * O texto que uma ferramenta pode imprimir sobre um erro. A mensagem e o `detail` do driver
  * podem trazer valores de linhas (violação de unicidade), usuário ou endereço: só o código sai.
  */
@@ -120,8 +153,8 @@ export function lerArgumentosDeConferencia(
   argv: string[],
   env: Record<string, string | undefined> = process.env,
 ): ArgumentosDeConferencia {
-  const url = env.DATABASE_URL;
-  if (!url) throw new ErroDaFerramenta("Defina DATABASE_URL com a conexão do banco a conferir.");
+  if (!env.DATABASE_URL) throw new ErroDaFerramenta("Defina DATABASE_URL com a conexão do banco a conferir.");
+  const url = enderecoDeBanco(env.DATABASE_URL, "DATABASE_URL");
   const referenciaUrl = env.REFERENCIA_URL;
   if (!referenciaUrl) {
     throw new ErroDaFerramenta(
@@ -174,7 +207,7 @@ export function lerArgumentosDeEnsaio(
       "Esta ferramenta aplica as migrações no banco de DATABASE_URL. Só use com uma cópia descartável dos dados e confirme com --copia-descartavel. Nada foi feito.",
     );
   }
-  const url = env.DATABASE_URL;
-  if (!url) throw new ErroDaFerramenta("Defina DATABASE_URL com a conexão da cópia descartável.");
+  if (!env.DATABASE_URL) throw new ErroDaFerramenta("Defina DATABASE_URL com a conexão da cópia descartável.");
+  const url = enderecoDeBanco(env.DATABASE_URL, "DATABASE_URL");
   return { url: urlDeFerramenta(url) };
 }

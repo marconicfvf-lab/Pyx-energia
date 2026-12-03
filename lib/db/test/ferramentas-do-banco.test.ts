@@ -81,3 +81,56 @@ describe("lerArgumentosDeConferencia", () => {
     }
   });
 });
+
+describe("formato de DATABASE_URL", () => {
+  const referencia = { REFERENCIA_URL: "postgres://b@h2/ref" };
+  const mensagemDe = (valor: string): string => {
+    try {
+      lerArgumentosDeConferencia([], { DATABASE_URL: valor, ...referencia });
+    } catch (erro) {
+      return mensagemSegura(erro);
+    }
+    return "";
+  };
+
+  it("um texto que não é endereço de banco é recusado antes de qualquer conexão, sem ser repetido", () => {
+    const mensagem = mensagemDe("TEXTO_COLADO_POR_ENGANO");
+    expect(mensagem).toMatch(/DATABASE_URL/);
+    expect(mensagem).toMatch(/postgres:\/\//);
+    expect(mensagem).not.toContain("TEXTO_COLADO_POR_ENGANO");
+  });
+
+  it("um endereço de outro tipo (https) também é recusado", () => {
+    const mensagem = mensagemDe("https://usuario_secreto:senha_secreta@exemplo.test/x");
+    expect(mensagem).toMatch(/postgres:\/\//);
+    for (const pedaco of ["usuario_secreto", "senha_secreta", "exemplo.test"]) {
+      expect(mensagem).not.toContain(pedaco);
+    }
+  });
+
+  it("espaço ou quebra de linha no meio do valor é recusado, sem repetir o valor", () => {
+    const mensagem = mensagemDe("postgres://usuario_secreto:senha_secreta@db.exemplo.test/db\noutra linha");
+    expect(mensagem).toMatch(/espaço|quebra de linha/i);
+    for (const pedaco of ["usuario_secreto", "senha_secreta", "db.exemplo.test"]) {
+      expect(mensagem).not.toContain(pedaco);
+    }
+  });
+
+  it("espaço ou quebra de linha só nas pontas (colagem pelo celular) é aparado", () => {
+    const lido = lerArgumentosDeConferencia([], {
+      DATABASE_URL: "  postgres://a:b@h:5432/db?sslmode=require\n",
+      ...referencia,
+    });
+    expect(lido.url).toBe("postgres://a:b@h:5432/db?sslmode=require&uselibpqcompat=true");
+  });
+
+  it("endereço sem servidor é recusado", () => {
+    expect(mensagemDe("postgres:///db")).toMatch(/servidor/i);
+  });
+
+  it("um endereço válido passa como está", () => {
+    expect(lerArgumentosDeConferencia([], { DATABASE_URL: "postgresql://a:b@h/db", ...referencia }).url).toBe(
+      "postgresql://a:b@h/db",
+    );
+  });
+});
