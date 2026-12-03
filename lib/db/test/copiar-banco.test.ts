@@ -117,6 +117,27 @@ describe("copiarBanco", () => {
     );
   });
 
+  it("tabelas de outro sistema (prefixo radar_) ficam fora da cópia, e o resultado diz quais", async () => {
+    const b = await antigo();
+    await b.sql.query("create table radar_leads (id serial primary key, nome text)");
+    await b.sql.query("insert into radar_leads (nome) values ('a'), ('b')");
+    const r = await copiarBanco({ url: b.url, referenciaUrl: (await referencia()).url, leadDeTeste: LEAD_DE_TESTE, agora: DIA });
+
+    expect(r.copiou, r.mensagem).toBe(true);
+    expect(r.tabelas.map((t) => t.nome)).not.toContain("radar_leads");
+    expect(r.foraDaCopia).toEqual(["radar_leads"]);
+    const copia = await tabelasDe(b, "copia_20261202");
+    expect(Object.keys(copia)).not.toContain("radar_leads");
+    expect(copia.leads).toBe(4);
+    // A tabela do outro sistema ficou como estava.
+    expect((await tabelasDe(b, "public")).radar_leads).toBe(2);
+
+    const texto = formatarResultadoDaCopia(r);
+    expect(texto).toMatch(/de outro sistema.*fora da cópia/i);
+    expect(texto).toContain("radar_leads");
+    semDadosSensiveis(texto);
+  });
+
   it("a cópia tem os mesmos dados das linhas, coluna a coluna", async () => {
     const b = await antigo();
     const ref = await referencia();

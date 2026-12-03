@@ -309,6 +309,49 @@ describe("conferirBanco: estrutura", () => {
     expect(r.diferencasAceitas).toHaveLength(1);
   });
 
+  it("tabelas e sequências de outro sistema (prefixo radar_) são aceitas: a migração não toca nelas", async () => {
+    const b = await antigo();
+    await b.sql.query("create table radar_leads (id serial primary key, nome text)");
+    await b.sql.query("create index radar_leads_nome_idx on radar_leads (nome)");
+    await b.sql.query("create table radar_users (id uuid primary key)");
+    await b.sql.query("alter table radar_users enable row level security");
+
+    const r = await conferir(b.url);
+    expect(falhas(r)).toEqual([]);
+    expect(r.passou).toBe(true);
+    expect(r.diferencas).toEqual([]);
+    expect(r.diferencasAceitas).toEqual([
+      { tipo: "tabela", objeto: "radar_leads", situacao: "a mais no destino, de outro sistema" },
+      { tipo: "tabela", objeto: "radar_users", situacao: "a mais no destino, de outro sistema" },
+      { tipo: "sequência", objeto: "radar_leads_id_seq", situacao: "a mais no destino, de outro sistema" },
+    ]);
+    expect(r.outrosSistemas).toEqual([
+      { tabela: "radar_leads", segurancaPorLinha: false },
+      { tabela: "radar_users", segurancaPorLinha: true },
+    ]);
+
+    const texto = formatarRelatorio(r);
+    expect(texto).toContain("tabela radar_leads: a mais no destino, de outro sistema");
+    expect(texto).toMatch(/radar_leads: segurança por linha desligada/);
+    expect(texto).toMatch(/radar_users: segurança por linha ligada/);
+    expect(texto).toMatch(/APROVADO/);
+    semDadosSensiveis(texto);
+  });
+
+  it("uma tabela a mais que só parece de outro sistema continua reprovando", async () => {
+    const b = await antigo();
+    await b.sql.query("create table radarleads (id integer)");
+    await b.sql.query("create table leads_radar_ (id integer)");
+
+    const r = await conferir(b.url);
+    expect(falhas(r)).toEqual(["estrutura"]);
+    expect(r.diferencas).toEqual([
+      { tipo: "tabela", objeto: "leads_radar_", situacao: "a mais no destino" },
+      { tipo: "tabela", objeto: "radarleads", situacao: "a mais no destino" },
+    ]);
+    expect(r.outrosSistemas).toEqual([]);
+  });
+
   it("enum com rótulo a mais, restrição e valor padrão diferentes", async () => {
     const b = await antigo();
     await b.sql.query("alter type lead_stage add value 'rotulo_novo'");

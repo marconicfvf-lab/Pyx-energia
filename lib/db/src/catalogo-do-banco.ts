@@ -19,7 +19,8 @@ export type SituacaoDaDiferenca =
   | "faltando no destino"
   | "a mais no destino"
   | "definição diferente"
-  | "ligada no destino, não forçada";
+  | "ligada no destino, não forçada"
+  | "a mais no destino, de outro sistema";
 
 /**
  * A segurança por linha ligada (e não forçada) num destino cuja referência ainda a tem desligada.
@@ -27,6 +28,25 @@ export type SituacaoDaDiferenca =
  * diferença que não impede migrar. Forçada é outro caso: aí o próprio dono fica sem acesso.
  */
 export const SITUACAO_ACEITA: SituacaoDaDiferenca = "ligada no destino, não forçada";
+
+/**
+ * Prefixos dos nomes de objetos que pertencem a outro sistema que divide o mesmo banco. Hoje, o
+ * Radar de prospecção do dono (tabelas `radar_*`). As migrações deste pacote citam as próprias
+ * tabelas pelo nome e não tocam nessas; por isso elas não impedem migrar, não entram na cópia de
+ * segurança e vão para o ensaio só com a estrutura (ver `scripts/copia-para-ensaio.sh`, que repete
+ * o prefixo).
+ */
+export const PREFIXOS_DE_OUTROS_SISTEMAS: readonly string[] = ["radar_"];
+
+/** Um objeto a mais no destino cujo nome (ou o da tabela dele) tem o prefixo de outro sistema. */
+export const SITUACAO_DE_OUTRO_SISTEMA: SituacaoDaDiferenca = "a mais no destino, de outro sistema";
+
+/** As situações que aparecem no relatório mas não reprovam a conferência. */
+export const SITUACOES_ACEITAS: readonly SituacaoDaDiferenca[] = [SITUACAO_ACEITA, SITUACAO_DE_OUTRO_SISTEMA];
+
+export function ehDeOutroSistema(nome: string | null | undefined): boolean {
+  return !!nome && PREFIXOS_DE_OUTROS_SISTEMAS.some((prefixo) => nome.startsWith(prefixo));
+}
 
 export type Diferenca = { tipo: TipoDeObjeto; objeto: string; situacao: SituacaoDaDiferenca };
 
@@ -185,7 +205,9 @@ export function compararCatalogos(destino: Catalogo, referencia: Catalogo): Dife
     } else if (d.definicao !== o.definicao) registrar(d, "definição diferente");
   }
   for (const [chave, o] of destino) {
-    if (!referencia.has(chave)) registrar(o, "a mais no destino");
+    if (referencia.has(chave)) continue;
+    const deOutroSistema = ehDeOutroSistema(o.tabela ?? o.objeto);
+    registrar(o, deOutroSistema ? SITUACAO_DE_OUTRO_SISTEMA : "a mais no destino");
   }
   return diferencas.sort(
     (a, b) =>

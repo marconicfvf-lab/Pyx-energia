@@ -135,7 +135,11 @@ if [ "$versao_do_cliente" -lt "$versao_da_origem" ]; then
   exit 1
 fi
 
-pg_dump --schema=public --no-owner --no-privileges --format=custom --lock-wait-timeout=30s \
+# Tabelas de outro sistema que divide o banco (hoje o Radar, `radar_*`): vão para o ensaio só com a
+# estrutura, sem as linhas. A migração não toca nelas, e as linhas são dados pessoais que não têm
+# por que sair do banco. O prefixo é o mesmo de PREFIXOS_DE_OUTROS_SISTEMAS (src/catalogo-do-banco.ts).
+pg_dump --schema=public --exclude-table-data='public.radar_*' \
+  --no-owner --no-privileges --format=custom --lock-wait-timeout=30s \
   --file "$copia" --dbname "$ORIGEM_URL" </dev/null >"$registro" 2>&1
 codigo=$?
 [ "$codigo" -eq 0 ] || falhou "pg_dump (lê a origem)" "$codigo"

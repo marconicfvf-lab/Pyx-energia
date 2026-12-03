@@ -4,7 +4,14 @@
 // O log do GitHub Actions é público: o relatório tem contagens e NOMES de tabelas, colunas e
 // objetos, nunca valores de linhas (ver `resumo`) nem a conexão.
 import pg from "pg";
-import { compararCatalogos, lerCatalogo, SITUACAO_ACEITA, type Diferenca } from "./catalogo-do-banco";
+import {
+  compararCatalogos,
+  lerCatalogo,
+  SITUACAO_ACEITA,
+  SITUACAO_DE_OUTRO_SISTEMA,
+  SITUACOES_ACEITAS,
+  type Diferenca,
+} from "./catalogo-do-banco";
 import { ErroDaFerramenta } from "./ferramentas-do-banco";
 import { aplicarMigracoes, listarTags } from "./migrar";
 
@@ -47,8 +54,13 @@ export type RelatorioConferencia = {
   condicoes: Condicao[];
   /** As diferenças que reprovam. */
   diferencas: Diferenca[];
-  /** As que não impedem a migração (ver SITUACAO_ACEITA): aparecem no relatório, não reprovam. */
+  /** As que não impedem a migração (ver SITUACOES_ACEITAS): aparecem no relatório, não reprovam. */
   diferencasAceitas: Diferenca[];
+  /**
+   * As tabelas de outro sistema que dividem o banco e se a segurança por linha está ligada nelas.
+   * A migração não toca nelas; a informação serve para o dono conferir a proteção dos dados.
+   */
+  outrosSistemas: { tabela: string; segurancaPorLinha: boolean }[];
   /** A migração mais nova registrada no destino (ou a base, se não há histórico). */
   tagDeReferencia: string;
   resumo: ResumoDoBanco;
@@ -344,6 +356,7 @@ export async function conferirBanco(opcoes: OpcoesConferencia): Promise<Relatori
 
   let diferencas: Diferenca[] = [];
   let diferencasAceitas: Diferenca[] = [];
+  let outrosSistemas: RelatorioConferencia["outrosSistemas"] = [];
   if (desconhecidas.length > 0) {
     condicoes.push({
       id: "estrutura",
@@ -354,8 +367,14 @@ export async function conferirBanco(opcoes: OpcoesConferencia): Promise<Relatori
   } else {
     const catalogoDaRef = await catalogoDaReferencia(opcoes.referenciaUrl, tagDeReferencia);
     const todas = compararCatalogos(catalogoDoDestino, catalogoDaRef);
-    diferencas = todas.filter((d) => d.situacao !== SITUACAO_ACEITA);
-    diferencasAceitas = todas.filter((d) => d.situacao === SITUACAO_ACEITA);
+    diferencas = todas.filter((d) => !SITUACOES_ACEITAS.includes(d.situacao));
+    diferencasAceitas = todas.filter((d) => SITUACOES_ACEITAS.includes(d.situacao));
+    outrosSistemas = diferencasAceitas
+      .filter((d) => d.tipo === "tabela" && d.situacao === SITUACAO_DE_OUTRO_SISTEMA)
+      .map((d) => ({
+        tabela: d.objeto,
+        segurancaPorLinha: /ativada=true/.test(catalogoDoDestino.get(`segurança por linha|${d.objeto}`)?.definicao ?? ""),
+      }));
     const aceitas =
       diferencasAceitas.length > 0
         ? ` Há ${diferencasAceitas.length} diferença(s) aceita(s), que não impede(m) a migração; veja a lista abaixo.`
@@ -390,6 +409,7 @@ export async function conferirBanco(opcoes: OpcoesConferencia): Promise<Relatori
     condicoes,
     diferencas,
     diferencasAceitas,
+    outrosSistemas,
     tagDeReferencia,
     resumo: fatos.resumo,
   };
@@ -409,12 +429,27 @@ export function formatarRelatorio(r: RelatorioConferencia): string {
     linhas.push("", `Diferenças de estrutura em relação a ${r.tagDeReferencia}:`);
     for (const d of r.diferencas) linhas.push(`  - ${d.tipo} ${d.objeto}: ${d.situacao}`);
   }
-  if (r.diferencasAceitas.length > 0) {
+  const jaLigadas = r.diferencasAceitas.filter((d) => d.situacao === SITUACAO_ACEITA);
+  if (jaLigadas.length > 0) {
     linhas.push(
       "",
       "Diferenças aceitas (não impedem a migração: o dono das tabelas não é afetado, e a migração liga a segurança por linha de qualquer forma):",
     );
-    for (const d of r.diferencasAceitas) linhas.push(`  - ${d.tipo} ${d.objeto}: ${d.situacao}`);
+    for (const d of jaLigadas) linhas.push(`  - ${d.tipo} ${d.objeto}: ${d.situacao}`);
+  }
+  const deOutroSistema = r.diferencasAceitas.filter((d) => d.situacao === SITUACAO_DE_OUTRO_SISTEMA);
+  if (deOutroSistema.length > 0) {
+    linhas.push(
+      "",
+      "Diferenças aceitas, de outro sistema que divide o banco (não impedem a migração: ela não toca nesses objetos):",
+    );
+    for (const d of deOutroSistema) linhas.push(`  - ${d.tipo} ${d.objeto}: ${d.situacao}`);
+  }
+  if (r.outrosSistemas.length > 0) {
+    linhas.push("", "Proteção das tabelas de outro sistema (para o dono conferir; a migração não muda isto):");
+    for (const t of r.outrosSistemas) {
+      linhas.push(`  - ${t.tabela}: segurança por linha ${t.segurancaPorLinha ? "ligada" : "desligada"}`);
+    }
   }
   linhas.push("", "Tabelas de public e linhas:");
   for (const t of r.resumo.tabelas) {

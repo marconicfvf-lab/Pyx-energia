@@ -5,6 +5,7 @@
 //
 // O log do GitHub Actions é público: a saída tem nomes de tabelas e contagens, nada mais.
 import pg from "pg";
+import { ehDeOutroSistema } from "./catalogo-do-banco";
 import {
   conferirBanco,
   formatarRelatorio,
@@ -28,6 +29,8 @@ export type ResultadoDaCopia = {
   motivoDaRecusa?: MotivoDaRecusa;
   mensagem: string;
   tabelas: { nome: string; linhas: number }[];
+  /** Tabelas de outro sistema que divide o banco: a migração não toca nelas, então não são copiadas. */
+  foraDaCopia: string[];
   /** Nulo quando a cópia foi recusada antes de conferir. */
   relatorio: RelatorioConferencia | null;
 };
@@ -66,6 +69,7 @@ export async function copiarBanco(opcoes: OpcoesCopia): Promise<ResultadoDaCopia
       mensagem:
         "A cópia exige --lead-de-teste <nome>: o nome de um lead criado pelo site nas últimas 24 horas, que prova que este é o banco do site. Nada foi conferido nem criado.",
       tabelas: [],
+      foraDaCopia: [],
       relatorio: null,
     };
   }
@@ -77,6 +81,7 @@ export async function copiarBanco(opcoes: OpcoesCopia): Promise<ResultadoDaCopia
       motivoDaRecusa: "conferencia",
       mensagem: "A conferência do banco não passou: a cópia não foi feita e nada foi criado.",
       tabelas: [],
+      foraDaCopia: [],
       relatorio,
     };
   }
@@ -88,6 +93,7 @@ export async function copiarBanco(opcoes: OpcoesCopia): Promise<ResultadoDaCopia
     motivoDaRecusa,
     mensagem,
     tabelas: [],
+    foraDaCopia: [],
     relatorio,
   });
 
@@ -110,7 +116,9 @@ export async function copiarBanco(opcoes: OpcoesCopia): Promise<ResultadoDaCopia
         `select c.relname as nome from pg_class c join pg_namespace n on n.oid = c.relnamespace
           where n.nspname = 'public' and c.relkind in ('r', 'p') order by 1`,
       );
-      const nomes = lista.rows.map((r) => r.nome as string);
+      const todas = lista.rows.map((r) => r.nome as string);
+      const nomes = todas.filter((nome) => !ehDeOutroSistema(nome));
+      const foraDaCopia = todas.filter((nome) => ehDeOutroSistema(nome));
 
       await c.query(`create schema ${identificador(esquema)}`);
       for (const nome of nomes) {
@@ -138,6 +146,7 @@ export async function copiarBanco(opcoes: OpcoesCopia): Promise<ResultadoDaCopia
         esquema,
         mensagem: `Cópia criada no esquema ${esquema}: ${nomes.length} tabelas, contagens conferidas.`,
         tabelas: nomes.map((nome) => ({ nome, linhas: origem[nome] })),
+        foraDaCopia,
         relatorio,
       };
     } catch (erro) {
@@ -161,6 +170,12 @@ export function formatarResultadoDaCopia(r: ResultadoDaCopia): string {
   if (r.copiou) {
     linhas.push("", `Tabelas copiadas para ${r.esquema} (nome: linhas):`);
     for (const t of r.tabelas) linhas.push(`  ${t.nome}: ${t.linhas}`);
+    if (r.foraDaCopia.length > 0) {
+      linhas.push(
+        "",
+        `Tabelas de outro sistema, fora da cópia (a migração não toca nelas): ${r.foraDaCopia.join(", ")}`,
+      );
+    }
   }
   return linhas.join("\n");
 }

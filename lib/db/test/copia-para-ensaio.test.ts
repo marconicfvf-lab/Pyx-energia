@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { type BancoDeTeste, criarBancoVazio, urlDeAdministracao } from "./banco";
+import { type BancoDeTeste, conectar, criarBancoVazio, urlDeAdministracao } from "./banco";
 import pg from "pg";
 import { criarBancoAntigo, DADOS_SENSIVEIS, PEDACOS_SENSIVEIS, VALORES_SENSIVEIS } from "./banco-antigo";
 
@@ -127,6 +127,27 @@ describe("copia-para-ensaio.sh", () => {
     semDadosSensiveis(r.tudo);
     semPedacosDaConexao(r.tudo, [origem.url, destino.url]);
     expect(r.tudo).toMatch(/concluíd/i);
+  });
+
+  it("tabelas de outro sistema (prefixo radar_) vão para o ensaio só com a estrutura, sem as linhas", async () => {
+    const origem = await banco("antigo");
+    const destino = await banco("vazio");
+    // Criada pelo usuário da conexão, como em produção, onde ele lê as tabelas do outro sistema.
+    const dono = await conectar(origem.url);
+    try {
+      await dono.query("create table radar_leads (id serial primary key, nome text)");
+      await dono.query("insert into radar_leads (nome) values ('linha do radar'), ('outra linha')");
+    } finally {
+      await dono.end();
+    }
+    const r = await rodar({ ORIGEM_URL: origem.url, DESTINO_URL: destino.url });
+    if (!clienteDoServidor) return recusadaPorVersao(r);
+    expect(r.codigo, r.tudo).toBe(0);
+    const doDestino = await contagens(destino);
+    expect(doDestino.radar_leads).toBe(0);
+    expect(doDestino.leads).toBe(3);
+    expect((await contagens(origem)).radar_leads).toBe(2);
+    expect(r.tudo).not.toContain("linha do radar");
   });
 
   it("não escreve nada na origem", async () => {
