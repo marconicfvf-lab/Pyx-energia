@@ -8,8 +8,10 @@ import { BrazilState, useCreateLead } from "@workspace/api-client-react";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
 import {
   ConnectionType,
+  contractYearsOnStateChange,
   DEFAULT_CONNECTION,
   formatCurrency,
+  initialContractYears,
   MINIMUM_KWH_BY_CONNECTION,
   parseBillInput,
   quoteSavings,
@@ -54,7 +56,7 @@ export function Calculator() {
   const [bill, setBill] = useState(2500);
   const [billFocused, setBillFocused] = useState(false);
   const [connection, setConnection] = useState<ConnectionType>(DEFAULT_CONNECTION);
-  const [contractYears, setContractYears] = useState(1);
+  const [contractYears, setContractYears] = useState(() => initialContractYears("PE"));
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [customerType, setCustomerType] = useState<"CPF" | "CNPJ">("CPF");
@@ -80,9 +82,7 @@ export function Calculator() {
     if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
     // Os planos mudam conforme o estado: nos estados de fidelidade (PE e só-Joa)
     // só existem os valores 0/1, e nos de tabela não existe o zero.
-    const novoEhFidelidade = uf === "PE" || JOA_ONLY_STATES.has(uf);
-    if (novoEhFidelidade && contractYears > 1) setContractYears(1);
-    if (!novoEhFidelidade && contractYears === 0) setContractYears(1);
+    setContractYears(contractYearsOnStateChange(state, uf, contractYears));
   };
   const quote = quoteSavings(bill, connection, contractYears, state, contractYears >= 1);
   const fidelityOptions = isPE

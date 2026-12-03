@@ -46,7 +46,7 @@ export function CityLanding({
     faqByQuestion("Qual o investimento inicial?"),
     {
       q: `Qual desconto na conta de luz em ${city}?`,
-      a: `Você escolhe pelo tempo de contrato: 25% para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% acima de 3 anos. O desconto incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. A proposta final depende da análise da fatura.`,
+      a: `O desconto começa em 20%, sem fidelidade, e cresce com o tempo de contrato: 25% para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% acima de 3 anos. O desconto incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. A proposta final depende da análise da fatura.`,
     },
     faqByQuestion("O que acontece com a minha conta da distribuidora?"),
     faqByQuestion("Em quanto tempo o desconto começa?"),
