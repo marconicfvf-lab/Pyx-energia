@@ -125,6 +125,26 @@ jobs:
         env:
           SERVICO: ${{ job.services.postgres.id }}
         run: |
+          # O GitHub imprime o registro deste servidor no fim da execução, e o log é público. Um erro
+          # numa restauração ou numa migração ensaiada faria o servidor escrever ali o comando que
+          # falhou e até a linha de dados envolvida. Por isso o servidor descartável fica mudo antes
+          # de receber qualquer coisa: nem erro, nem comando, nem contexto vão para o registro.
+          docker exec "$SERVICO" psql -U postgres -v ON_ERROR_STOP=1 -q \
+            -c "alter system set log_min_messages = 'panic'" \
+            -c "alter system set log_min_error_statement = 'panic'" \
+            -c "alter system set log_statement = 'none'" \
+            -c "alter system set log_min_duration_statement = -1" \
+            -c "select pg_reload_conf()" >/dev/null
+          mudo=""
+          for tentativa in 1 2 3 4 5 6 7 8 9 10; do
+            mudo="$(docker exec "$SERVICO" psql -U postgres -X -t -A -c "select current_setting('log_min_messages') || '/' || current_setting('log_min_error_statement')")"
+            [ "$mudo" = "panic/panic" ] && break
+            sleep 1
+          done
+          if [ "$mudo" != "panic/panic" ]; then
+            echo "Recusado: não foi possível calar o registro do servidor descartável. Nada foi feito."
+            exit 1
+          fi
           for banco in referencia copia_ensaio; do
             docker exec "$SERVICO" psql -U postgres -v ON_ERROR_STOP=1 -q -c "create database $banco"
           done
