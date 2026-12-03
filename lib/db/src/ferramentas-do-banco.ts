@@ -31,16 +31,28 @@ export class ErroDaFerramenta extends Error {
  * mensagens dizem o que está errado, nunca o valor.
  */
 export function enderecoDeBanco(valor: string, variavel: string): string {
-  const url = valor.trim();
   const naoRepetido = "O valor não é repetido aqui porque o log é público.";
-  if (/\s/.test(url)) {
+  // Alguns painéis copiam `NOME="valor"` em vez do valor puro; o que interessa é o valor.
+  const semAspas = (texto: string): string => texto.trim().replace(/^(["'])(.*)\1$/s, "$2").trim();
+  const url = semAspas(semAspas(valor).replace(/^[A-Za-z_][A-Za-z0-9_]*=/, ""));
+  if (/^postgres(ql)?:\/\//i.test(url) && /\s/.test(url)) {
     throw new ErroDaFerramenta(
       `${variavel} tem espaço ou quebra de linha no meio do valor: cole o endereço inteiro, numa linha só. ${naoRepetido}`,
     );
   }
   if (!/^postgres(ql)?:\/\//i.test(url)) {
+    let tipo = "o valor colado é outro texto";
+    if (/^[•●∙·*.\s]+$/u.test(url)) {
+      tipo = "o que foi colado é o valor escondido (só bolinhas ou asteriscos), não o valor de verdade";
+    } else if (/^https?:\/\//i.test(url)) {
+      tipo = "o que foi colado é um endereço de site (http), não o do banco";
+    } else if (url.length < 30) {
+      tipo = "o valor colado é curto demais para ser um endereço de banco (menos de 30 caracteres)";
+    } else if (/postgres(ql)?:\/\//i.test(url)) {
+      tipo = "o endereço do banco aparece no meio de outro texto";
+    }
     throw new ErroDaFerramenta(
-      `${variavel} não tem o formato de um endereço de banco: deveria começar com postgres:// ou postgresql://. ${naoRepetido}`,
+      `${variavel} não tem o formato de um endereço de banco: deveria começar com postgres:// ou postgresql://, e ${tipo}. ${naoRepetido}`,
     );
   }
   let servidor = "";

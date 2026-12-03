@@ -133,4 +133,23 @@ describe("formato de DATABASE_URL", () => {
       "postgresql://a:b@h/db",
     );
   });
+
+  it("aceita o formato NOME=valor e aspas em volta, como alguns painéis copiam", () => {
+    const ler = (valor: string) => lerArgumentosDeConferencia([], { DATABASE_URL: valor, ...referencia }).url;
+    expect(ler('POSTGRES_URL_NON_POOLING="postgres://a:b@h/db"')).toBe("postgres://a:b@h/db");
+    expect(ler("POSTGRES_URL_NON_POOLING=postgres://a:b@h/db")).toBe("postgres://a:b@h/db");
+    expect(ler('"postgres://a:b@h/db"')).toBe("postgres://a:b@h/db");
+    expect(ler("'postgres://a:b@h/db'")).toBe("postgres://a:b@h/db");
+  });
+
+  it("diz que tipo de coisa foi colada, sem repetir o valor", () => {
+    expect(mensagemDe("••••••••••••••••••••••••••••••••••••")).toMatch(/escondido/i);
+    expect(mensagemDe("************************************")).toMatch(/escondido/i);
+    const site = mensagemDe("https://vercel.com/time-secreto/projeto/settings/environment-variables");
+    expect(site).toMatch(/endereço de site/i);
+    expect(site).not.toContain("time-secreto");
+    expect(mensagemDe("DATABASE_URL_DONO")).toMatch(/curto/i);
+    const noMeio = mensagemDe("texto antes postgres://usuario_secreto:senha_secreta@h/db");
+    expect(noMeio).not.toContain("senha_secreta");
+  });
 });
