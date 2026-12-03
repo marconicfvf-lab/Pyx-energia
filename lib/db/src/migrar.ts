@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { ErroDeMigracao, textoDeErroDaMigracao, urlDeFerramenta } from "./ferramentas-do-banco";
+import { enderecoDeBanco, ErroDeMigracao, textoDeErroDaMigracao, urlDeFerramenta } from "./ferramentas-do-banco";
 
 const PASTA_PADRAO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -236,7 +236,7 @@ async function cli(argv: string[]): Promise<void> {
   const informada = process.env.DATABASE_URL;
   if (!informada) throw new Error("DATABASE_URL must be set.");
   // Só na linha de comando: criptografa como o psql (ver urlDeFerramenta). A API não passa por aqui.
-  const url = urlDeFerramenta(informada);
+  const url = urlDeFerramenta(enderecoDeBanco(informada, "DATABASE_URL"));
   if (argv.includes("--marcar-base")) {
     await marcarBase(url);
     console.log(`${TAG_BASE} marcada como aplicada (nada foi executado).`);

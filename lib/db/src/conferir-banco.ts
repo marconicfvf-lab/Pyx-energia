@@ -4,7 +4,7 @@
 // O log do GitHub Actions é público: o relatório tem contagens e NOMES de tabelas, colunas e
 // objetos, nunca valores de linhas (ver `resumo`) nem a conexão.
 import pg from "pg";
-import { compararCatalogos, lerCatalogo, type Diferenca } from "./catalogo-do-banco";
+import { compararCatalogos, lerCatalogo, SITUACAO_ACEITA, type Diferenca } from "./catalogo-do-banco";
 import { ErroDaFerramenta } from "./ferramentas-do-banco";
 import { aplicarMigracoes, listarTags } from "./migrar";
 
@@ -45,7 +45,10 @@ export type ResumoDoBanco = {
 export type RelatorioConferencia = {
   passou: boolean;
   condicoes: Condicao[];
+  /** As diferenças que reprovam. */
   diferencas: Diferenca[];
+  /** As que não impedem a migração (ver SITUACAO_ACEITA): aparecem no relatório, não reprovam. */
+  diferencasAceitas: Diferenca[];
   /** A migração mais nova registrada no destino (ou a base, se não há histórico). */
   tagDeReferencia: string;
   resumo: ResumoDoBanco;
@@ -340,6 +343,7 @@ export async function conferirBanco(opcoes: OpcoesConferencia): Promise<Relatori
   }
 
   let diferencas: Diferenca[] = [];
+  let diferencasAceitas: Diferenca[] = [];
   if (desconhecidas.length > 0) {
     condicoes.push({
       id: "estrutura",
@@ -349,15 +353,23 @@ export async function conferirBanco(opcoes: OpcoesConferencia): Promise<Relatori
     });
   } else {
     const catalogoDaRef = await catalogoDaReferencia(opcoes.referenciaUrl, tagDeReferencia);
-    diferencas = compararCatalogos(catalogoDoDestino, catalogoDaRef);
+    const todas = compararCatalogos(catalogoDoDestino, catalogoDaRef);
+    diferencas = todas.filter((d) => d.situacao !== SITUACAO_ACEITA);
+    diferencasAceitas = todas.filter((d) => d.situacao === SITUACAO_ACEITA);
+    const aceitas =
+      diferencasAceitas.length > 0
+        ? ` Há ${diferencasAceitas.length} diferença(s) aceita(s), que não impede(m) a migração; veja a lista abaixo.`
+        : "";
     condicoes.push({
       id: "estrutura",
       descricao: `a estrutura é igual à de ${tagDeReferencia}`,
       ok: diferencas.length === 0,
       mensagem:
         diferencas.length === 0
-          ? `A estrutura é igual à de ${tagDeReferencia}.`
-          : `A estrutura difere de ${tagDeReferencia} em ${diferencas.length} ponto(s); veja a lista abaixo.`,
+          ? diferencasAceitas.length === 0
+            ? `A estrutura é igual à de ${tagDeReferencia}.`
+            : `A estrutura é a de ${tagDeReferencia}.${aceitas}`
+          : `A estrutura difere de ${tagDeReferencia} em ${diferencas.length} ponto(s); veja a lista abaixo.${aceitas}`,
     });
   }
 
@@ -377,6 +389,7 @@ export async function conferirBanco(opcoes: OpcoesConferencia): Promise<Relatori
     passou: condicoes.every((c) => c.ok),
     condicoes,
     diferencas,
+    diferencasAceitas,
     tagDeReferencia,
     resumo: fatos.resumo,
   };
@@ -395,6 +408,13 @@ export function formatarRelatorio(r: RelatorioConferencia): string {
   if (r.diferencas.length > 0) {
     linhas.push("", `Diferenças de estrutura em relação a ${r.tagDeReferencia}:`);
     for (const d of r.diferencas) linhas.push(`  - ${d.tipo} ${d.objeto}: ${d.situacao}`);
+  }
+  if (r.diferencasAceitas.length > 0) {
+    linhas.push(
+      "",
+      "Diferenças aceitas (não impedem a migração: o dono das tabelas não é afetado, e a migração liga a segurança por linha de qualquer forma):",
+    );
+    for (const d of r.diferencasAceitas) linhas.push(`  - ${d.tipo} ${d.objeto}: ${d.situacao}`);
   }
   linhas.push("", "Tabelas de public e linhas:");
   for (const t of r.resumo.tabelas) {

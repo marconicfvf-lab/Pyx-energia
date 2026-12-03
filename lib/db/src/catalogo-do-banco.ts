@@ -15,7 +15,18 @@ export type TipoDeObjeto =
   | "política"
   | "segurança por linha";
 
-export type SituacaoDaDiferenca = "faltando no destino" | "a mais no destino" | "definição diferente";
+export type SituacaoDaDiferenca =
+  | "faltando no destino"
+  | "a mais no destino"
+  | "definição diferente"
+  | "ligada no destino, não forçada";
+
+/**
+ * A segurança por linha ligada (e não forçada) num destino cuja referência ainda a tem desligada.
+ * O dono das tabelas não é afetado por ela, e a migração 0004 a liga de qualquer forma: é uma
+ * diferença que não impede migrar. Forçada é outro caso: aí o próprio dono fica sem acesso.
+ */
+export const SITUACAO_ACEITA: SituacaoDaDiferenca = "ligada no destino, não forçada";
 
 export type Diferenca = { tipo: TipoDeObjeto; objeto: string; situacao: SituacaoDaDiferenca };
 
@@ -165,7 +176,13 @@ export function compararCatalogos(destino: Catalogo, referencia: Catalogo): Dife
   for (const [chave, o] of referencia) {
     const d = destino.get(chave);
     if (!d) registrar(o, "faltando no destino");
-    else if (d.definicao !== o.definicao) registrar(d, "definição diferente");
+    else if (
+      o.tipo === "segurança por linha" &&
+      o.definicao === "ativada=false forçada=false" &&
+      d.definicao === "ativada=true forçada=false"
+    ) {
+      registrar(d, SITUACAO_ACEITA);
+    } else if (d.definicao !== o.definicao) registrar(d, "definição diferente");
   }
   for (const [chave, o] of destino) {
     if (!referencia.has(chave)) registrar(o, "a mais no destino");

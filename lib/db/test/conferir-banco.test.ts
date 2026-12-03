@@ -261,6 +261,54 @@ describe("conferirBanco: estrutura", () => {
     semDadosSensiveis(texto);
   });
 
+  it("segurança por linha já ligada (não forçada) no destino é aceita: a migração liga de qualquer forma", async () => {
+    const b = await antigo();
+    for (const t of ["leads", "conversations", "messages"]) {
+      await b.sql.query(`alter table ${t} enable row level security`);
+    }
+
+    const r = await conferir(b.url);
+    expect(falhas(r)).toEqual([]);
+    expect(r.passou).toBe(true);
+    expect(r.diferencas).toEqual([]);
+    expect(r.diferencasAceitas).toEqual([
+      { tipo: "segurança por linha", objeto: "conversations", situacao: "ligada no destino, não forçada" },
+      { tipo: "segurança por linha", objeto: "leads", situacao: "ligada no destino, não forçada" },
+      { tipo: "segurança por linha", objeto: "messages", situacao: "ligada no destino, não forçada" },
+    ]);
+    expect(mensagemDe(r, "estrutura")).toMatch(/3 diferença\(s\) aceita\(s\)/);
+
+    const texto = formatarRelatorio(r);
+    expect(texto).toMatch(/Diferenças aceitas/);
+    expect(texto).toContain("segurança por linha leads: ligada no destino, não forçada");
+    expect(texto).toMatch(/APROVADO/);
+    semDadosSensiveis(texto);
+  });
+
+  it("segurança por linha FORÇADA no destino não é aceita", async () => {
+    const b = await antigo();
+    await b.sql.query("alter table leads enable row level security");
+    await b.sql.query("alter table leads force row level security");
+
+    const r = await conferir(b.url);
+    expect(falhas(r)).toEqual(["estrutura"]);
+    expect(r.diferencas).toEqual([
+      { tipo: "segurança por linha", objeto: "leads", situacao: "definição diferente" },
+    ]);
+    expect(r.diferencasAceitas).toEqual([]);
+  });
+
+  it("uma diferença aceita não esconde as outras", async () => {
+    const b = await antigo();
+    await b.sql.query("alter table leads enable row level security");
+    await b.sql.query("alter table leads add column coluna_a_mais text");
+
+    const r = await conferir(b.url);
+    expect(falhas(r)).toEqual(["estrutura"]);
+    expect(r.diferencas).toEqual([{ tipo: "coluna", objeto: "leads.coluna_a_mais", situacao: "a mais no destino" }]);
+    expect(r.diferencasAceitas).toHaveLength(1);
+  });
+
   it("enum com rótulo a mais, restrição e valor padrão diferentes", async () => {
     const b = await antigo();
     await b.sql.query("alter type lead_stage add value 'rotulo_novo'");

@@ -56,6 +56,20 @@ chaves_descartadas() {
   done
   printf '%s\n' "$tiradas"
 }
+
+# $1: o valor como foi colado. Alguns painéis copiam `NOME="valor"` em vez do valor puro, e a
+# colagem pelo celular costuma trazer uma quebra de linha: escreve só o valor.
+valor_puro() {
+  local v="$1"
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  if [[ "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*=(.*)$ ]]; then v="${BASH_REMATCH[1]}"; fi
+  case "$v" in
+    \"*\") v="${v#\"}"; v="${v%\"}" ;;
+    \'*\') v="${v#\'}"; v="${v%\'}" ;;
+  esac
+  printf '%s\n' "$v"
+}
 # fim: limpeza da url
 
 if [ -z "${ORIGEM_URL:-}" ] || [ -z "${DESTINO_URL:-}" ]; then
@@ -63,6 +77,8 @@ if [ -z "${ORIGEM_URL:-}" ] || [ -z "${DESTINO_URL:-}" ]; then
   exit 2
 fi
 
+ORIGEM_URL="$(valor_puro "$ORIGEM_URL")"
+DESTINO_URL="$(valor_puro "$DESTINO_URL")"
 tiradas="$(chaves_descartadas "$ORIGEM_URL") $(chaves_descartadas "$DESTINO_URL")"
 ORIGEM_URL="$(url_para_libpq "$ORIGEM_URL")"
 DESTINO_URL="$(url_para_libpq "$DESTINO_URL")"

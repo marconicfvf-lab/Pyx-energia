@@ -240,6 +240,40 @@ describe("copia-para-ensaio.sh", () => {
     semPedacosDaConexao(r.tudo, [origem.url, destino.url]);
   });
 
+  describe("valor colado com o nome da variável ou entre aspas", () => {
+    async function puro(valor: string) {
+      const script = await readFile(SCRIPT, "utf8");
+      const m = script.match(/# inicio: limpeza da url\n([\s\S]*?)# fim: limpeza da url/);
+      expect(m, "marcadores da limpeza não encontrados no script").not.toBeNull();
+      return execFileSync("bash", ["-c", `${m![1]}\nvalor_puro "$1"`, "bash", valor], { encoding: "utf8" }).replace(/\n$/, "");
+    }
+    const url = "postgres://u:p%40ss@host.exemplo:5432/banco?sslmode=require";
+
+    it("o valor puro fica como está", async () => {
+      expect(await puro(url)).toBe(url);
+    });
+    it("tira NOME= e as aspas em volta, como alguns painéis copiam", async () => {
+      expect(await puro(`POSTGRES_URL_NON_POOLING="${url}"`)).toBe(url);
+      expect(await puro(`POSTGRES_URL_NON_POOLING=${url}`)).toBe(url);
+      expect(await puro(`"${url}"`)).toBe(url);
+      expect(await puro(`'${url}'`)).toBe(url);
+    });
+    it("apara espaço e quebra de linha nas pontas", async () => {
+      expect(await puro(`  ${url}\n`)).toBe(url);
+      expect(await puro(` NOME="${url}" \n`)).toBe(url);
+    });
+  });
+
+  it("copia também quando a origem veio no formato NOME=\"valor\"", async () => {
+    const origem = await banco("antigo");
+    const destino = await banco("vazio");
+    const r = await rodar({ ORIGEM_URL: `POSTGRES_URL_NON_POOLING="${origem.url}"\n`, DESTINO_URL: destino.url });
+    if (!clienteDoServidor) return recusadaPorVersao(r);
+    expect(r.codigo, r.tudo).toBe(0);
+    expect((await contagens(destino)).leads).toBe(3);
+    semPedacosDaConexao(r.tudo, [origem.url, destino.url]);
+  });
+
   describe("limpeza dos parâmetros da conexão", () => {
     async function limpar(url: string) {
       const script = await readFile(SCRIPT, "utf8");
