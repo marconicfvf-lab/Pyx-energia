@@ -13,7 +13,6 @@ import router from "./routes";
 import publicRouter from "./routes/public";
 import { env } from "./lib/env";
 import { logger } from "./lib/logger";
-import { repairSchemaOnce } from "./services/schemaRepairRun";
 
 const app: Express = express();
 
@@ -66,13 +65,6 @@ app.use("/api/webhooks/whatsapp", (req, res, next) => {
 app.use("/api/webhooks/whatsapp", express.json({ limit: "12mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-// Conserto temporário (dez/2026): antes do primeiro pedido de cada instância,
-// em produção, acrescenta ao banco o que ficou faltando. Sai junto com o
-// diagnóstico de /api/healthz/banco.
-app.use("/api", (_req, _res, next) => {
-  void repairSchemaOnce().finally(() => next());
-});
 
 app.use("/api", publicRouter);
 
