@@ -26,6 +26,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/painel", "destination": "/spa.html" },
+    { "source": "/painel/(.*)", "destination": "/spa.html" },
     { "source": "/sign-in", "destination": "/spa.html" },
     { "source": "/sign-in/(.*)", "destination": "/spa.html" },
     { "source": "/sign-up", "destination": "/spa.html" },

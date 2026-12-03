@@ -1,13 +1,14 @@
 import { and, eq, like } from "drizzle-orm";
 import {
   activitiesTable,
-  db,
   followUpTasksTable,
   leadsTable,
+  type Acesso,
   type Lead,
 } from "@workspace/db";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
+import { empresaPodeEnviarAutomaticamente } from "./empresaDoCanal";
 import { estimateSavings, formatBRL } from "./pricing";
 import { sendWhatsApp } from "./whatsapp";
 
@@ -40,7 +41,7 @@ function buildAlertText(lead: Lead): string {
   ].join("\n");
 }
 
-export async function flagHighValueLead(lead: Lead): Promise<void> {
+export async function flagHighValueLead(acesso: Acesso, lead: Lead): Promise<void> {
   if (
     lead.phone.startsWith("site:") ||
     lead.averageBill == null ||
@@ -50,7 +51,7 @@ export async function flagHighValueLead(lead: Lead): Promise<void> {
   }
 
   try {
-    const flaggedLead = await db.transaction(async (tx) => {
+    const flaggedLead = await acesso.run(async (tx) => {
       const [currentLead] = await tx
         .select()
         .from(leadsTable)
@@ -97,6 +98,9 @@ export async function flagHighValueLead(lead: Lead): Promise<void> {
     });
 
     if (!flaggedLead) return;
+
+    // Empresa suspensa ou com a assinatura vencida: o lead e a tarefa ficam, mas nada sai sozinho.
+    if (!(await empresaPodeEnviarAutomaticamente(acesso.empresaId, Date.now()))) return;
 
     const result = await sendWhatsApp(env.alertWhatsapp, buildAlertText(flaggedLead));
     if (!result.ok) {

@@ -9,6 +9,11 @@ export type BodyType<T> = T;
 export type AuthTokenGetter = () => Promise<string | null> | string | null;
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
+/**
+ * Where the panel keeps the chosen company (localStorage). This package owns the X-Empresa-Id
+ * header, so the key lives here and the app imports it (one place, not a string repeated).
+ */
+export const EMPRESA_STORAGE_KEY = "pyx.empresaId";
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
 // ---------------------------------------------------------------------------
@@ -42,6 +47,27 @@ export function setBaseUrl(url: string | null): void {
  */
 export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
+}
+
+// The panel stores the chosen company in the browser; the API reads it from
+// X-Empresa-Id. Outside a browser (server pre-render, native) nothing is sent.
+function storedEmpresaId(): string | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const value = localStorage.getItem(EMPRESA_STORAGE_KEY);
+    return value && /^[1-9]\d*$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Forgets the chosen company (sign-out, another user); the next request goes without the header. */
+export function clearStoredEmpresaId(): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.removeItem(EMPRESA_STORAGE_KEY);
+  } catch {
+    // no storage: nothing was kept
+  }
 }
 
 function isRequest(input: RequestInfo | URL): input is Request {
@@ -356,6 +382,11 @@ export async function customFetch<T = unknown>(
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
     }
+  }
+
+  const empresaId = storedEmpresaId();
+  if (empresaId && !headers.has("x-empresa-id")) {
+    headers.set("x-empresa-id", empresaId);
   }
 
   const requestInfo = { method, url: resolveUrl(input) };

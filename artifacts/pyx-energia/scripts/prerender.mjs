@@ -103,12 +103,15 @@ function writePage(page) {
   return outfile;
 }
 
+// O spa.html serve o app (/painel): sem o manifesto do site, que instalaria o site e não o app
+// (o app terá manifesto próprio por empresa, servido pela API).
 const spa = applyHead(template, {
   ...seoPages.home,
   title: "PYX Energia",
   ogTitle: "PYX Energia",
   robots: "noindex, nofollow",
-});
+}).replace(/\s*<link rel="manifest" href="[^"]*"\s*\/?>/, "");
+if (spa.includes('rel="manifest"')) throw new Error("spa.html ainda tem o manifesto do site");
 fs.writeFileSync(path.join(dist, "spa.html"), spa);
 
 for (const page of Object.values(seoPages)) {

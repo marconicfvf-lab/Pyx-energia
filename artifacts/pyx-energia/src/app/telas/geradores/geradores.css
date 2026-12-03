@@ -1,0 +1,390 @@
+/*
+ * Estilos das telas de geradores e usinas. Importado só por Geradores.tsx e Gerador.tsx (nunca pelo
+ * site). Usa as variáveis da marca do app (`--app-*`) e a mesma camada do app.css.
+ */
+
+@layer components {
+  /* ------------------------------------------------------------------ esqueleto */
+
+  .ger-pilha {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .ger-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .ger-coluna {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .ger-voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--app-sobre-fundo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .ger-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    color: var(--app-sobre-fundo);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .ger-nota {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  /* ------------------------------------------------------------------ avisos e formulários */
+
+  .ger-aviso {
+    padding: 12px 14px;
+    border-radius: var(--app-raio);
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .ger-aviso[data-tom="vermelho"] {
+    background: var(--app-vermelho-fundo);
+    color: var(--app-vermelho-texto);
+  }
+
+  .ger-aviso:focus-visible {
+    outline: 2px solid var(--app-sobre-fundo);
+    outline-offset: 2px;
+  }
+
+  .ger-formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* o foco depois de uma recusa deixa a mensagem (abaixo do campo) à vista, acima do rodapé da folha */
+  .ger-formulario .app-controle {
+    scroll-margin-bottom: 110px;
+  }
+
+  .ger-duas {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (min-width: 560px) {
+    .ger-duas {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ------------------------------------------------------------------ lista (cartões) */
+
+  .ger-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ger-lista > li {
+    min-width: 0;
+  }
+
+  .ger-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 14px 16px;
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+    color: var(--app-sobre-fundo);
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .ger-cartao:hover {
+    border-color: var(--app-sobre-fundo);
+    box-shadow: var(--app-sombra);
+  }
+
+  .ger-cartao-topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .ger-cartao-nome {
+    margin: 0;
+    font-family: var(--app-fonte-titulo);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .ger-cartao-topo .app-etiqueta {
+    flex: none;
+  }
+
+  .ger-cartao-doc {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ger-cartao-rodape {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+    overflow-wrap: anywhere;
+  }
+
+  .ger-mais {
+    display: flex;
+    justify-content: center;
+  }
+
+  /* ------------------------------------------------------------------ lista (tabela) */
+
+  .ger-tabela-caixa {
+    background: var(--app-superficie);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio-cartao);
+    overflow: hidden;
+  }
+
+  .ger-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .ger-tabela th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--app-texto-secundario);
+    border-bottom: 1px solid var(--app-borda);
+  }
+
+  .ger-tabela td {
+    padding: 0 16px;
+    height: 56px;
+    border-top: 1px solid var(--app-borda-suave);
+    vertical-align: middle;
+  }
+
+  .ger-tabela tr:first-child td {
+    border-top: 0;
+  }
+
+  .ger-tabela tbody tr {
+    position: relative;
+  }
+
+  .ger-tabela tbody tr:hover {
+    background: var(--app-realce);
+  }
+
+  .ger-tabela-nome {
+    font-weight: 600;
+    color: var(--app-sobre-fundo);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  /* o link do nome cobre a linha toda: a linha inteira é clicável */
+  .ger-tabela-nome::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .ger-tabela-nome:hover,
+  .ger-tabela-nome:focus-visible {
+    text-decoration: underline;
+  }
+
+  .ger-tabela td[data-numero],
+  .ger-tabela th[data-numero] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------------ ficha */
+
+  .ger-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ger-dados {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px 16px;
+    margin: 0;
+  }
+
+  @media (min-width: 560px) {
+    .ger-dados {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .ger-dado dt {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .ger-dado dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .ger-dado[data-largo] {
+    grid-column: 1 / -1;
+  }
+
+  .ger-dados + .ger-nota {
+    margin-top: 14px;
+  }
+
+  .ger-suave {
+    color: var(--app-texto-secundario);
+  }
+
+  .ger-tabela th[data-numero],
+  .ger-tabela td[data-numero] {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .ger-cartao-rodape + .ger-cartao-rodape {
+    margin-top: -2px;
+  }
+
+  /* ------------------------------------------------------------------ usinas */
+
+  .ger-usinas {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ger-usina {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px;
+    background: var(--app-claro);
+    border: 1px solid var(--app-borda);
+    border-radius: var(--app-raio);
+  }
+
+  .ger-usina-topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .ger-usina-titulo {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .ger-usina-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    flex: none;
+  }
+
+  .ger-usina-linha {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+    overflow-wrap: anywhere;
+  }
+
+  .ger-dados-usina {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ger-barra-bloco {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ger-barra-titulo {
+    font-size: 14px;
+    color: var(--app-texto-secundario);
+  }
+
+  .ger-barra {
+    height: 12px;
+    overflow: hidden;
+    border: 1px solid var(--app-borda);
+    border-radius: 999px;
+    background: var(--app-superficie);
+  }
+
+  .ger-barra-cheia {
+    height: 100%;
+    background: var(--app-primaria);
+    border-radius: 999px;
+  }
+
+  .ger-barra-texto {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .ger-usina-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

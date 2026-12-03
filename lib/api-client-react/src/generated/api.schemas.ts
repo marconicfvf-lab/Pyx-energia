@@ -5,6 +5,47 @@
  * PYX Energia CRM API
  * OpenAPI spec version: 0.1.0
  */
+export type ManifestoStartUrl = typeof ManifestoStartUrl[keyof typeof ManifestoStartUrl];
+
+
+export const ManifestoStartUrl = {
+  '/painel': '/painel',
+} as const;
+
+export type ManifestoScope = typeof ManifestoScope[keyof typeof ManifestoScope];
+
+
+export const ManifestoScope = {
+  '/painel': '/painel',
+} as const;
+
+export type ManifestoDisplay = typeof ManifestoDisplay[keyof typeof ManifestoDisplay];
+
+
+export const ManifestoDisplay = {
+  standalone: 'standalone',
+} as const;
+
+export type ManifestoIconsItem = {
+  src: string;
+  sizes: string;
+  type: string;
+  purpose: string;
+};
+
+export interface Manifesto {
+  name: string;
+  short_name: string;
+  start_url: ManifestoStartUrl;
+  scope: ManifestoScope;
+  display: ManifestoDisplay;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  background_color: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  theme_color: string;
+  icons: ManifestoIconsItem[];
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -75,6 +116,18 @@ export const BrazilState = {
   TO: 'TO',
 } as const;
 
+export type LeadEtapa = typeof LeadEtapa[keyof typeof LeadEtapa];
+
+
+export const LeadEtapa = {
+  novo_lead: 'novo_lead',
+  fatura_recebida: 'fatura_recebida',
+  proposta_enviada: 'proposta_enviada',
+  assinatura: 'assinatura',
+  cliente_ativo: 'cliente_ativo',
+  perdido: 'perdido',
+} as const;
+
 export type ActivityType = typeof ActivityType[keyof typeof ActivityType];
 
 
@@ -84,9 +137,23 @@ export const ActivityType = {
   whatsapp: 'whatsapp',
   email: 'email',
   mudanca_etapa: 'mudanca_etapa',
+  mudanca_responsavel: 'mudanca_responsavel',
 } as const;
 
-export interface Lead {
+export type ActivityInputType = typeof ActivityInputType[keyof typeof ActivityInputType];
+
+
+export const ActivityInputType = {
+  nota: 'nota',
+  ligacao: 'ligacao',
+  whatsapp: 'whatsapp',
+  email: 'email',
+} as const;
+
+/**
+ * What the public site form gets back. It never carries internal fields.
+ */
+export interface LeadDoSite {
   id: number;
   name: string;
   phone: string;
@@ -125,6 +192,205 @@ export interface Lead {
   notes?: string | null;
 }
 
+/**
+ * Use `etapa`.
+ * @deprecated
+ */
+export type LeadStageProperty = typeof LeadStageProperty[keyof typeof LeadStageProperty];
+
+
+export const LeadStageProperty = {
+  novo: 'novo',
+  qualificacao: 'qualificacao',
+  fatura: 'fatura',
+  proposta: 'proposta',
+  documentos: 'documentos',
+  assinatura: 'assinatura',
+  ativacao: 'ativacao',
+  ganho: 'ganho',
+  perdido: 'perdido',
+} as const;
+
+export type LeadProximaAcao = {
+  titulo: string;
+  em: string;
+} | null;
+
+export interface Lead {
+  id: number;
+  name: string;
+  phone: string;
+  customerType?: CustomerType | null;
+  /**
+     * As typed for administrators. For any other profile (the salesperson) every route that returns a lead (`GET /leads`, `GET /leads/{id}`, `POST /leads/cadastrar`, `PATCH /leads/{id}`) returns it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ). `PATCH /leads/{id}` from a non-administrator ignores `cpfCnpj` when it is the mask of the stored document; any other value is saved.
+     * @nullable
+     */
+  cpfCnpj?: string | null;
+  /** @nullable */
+  company?: string | null;
+  /** @nullable */
+  jobTitle?: string | null;
+  segment?: LeadSegment | null;
+  /** @nullable */
+  unitCount?: number | null;
+  state?: BrazilState | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  distributor?: string | null;
+  /** @nullable */
+  averageBill?: number | null;
+  /** @nullable */
+  estimatedMonthlySavings?: number | null;
+  /** @nullable */
+  estimatedAnnualSavings?: number | null;
+  /**
+     * Use `origemDetalhe`.
+     * @deprecated
+     */
+  source: string;
+  /**
+     * Use `etapa`.
+     * @deprecated
+     */
+  stage: LeadStageProperty;
+  etapa: LeadEtapa;
+  origem: string;
+  /** The raw attribution label (same as the legacy `source`). */
+  origemDetalhe: string;
+  /** @nullable */
+  responsavelMembroId: number | null;
+  /** @nullable */
+  responsavelNome: string | null;
+  ultimaMovimentacaoEm: string;
+  /**
+     * Whole days without movement; null when the lead is not stalled (or is closed).
+     * @nullable
+     */
+  diasParado: number | null;
+  /** @nullable */
+  motivoPerda: string | null;
+  /** @nullable */
+  observacaoPerda: string | null;
+  /** @nullable */
+  clienteId: number | null;
+  proximaAcao: LeadProximaAcao;
+  /** @nullable */
+  consentAt?: string | null;
+  /** @nullable */
+  consentText?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  nextFollowUpAt?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export type LeadsResumoPorEtapa = {
+  novo_lead: number;
+  fatura_recebida: number;
+  proposta_enviada: number;
+  assinatura: number;
+  cliente_ativo: number;
+  perdido: number;
+};
+
+export interface LeadsResumo {
+  porEtapa: LeadsResumoPorEtapa;
+  parados: number;
+  semResponsavel: number;
+}
+
+export interface LeadCadastro {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  phone: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  origem?: string;
+  customerType?: CustomerType;
+  /**
+     * @minLength 5
+     * @maxLength 30
+     */
+  cpfCnpj?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  company?: string;
+  state?: BrazilState;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  city?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  distributor?: string;
+  /** @minimum 0 */
+  averageBill?: number;
+  /** @maxLength 5000 */
+  notes?: string;
+}
+
+export interface EtapaInput {
+  etapa: LeadEtapa;
+  /** @maxLength 80 */
+  motivoPerda?: string;
+  /** @maxLength 500 */
+  observacaoPerda?: string;
+}
+
+export interface ResponsavelInput {
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     * @nullable
+     */
+  membroId: number | null;
+}
+
+export interface Aviso {
+  id: number;
+  tipo: string;
+  /** @nullable */
+  leadId: number | null;
+  /** @nullable */
+  leadNome: string | null;
+  /** @nullable */
+  solicitanteNome: string | null;
+  criadoEm: string;
+  /** @nullable */
+  resolvidoEm: string | null;
+}
+
+export interface EntradaDeAuditoria {
+  id: number;
+  quando: string;
+  /** @nullable */
+  membroNome: string | null;
+  perfil: string;
+  acao: string;
+  entidade: string;
+  /** @nullable */
+  entidadeId: string | null;
+  antes: unknown;
+  depois: unknown;
+}
+
 export interface LeadInput {
   /** @minLength 2 */
   name: string;
@@ -158,12 +424,68 @@ export interface LeadInput {
   consentText: string;
 }
 
+/**
+ * Legacy funnel stage; administrators only. Converted to the new stage.
+ * @deprecated
+ */
+export type LeadUpdateStage = typeof LeadUpdateStage[keyof typeof LeadUpdateStage];
+
+
+export const LeadUpdateStage = {
+  novo: 'novo',
+  qualificacao: 'qualificacao',
+  fatura: 'fatura',
+  proposta: 'proposta',
+  documentos: 'documentos',
+  assinatura: 'assinatura',
+  ativacao: 'ativacao',
+  ganho: 'ganho',
+  perdido: 'perdido',
+} as const;
+
 export interface LeadUpdate {
-  /** @minLength 2 */
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
   name?: string;
-  /** @minLength 8 */
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
   phone?: string;
-  stage?: LeadStage;
+  customerType?: CustomerType | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cpfCnpj?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  company?: string | null;
+  state?: BrazilState | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  city?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  distributor?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  averageBill?: number | null;
+  /**
+     * Legacy funnel stage; administrators only. Converted to the new stage.
+     * @deprecated
+     */
+  stage?: LeadUpdateStage;
   /** @nullable */
   nextFollowUpAt?: string | null;
   /** @nullable */
@@ -180,8 +502,28 @@ export interface Activity {
   createdAt: string;
 }
 
+export type DocumentKind = typeof DocumentKind[keyof typeof DocumentKind];
+
+
+export const DocumentKind = {
+  fatura: 'fatura',
+  documento: 'documento',
+  outro: 'outro',
+} as const;
+
+export interface LeadDocument {
+  id: number;
+  kind: DocumentKind;
+  mimeType: string;
+  /** @nullable */
+  fileName?: string | null;
+  /** @nullable */
+  caption?: string | null;
+  createdAt: string;
+}
+
 export interface ActivityInput {
-  type: ActivityType;
+  type: ActivityInputType;
   /** @minLength 1 */
   content: string;
 }
@@ -465,6 +807,804 @@ export interface DispatchResult {
 
 export interface Error {
   error: string;
+  erro?: string;
+}
+
+export type Perfil = typeof Perfil[keyof typeof Perfil];
+
+
+export const Perfil = {
+  administrador: 'administrador',
+  vendedor: 'vendedor',
+  gerador: 'gerador',
+  cliente: 'cliente',
+} as const;
+
+export interface Marca {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  nomeExibicao: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  corPrimaria: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  corFundo: string;
+  /** @pattern ^#[0-9A-Fa-f]{6}$ */
+  corDestaque: string;
+  feitoComPyx: boolean;
+}
+
+export interface Configuracoes {
+  /** @maxItems 27 */
+  estadosAtendidos: BrazilState[];
+  /**
+     * @minimum 1
+     * @maximum 365
+     */
+  diasLeadParado: number;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  origensLead: string[];
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  motivosPerda: string[];
+  /**
+     * @minimum 1
+     * @maximum 90
+     */
+  validadeConviteDias: number;
+}
+
+export interface ConfiguracoesDoVendedor {
+  origensLead: string[];
+  diasLeadParado: number;
+}
+
+export type EuUsuario = {
+  id: number;
+  email: string;
+  /** @nullable */
+  nome: string | null;
+  superAdmin: boolean;
+};
+
+export type EuVinculosItemSituacao = typeof EuVinculosItemSituacao[keyof typeof EuVinculosItemSituacao];
+
+
+export const EuVinculosItemSituacao = {
+  ativa: 'ativa',
+  suspensa: 'suspensa',
+} as const;
+
+export type EuVinculosItem = {
+  empresaId: number;
+  empresaNome: string;
+  perfil: Perfil;
+  situacao: EuVinculosItemSituacao;
+  assinaturaVencida: boolean;
+};
+
+export type EuEmpresaAtiva = {
+  id: number;
+  nome: string;
+  /** The company's short identifier (the one used in `/api/manifesto?empresa=`). */
+  slug: string;
+  marca: Marca;
+  /** Complete for administrators; only `origensLead` and `diasLeadParado` for salespeople; absent for the other profiles. */
+  configuracoes?: Configuracoes | ConfiguracoesDoVendedor;
+  perfil: Perfil;
+  somenteLeitura: boolean;
+} | null;
+
+export interface Eu {
+  usuario: EuUsuario;
+  vinculos: EuVinculosItem[];
+  empresaAtiva: EuEmpresaAtiva;
+}
+
+export interface Membro {
+  id: number;
+  usuarioId: number;
+  /** @nullable */
+  nome: string | null;
+  email: string;
+  perfil: Perfil;
+  ativo: boolean;
+  criadoEm: string;
+}
+
+export interface MembroUpdate {
+  perfil?: Perfil;
+  ativo?: boolean;
+}
+
+export interface Convite {
+  id: number;
+  email: string;
+  perfil: Perfil;
+  expiraEm: string;
+  criadoEm: string;
+}
+
+export interface ConviteInput {
+  /** @maxLength 254 */
+  email: string;
+  perfil: Perfil;
+}
+
+export interface ConviteCriado {
+  id: number;
+  email: string;
+  perfil: Perfil;
+  expiraEm: string;
+  /** @nullable */
+  link: string | null;
+}
+
+export interface EmpresaUpdate {
+  marca?: Marca;
+  configuracoes?: Configuracoes;
+}
+
+export interface EmpresaAjustes {
+  marca: Marca;
+  configuracoes: Configuracoes;
+}
+
+export interface Plano {
+  id: number;
+  nome: string;
+  /** @nullable */
+  limiteUsuarios: number | null;
+  /** @nullable */
+  limiteClientes: number | null;
+  /** @nullable */
+  limiteMensagensMes: number | null;
+  criadoEm: string;
+}
+
+export interface PlanoNovo {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  nome: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteUsuarios?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteClientes?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteMensagensMes?: number | null;
+}
+
+export interface PlanoUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  nome?: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteUsuarios?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteClientes?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  limiteMensagensMes?: number | null;
+}
+
+export type EmpresaDaPlataformaSituacao = typeof EmpresaDaPlataformaSituacao[keyof typeof EmpresaDaPlataformaSituacao];
+
+
+export const EmpresaDaPlataformaSituacao = {
+  ativa: 'ativa',
+  suspensa: 'suspensa',
+} as const;
+
+export type EmpresaDaPlataformaPlano = {
+  id: number;
+  nome: string;
+};
+
+export type EmpresaDaPlataformaUso = {
+  usuarios: number;
+  leads: number;
+  clientes: number;
+};
+
+export interface EmpresaDaPlataforma {
+  id: number;
+  nome: string;
+  slug: string;
+  situacao: EmpresaDaPlataformaSituacao;
+  plano: EmpresaDaPlataformaPlano;
+  /** @nullable */
+  assinaturaVenceEm: string | null;
+  uso: EmpresaDaPlataformaUso;
+}
+
+export interface EmpresaNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /**
+     * @minLength 1
+     * @maxLength 63
+     * @pattern ^[a-z0-9]+(-[a-z0-9]+)*$
+     */
+  slug: string;
+  /** @minimum 1 */
+  planoId: number;
+  /** @maxLength 254 */
+  administradorEmail: string;
+}
+
+export type EmpresaCriadaConvite = {
+  id: number;
+  expiraEm: string;
+  /** @nullable */
+  link: string | null;
+};
+
+export interface EmpresaCriada {
+  empresa: EmpresaDaPlataforma;
+  convite: EmpresaCriadaConvite;
+}
+
+export type EmpresaDaPlataformaUpdateSituacao = typeof EmpresaDaPlataformaUpdateSituacao[keyof typeof EmpresaDaPlataformaUpdateSituacao];
+
+
+export const EmpresaDaPlataformaUpdateSituacao = {
+  ativa: 'ativa',
+  suspensa: 'suspensa',
+} as const;
+
+export interface EmpresaDaPlataformaUpdate {
+  situacao?: EmpresaDaPlataformaUpdateSituacao;
+  /** @minimum 1 */
+  planoId?: number;
+  /** @nullable */
+  assinaturaVenceEm?: string | null;
+}
+
+export interface Distribuidora {
+  id: number;
+  nome: string;
+  uf: BrazilState;
+}
+
+export interface DistribuidoraNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  uf: BrazilState;
+}
+
+export interface DistribuidoraUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  uf?: BrazilState;
+}
+
+export type CadastroSituacao = typeof CadastroSituacao[keyof typeof CadastroSituacao];
+
+
+export const CadastroSituacao = {
+  ativo: 'ativo',
+  inativo: 'inativo',
+} as const;
+
+export type UsinaModalidade = typeof UsinaModalidade[keyof typeof UsinaModalidade];
+
+
+export const UsinaModalidade = {
+  gd1: 'gd1',
+  gd2: 'gd2',
+} as const;
+
+export interface Gerador {
+  id: number;
+  nome: string;
+  /**
+     * Digits only
+     * @nullable
+     */
+  cnpj: string | null;
+  /** @nullable */
+  contatoNome: string | null;
+  /** @nullable */
+  contatoEmail: string | null;
+  /** @nullable */
+  contatoTelefone: string | null;
+  situacao: CadastroSituacao;
+  margemPadrao: number;
+  pisoSpreadPadrao: number;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface GeradorNovo {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  contatoNome?: string | null;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  contatoEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  contatoTelefone?: string | null;
+  situacao?: CadastroSituacao;
+  margemPadrao: number;
+  pisoSpreadPadrao: number;
+}
+
+export interface GeradorUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  contatoNome?: string | null;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  contatoEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  contatoTelefone?: string | null;
+  situacao?: CadastroSituacao;
+  margemPadrao?: number;
+  pisoSpreadPadrao?: number;
+}
+
+export interface Usina {
+  id: number;
+  geradorId: number;
+  nome: string;
+  distribuidoraId: number;
+  uf: BrazilState;
+  capacidadeKwp: number;
+  geracaoPrevistaKwhMes: number;
+  energiaLivreKwhMes: number;
+  modalidade: UsinaModalidade;
+  /**
+     * Own value; null inherits the generator default
+     * @nullable
+     */
+  margemMaxima: number | null;
+  /**
+     * Own value; null inherits the generator default
+     * @nullable
+     */
+  pisoSpread: number | null;
+  /** The plant value when set */
+  margemEfetiva: number;
+  /** The plant value when set */
+  pisoEfetivo: number;
+  situacao: CadastroSituacao;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface UsinaNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId: number;
+  uf: BrazilState;
+  /** @minimum 0.01 */
+  capacidadeKwp: number;
+  /** @minimum 0 */
+  geracaoPrevistaKwhMes: number;
+  /** @minimum 0 */
+  energiaLivreKwhMes: number;
+  modalidade?: UsinaModalidade;
+  /** @nullable */
+  margemMaxima?: number | null;
+  /** @nullable */
+  pisoSpread?: number | null;
+  situacao?: CadastroSituacao;
+}
+
+export interface UsinaUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId?: number;
+  uf?: BrazilState;
+  /** @minimum 0.01 */
+  capacidadeKwp?: number;
+  /** @minimum 0 */
+  geracaoPrevistaKwhMes?: number;
+  /** @minimum 0 */
+  energiaLivreKwhMes?: number;
+  modalidade?: UsinaModalidade;
+  /** @nullable */
+  margemMaxima?: number | null;
+  /** @nullable */
+  pisoSpread?: number | null;
+  situacao?: CadastroSituacao;
+}
+
+export type GeradorDetalhe = Gerador & {
+  usinas: Usina[];
+};
+
+export type EntidadeFaturadoraTipo = typeof EntidadeFaturadoraTipo[keyof typeof EntidadeFaturadoraTipo];
+
+
+export const EntidadeFaturadoraTipo = {
+  propria: 'propria',
+  cooperativa: 'cooperativa',
+} as const;
+
+export interface EntidadeFaturadora {
+  id: number;
+  nome: string;
+  tipo: EntidadeFaturadoraTipo;
+  /**
+     * Digits only
+     * @nullable
+     */
+  cnpj: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface EntidadeFaturadoraNova {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  tipo: EntidadeFaturadoraTipo;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
+}
+
+export interface EntidadeFaturadoraUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cnpj?: string | null;
+}
+
+export type ClienteSituacao = typeof ClienteSituacao[keyof typeof ClienteSituacao];
+
+
+export const ClienteSituacao = {
+  em_adesao: 'em_adesao',
+  ativo: 'ativo',
+  inativo: 'inativo',
+} as const;
+
+export type PessoaTipo = typeof PessoaTipo[keyof typeof PessoaTipo];
+
+
+export const PessoaTipo = {
+  fisica: 'fisica',
+  juridica: 'juridica',
+} as const;
+
+export interface Cliente {
+  id: number;
+  tipoPessoa: PessoaTipo;
+  nome: string;
+  /** Digits only for administrators. For any other profile (the salesperson) `GET /clientes` and `GET /clientes/{id}` return it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ). */
+  cpfCnpj: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  telefone: string | null;
+  /** @nullable */
+  responsavelMembroId: number | null;
+  entidadeFaturadoraId: number;
+  /** @nullable */
+  leadId: number | null;
+  situacao: ClienteSituacao;
+  /** @nullable */
+  consentimentoEm: string | null;
+  /** @nullable */
+  consentimentoTexto: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+/**
+ * A client as listed by GET /clientes (the Cliente fields plus how many consumer units it has)
+ */
+export type ClienteDaLista = Cliente & {
+  /** @minimum 0 */
+  quantidadeDeUnidades: number;
+};
+
+export interface UnidadeConsumidora {
+  id: number;
+  clienteId: number;
+  numero: string;
+  distribuidoraId: number;
+  uf: BrazilState;
+  cidade: string;
+  /** @nullable */
+  endereco: string | null;
+  /** @nullable */
+  classe: string | null;
+  /** @nullable */
+  subgrupo: string | null;
+  /** @nullable */
+  titularNome: string | null;
+  /**
+     * Digits only for administrators; masked like the client's `cpfCnpj` for any other profile in `GET /clientes/{id}`.
+     * @nullable
+     */
+  titularDocumento: string | null;
+  situacao: CadastroSituacao;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export type ClienteDetalhe = Cliente & {
+  unidades: UnidadeConsumidora[];
+};
+
+export interface ClienteNovo {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome: string;
+  /** @maxLength 30 */
+  cpfCnpj: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  telefone?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     * @nullable
+     */
+  responsavelMembroId?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  entidadeFaturadoraId?: number;
+}
+
+export interface ClienteUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /** @maxLength 30 */
+  cpfCnpj?: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  telefone?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     * @nullable
+     */
+  responsavelMembroId?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  entidadeFaturadoraId?: number;
+  situacao?: ClienteSituacao;
+}
+
+/**
+ * Anything left out comes from the lead.
+ */
+export interface ConversaoInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  nome?: string;
+  /** @maxLength 30 */
+  cpfCnpj?: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  entidadeFaturadoraId?: number;
+}
+
+export interface UnidadeNova {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  numero: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId: number;
+  uf: BrazilState;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  cidade: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  endereco?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  classe?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  subgrupo?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  titularNome?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  titularDocumento?: string | null;
+}
+
+export interface UnidadeUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  numero?: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  distribuidoraId?: number;
+  uf?: BrazilState;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  cidade?: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  endereco?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  classe?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  subgrupo?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  titularNome?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  titularDocumento?: string | null;
+  situacao?: CadastroSituacao;
 }
 
 /**
@@ -482,6 +1622,26 @@ export type NotFoundResponse = Error;
  */
 export type BadRequestResponse = Error;
 
+/**
+ * Not allowed
+ */
+export type ForbiddenResponse = Error;
+
+/**
+ * Conflict with the current state
+ */
+export type ConflictResponse = Error;
+
+export type GetManifestoParams = {
+/**
+ * The company's short identifier (`slug`).
+ * @minLength 1
+ * @maxLength 63
+ * @pattern ^[a-z0-9]+(-[a-z0-9]+)*$
+ */
+empresa: string;
+};
+
 export type ListLeadsParams = {
 search?: string;
 stage?: LeadStage;
@@ -491,6 +1651,47 @@ customerType?: CustomerType;
  * @minimum 0
  */
 minBill?: number;
+etapa?: LeadEtapa;
+/**
+ * Member id of the owner; `0` lists the leads without an owner.
+ * @minimum 0
+ * @maximum 2147483647
+ */
+responsavelMembroId?: number;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+origem?: string;
+};
+
+export type ListAvisosParams = {
+/**
+ * `true` lists only the unresolved notices.
+ */
+abertos?: ListAvisosAbertos;
+};
+
+export type ListAvisosAbertos = typeof ListAvisosAbertos[keyof typeof ListAvisosAbertos];
+
+
+export const ListAvisosAbertos = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+export type ListAuditoriaParams = {
+/**
+ * Return only entries with an id lower than this one.
+ * @minimum 1
+ * @maximum 9007199254740991
+ */
+antesDe?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limite?: number;
 };
 
 export type WhatsappWebhookParams = {
@@ -500,5 +1701,17 @@ token?: string;
 export type ListConversationsParams = {
 channel?: ConversationChannel;
 status?: ConversationStatus;
+};
+
+export type ListDistribuidorasParams = {
+uf?: BrazilState;
+};
+
+export type ListClientesParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+situacao?: ClienteSituacao;
 };
 

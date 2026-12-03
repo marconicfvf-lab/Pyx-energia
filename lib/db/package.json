@@ -5,11 +5,22 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts"
+    "./schema": "./src/schema/index.ts",
+    "./teste": "./test/banco.ts",
+    "./migrar": "./src/migrar.ts",
+    "./usuario-da-api": "./src/usuario-da-api.ts"
   },
   "scripts": {
-    "push": "drizzle-kit push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
+    "migrar": "tsx ./src/migrar.ts",
+    "semear": "tsx ./scripts/semear.ts",
+    "usuario-da-api": "tsx ./scripts/usuario-da-api.ts",
+    "conferir-banco": "tsx ./scripts/conferir-banco.ts",
+    "copiar-banco": "tsx ./scripts/copiar-banco.ts",
+    "ensaiar-banco": "tsx ./scripts/ensaiar-banco.ts",
+    "pg-teste": "bash ./scripts/pg-teste.sh",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "generate": "drizzle-kit generate --config ./drizzle.config.ts"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
@@ -20,6 +31,8 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
-    "drizzle-kit": "^0.31.10"
+    "drizzle-kit": "^0.31.10",
+    "tsx": "catalog:",
+    "vitest": "^5.1.2"
   }
 }

@@ -7,6 +7,7 @@
  */
 import type { BrazilState } from './brazilState';
 import type { CustomerType } from './customerType';
+import type { LeadEtapa } from './leadEtapa';
 import type { LeadStage } from './leadStage';
 
 export type ListLeadsParams = {
@@ -18,4 +19,16 @@ customerType?: CustomerType;
  * @minimum 0
  */
 minBill?: number;
+etapa?: LeadEtapa;
+/**
+ * Member id of the owner; `0` lists the leads without an owner.
+ * @minimum 0
+ * @maximum 2147483647
+ */
+responsavelMembroId?: number;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+origem?: string;
 };

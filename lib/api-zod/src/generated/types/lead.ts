@@ -7,15 +7,20 @@
  */
 import type { BrazilState } from './brazilState';
 import type { CustomerType } from './customerType';
+import type { LeadEtapa } from './leadEtapa';
+import type { LeadProximaAcao } from './leadProximaAcao';
 import type { LeadSegment } from './leadSegment';
-import type { LeadStage } from './leadStage';
+import type { LeadStageProperty } from './leadStageProperty';
 
 export interface Lead {
   id: number;
   name: string;
   phone: string;
   customerType?: CustomerType | null;
-  /** @nullable */
+  /**
+     * As typed for administrators. For any other profile (the salesperson) every route that returns a lead (`GET /leads`, `GET /leads/{id}`, `POST /leads/cadastrar`, `PATCH /leads/{id}`) returns it masked, in the format the screen uses: `***.456.789-**` (CPF) or `**.345.678/0001-**` (CNPJ). `PATCH /leads/{id}` from a non-administrator ignores `cpfCnpj` when it is the mask of the stored document; any other value is saved.
+     * @nullable
+     */
   cpfCnpj?: string | null;
   /** @nullable */
   company?: string | null;
@@ -35,8 +40,37 @@ export interface Lead {
   estimatedMonthlySavings?: number | null;
   /** @nullable */
   estimatedAnnualSavings?: number | null;
+  /**
+     * Use `origemDetalhe`.
+     * @deprecated
+     */
   source: string;
-  stage: LeadStage;
+  /**
+     * Use `etapa`.
+     * @deprecated
+     */
+  stage: LeadStageProperty;
+  etapa: LeadEtapa;
+  origem: string;
+  /** The raw attribution label (same as the legacy `source`). */
+  origemDetalhe: string;
+  /** @nullable */
+  responsavelMembroId: number | null;
+  /** @nullable */
+  responsavelNome: string | null;
+  ultimaMovimentacaoEm: Date;
+  /**
+     * Whole days without movement; null when the lead is not stalled (or is closed).
+     * @nullable
+     */
+  diasParado: number | null;
+  /** @nullable */
+  motivoPerda: string | null;
+  /** @nullable */
+  observacaoPerda: string | null;
+  /** @nullable */
+  clienteId: number | null;
+  proximaAcao: LeadProximaAcao;
   /** @nullable */
   consentAt?: Date | null;
   /** @nullable */

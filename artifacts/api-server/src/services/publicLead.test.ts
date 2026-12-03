@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 import { publicLeadResponse } from "./publicLead.ts";
+import { gerarCnpj } from "../../test/documentos-de-teste.ts";
+
+const CNPJ_DE_TESTE = gerarCnpj([9, 8, 7, 6, 5, 4, 3, 2, 0, 0, 0, 1]);
 
 const agora = new Date("2026-12-02T12:00:00.000Z");
 
@@ -56,7 +59,7 @@ describe("resposta do formulário público de lead", () => {
       {
         name: "Empresa Teste",
         customerType: "CNPJ",
-        cpfCnpj: "00.000.000/0001-00",
+        cpfCnpj: CNPJ_DE_TESTE,
         company: "Empresa Teste Ltda",
         jobTitle: "Diretora",
         segment: "mercado",
@@ -72,7 +75,7 @@ describe("resposta do formulário público de lead", () => {
       },
       agora,
     );
-    assert.equal(resposta.cpfCnpj, "00.000.000/0001-00");
+    assert.equal(resposta.cpfCnpj, CNPJ_DE_TESTE);
     assert.equal(resposta.company, "Empresa Teste Ltda");
     assert.equal(resposta.jobTitle, "Diretora");
     assert.equal(resposta.segment, "mercado");

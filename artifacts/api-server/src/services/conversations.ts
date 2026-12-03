@@ -3,17 +3,20 @@ import {
   activitiesTable,
   contactsTable,
   conversationsTable,
-  db,
   followUpTasksTable,
   leadDocumentsTable,
   leadsTable,
   messagesTable,
   optOutsTable,
+  type Acesso,
   type Conversation,
   type Lead,
   type Message,
+  type Tx,
 } from "@workspace/db";
 import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
+import { empresaPodeEnviarAutomaticamente } from "./empresaDoCanal";
+import { avancarPeloRobo } from "./funil";
 import { flagHighValueLead } from "./highValue";
 import { extractPhone, stripPhones } from "./phone";
 import { estimateSavings } from "./pricing";
@@ -94,12 +97,13 @@ export interface InboundResult {
   leadId: number | null;
 }
 
-export async function getOrCreateConversation(
+async function obterOuCriarConversa(
+  tx: Tx,
   channel: "whatsapp" | "site",
   contactKey: string,
   displayName?: string,
 ): Promise<Conversation> {
-  const [existing] = await db
+  const [existing] = await tx
     .select()
     .from(conversationsTable)
     .where(
@@ -108,7 +112,7 @@ export async function getOrCreateConversation(
     .limit(1);
   if (existing) {
     if (displayName && !existing.displayName) {
-      const [updated] = await db
+      const [updated] = await tx
         .update(conversationsTable)
         .set({ displayName })
         .where(eq(conversationsTable.id, existing.id))
@@ -117,7 +121,7 @@ export async function getOrCreateConversation(
     }
     return existing;
   }
-  const [created] = await db
+  const [created] = await tx
     .insert(conversationsTable)
     .values({ channel, contactKey, ...(displayName ? { displayName } : {}) })
     .returning();
@@ -125,13 +129,25 @@ export async function getOrCreateConversation(
   return created;
 }
 
-export async function recordMessage(
+export function getOrCreateConversation(
+  acesso: Acesso,
+  channel: "whatsapp" | "site",
+  contactKey: string,
+  displayName?: string,
+): Promise<Conversation> {
+  return acesso.run((tx) => obterOuCriarConversa(tx, channel, contactKey, displayName));
+}
+
+type OpcoesDeMensagem = { fromAgent?: boolean; providerMessageId?: string };
+
+async function gravarMensagem(
+  tx: Tx,
   conversationId: number,
   direction: "entrada" | "saida",
   body: string,
-  options: { fromAgent?: boolean; providerMessageId?: string } = {},
+  options: OpcoesDeMensagem = {},
 ): Promise<Message> {
-  const [message] = await db
+  const [message] = await tx
     .insert(messagesTable)
     .values({
       conversationId,
@@ -141,7 +157,7 @@ export async function recordMessage(
       ...(options.providerMessageId ? { providerMessageId: options.providerMessageId } : {}),
     })
     .returning();
-  await db
+  await tx
     .update(conversationsTable)
     .set(
       direction === "entrada"
@@ -153,54 +169,67 @@ export async function recordMessage(
   return message;
 }
 
-export async function isOptedOut(phone: string): Promise<boolean> {
-  const [row] = await db
-    .select({ id: optOutsTable.id })
-    .from(optOutsTable)
-    .where(eq(optOutsTable.phone, phone))
-    .limit(1);
+export function recordMessage(
+  acesso: Acesso,
+  conversationId: number,
+  direction: "entrada" | "saida",
+  body: string,
+  options: OpcoesDeMensagem = {},
+): Promise<Message> {
+  return acesso.run((tx) => gravarMensagem(tx, conversationId, direction, body, options));
+}
+
+export async function isOptedOut(acesso: Acesso, phone: string): Promise<boolean> {
+  const [row] = await acesso.run((tx) =>
+    tx
+      .select({ id: optOutsTable.id })
+      .from(optOutsTable)
+      .where(eq(optOutsTable.phone, phone))
+      .limit(1),
+  );
   return Boolean(row);
 }
 
-async function registerOptOut(phone: string): Promise<void> {
-  await db.insert(optOutsTable).values({ phone, reason: "Solicitado pelo contato" }).onConflictDoNothing();
-  await db
+async function registerOptOut(tx: Tx, phone: string): Promise<void> {
+  await tx.insert(optOutsTable).values({ phone, reason: "Solicitado pelo contato" }).onConflictDoNothing();
+  await tx
     .update(contactsTable)
     .set({ status: "optout" })
     .where(eq(contactsTable.phone, phone));
 }
 
 async function ensureLead(
+  tx: Tx,
   conversation: Conversation,
   fallbackName: string,
   phone: string,
   source: string,
 ): Promise<Lead | null> {
   if (conversation.leadId) {
-    const [lead] = await db.select().from(leadsTable).where(eq(leadsTable.id, conversation.leadId));
+    const [lead] = await tx.select().from(leadsTable).where(eq(leadsTable.id, conversation.leadId));
     if (lead) return lead;
   }
   if (!phone) return null;
-  const [existing] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
+  const [existing] = await tx.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
   const lead =
     existing ??
     (
-      await db
+      await tx
         .insert(leadsTable)
         .values({ name: fallbackName, phone, source })
         .onConflictDoNothing()
         .returning()
     )[0];
   if (!lead) return null;
-  await db
+  await tx
     .update(conversationsTable)
     .set({ leadId: lead.id })
     .where(eq(conversationsTable.id, conversation.id));
   return lead;
 }
 
-async function loadHistory(conversationId: number): Promise<AgentTurn[]> {
-  const rows = await db
+async function loadHistory(tx: Tx, conversationId: number): Promise<AgentTurn[]> {
+  const rows = await tx
     .select()
     .from(messagesTable)
     .where(eq(messagesTable.conversationId, conversationId))
@@ -211,37 +240,16 @@ async function loadHistory(conversationId: number): Promise<AgentTurn[]> {
     .map((row) => ({ role: row.direction === "entrada" ? "lead" : "agente", text: row.body }));
 }
 
-async function scheduleFollowUp(leadId: number, title: string, hours: number): Promise<void> {
-  const [pending] = await db
+async function scheduleFollowUp(tx: Tx, leadId: number, title: string, hours: number): Promise<void> {
+  const [pending] = await tx
     .select({ id: followUpTasksTable.id })
     .from(followUpTasksTable)
     .where(and(eq(followUpTasksTable.leadId, leadId), eq(followUpTasksTable.completed, false)))
     .limit(1);
   if (pending) return;
   const dueAt = new Date(Date.now() + hours * 60 * 60 * 1000);
-  await db.insert(followUpTasksTable).values({ leadId, title, dueAt });
-  await db.update(leadsTable).set({ nextFollowUpAt: dueAt }).where(eq(leadsTable.id, leadId));
-}
-
-async function advanceStage(lead: Lead, stage: Lead["stage"]): Promise<void> {
-  const order = [
-    "novo",
-    "qualificacao",
-    "fatura",
-    "proposta",
-    "documentos",
-    "assinatura",
-    "ativacao",
-  ];
-  const current = order.indexOf(lead.stage);
-  const next = order.indexOf(stage);
-  if (current < 0 || next <= current) return;
-  await db.update(leadsTable).set({ stage }).where(eq(leadsTable.id, lead.id));
-  await db.insert(activitiesTable).values({
-    leadId: lead.id,
-    type: "mudanca_etapa",
-    content: `Etapa alterada de ${lead.stage} para ${stage} pelo robô.`,
-  });
+  await tx.insert(followUpTasksTable).values({ leadId, title, dueAt });
+  await tx.update(leadsTable).set({ nextFollowUpAt: dueAt }).where(eq(leadsTable.id, leadId));
 }
 
 export interface InboundMediaInput {
@@ -261,7 +269,7 @@ function guessDocumentKind(media: InboundMediaInput): "fatura" | "documento" | "
   return "outro";
 }
 
-export async function handleInbound(input: {
+export async function handleInbound(acesso: Acesso, input: {
   channel: "whatsapp" | "site";
   contactKey: string;
   text: string;
@@ -270,49 +278,59 @@ export async function handleInbound(input: {
   providerMessageId?: string;
   media?: InboundMediaInput;
 }): Promise<InboundResult> {
-  const conversation = await getOrCreateConversation(
-    input.channel,
-    input.contactKey,
-    input.displayName,
-  );
-  await recordMessage(conversation.id, "entrada", input.text, {
-    ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
-  });
-
   const phone =
     input.phone ??
     (input.channel === "whatsapp" ? input.contactKey : (extractPhone(input.text) ?? ""));
 
-  if (phone) {
-    await db
-      .update(contactsTable)
-      .set({ status: "respondeu", repliedAt: new Date() })
-      .where(and(eq(contactsTable.phone, phone), eq(contactsTable.status, "enviado")));
-  }
+  const conversation = await acesso.run(async (tx) => {
+    const atual = await obterOuCriarConversa(tx, input.channel, input.contactKey, input.displayName);
+    await gravarMensagem(tx, atual.id, "entrada", input.text, {
+      ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
+    });
+    if (phone) {
+      await tx
+        .update(contactsTable)
+        .set({ status: "respondeu", repliedAt: new Date() })
+        .where(and(eq(contactsTable.phone, phone), eq(contactsTable.status, "enviado")));
+    }
+    return atual;
+  });
+
+  // Empresa suspensa ou com a assinatura vencida: a mensagem fica registrada e o descadastro vale,
+  // mas o robô não responde.
+  const ativa = await empresaPodeEnviarAutomaticamente(acesso.empresaId, Date.now());
 
   if (phone && (await isOptOutMessage(input.text))) {
-    await registerOptOut(phone);
     const reply = "Tudo bem, não vamos mais te enviar mensagens. Obrigado!";
-    await db
-      .update(conversationsTable)
-      .set({ botEnabled: false, status: "encerrada" })
-      .where(eq(conversationsTable.id, conversation.id));
-    await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
+    await acesso.run(async (tx) => {
+      await registerOptOut(tx, phone);
+      await tx
+        .update(conversationsTable)
+        .set({ botEnabled: false, status: "encerrada" })
+        .where(eq(conversationsTable.id, conversation.id));
+      if (ativa) await gravarMensagem(tx, conversation.id, "saida", reply, { fromAgent: true });
+    });
+    if (!ativa) return { conversation, reply: null, handoff: false, leadId: conversation.leadId };
     if (input.channel === "whatsapp") await sendWhatsApp(phone, reply);
     return { conversation, reply, handoff: false, leadId: conversation.leadId };
   }
 
-  const lead = await ensureLead(
-    conversation,
-    input.displayName?.trim() || "Contato sem nome",
-    phone || pendingPhone(conversation.id),
-    input.channel === "whatsapp" ? "whatsapp" : "chat-site",
-  );
+  if (!ativa) return { conversation, reply: null, handoff: false, leadId: conversation.leadId };
+
+  const { lead, historyForContext } = await acesso.run(async (tx) => ({
+    lead: await ensureLead(
+      tx,
+      conversation,
+      input.displayName?.trim() || "Contato sem nome",
+      phone || pendingPhone(conversation.id),
+      input.channel === "whatsapp" ? "whatsapp" : "chat-site",
+    ),
+    historyForContext: await loadHistory(tx, conversation.id),
+  }));
 
   // Referral and representative intake: when the last thing the bot did was
   // ask for those contact details, a phone in the answer belongs to the
   // referred person (or confirms the candidate), never to the sender's lead.
-  const historyForContext = await loadHistory(conversation.id);
   const lastAgentText =
     [...historyForContext].reverse().find((turn) => turn.role === "agente")?.text ?? "";
   // The Gemini phrasing varies, so the intake triggers on any agent message
@@ -336,58 +354,59 @@ export async function handleInbound(input: {
     conversation.botEnabled &&
     conversation.status !== "humano"
   ) {
-    let reply: string;
-    if (referralIntake) {
-      const referredName = extractName(stripPhones(input.text)) ?? `Indicação de ${lead.name}`;
-      const inserted = await db
-        .insert(leadsTable)
-        .values({ name: referredName, phone: phoneInMessage, source: "indicacao" })
-        .onConflictDoNothing()
-        .returning();
-      const referredId =
-        inserted[0]?.id ??
-        (await db.select().from(leadsTable).where(eq(leadsTable.phone, phoneInMessage)).limit(1))[0]?.id;
-      if (referredId) {
-        await db.insert(followUpTasksTable).values({
-          leadId: referredId,
-          title: `Contatar indicação de ${lead.name}`,
+    const reply = await acesso.run(async (tx): Promise<string> => {
+      if (referralIntake) {
+        const referredName = extractName(stripPhones(input.text)) ?? `Indicação de ${lead.name}`;
+        const inserted = await tx
+          .insert(leadsTable)
+          .values({ name: referredName, phone: phoneInMessage, source: "indicacao" })
+          .onConflictDoNothing()
+          .returning();
+        const referredId =
+          inserted[0]?.id ??
+          (await tx.select().from(leadsTable).where(eq(leadsTable.phone, phoneInMessage)).limit(1))[0]?.id;
+        if (referredId) {
+          await tx.insert(followUpTasksTable).values({
+            leadId: referredId,
+            title: `Contatar indicação de ${lead.name}`,
+            dueAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+          });
+        }
+        await tx.insert(activitiesTable).values({
+          leadId: lead.id,
+          type: "whatsapp",
+          content: `Indicação registrada: ${referredName} (${phoneInMessage}).`,
+        });
+        return `Indicação registrada! A PYX entra em contato com ${referredName.split(" ")[0]} para apresentar as condições. Quando fechar o contrato, sua comissão é garantida.`;
+      } else {
+        const repUpdates: Partial<typeof leadsTable.$inferInsert> = {};
+        const candidateName = extractName(stripPhones(input.text));
+        const candidateCity = extractCity(input.text, true);
+        if (candidateName && lead.name === "Contato sem nome") repUpdates.name = candidateName;
+        if (candidateCity && !lead.city) repUpdates.city = candidateCity;
+        if (Object.keys(repUpdates).length > 0) {
+          await tx.update(leadsTable).set(repUpdates).where(eq(leadsTable.id, lead.id));
+        }
+        await tx.insert(activitiesTable).values({
+          leadId: lead.id,
+          type: "whatsapp",
+          content: "Cadastro de representante registrado pelo robô.",
+        });
+        await tx.insert(followUpTasksTable).values({
+          leadId: lead.id,
+          title: "Concluir cadastro de representante",
           dueAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
         });
+        return "Cadastro registrado! Você entra na seleção de representantes e eu te chamo aqui mesmo com as condições e o material de vendas. Enquanto isso, se quiser economizar na sua própria conta de luz, é só me dizer o valor médio dela.";
       }
-      await db.insert(activitiesTable).values({
-        leadId: lead.id,
-        type: "whatsapp",
-        content: `Indicação registrada: ${referredName} (${phoneInMessage}).`,
-      });
-      reply = `Indicação registrada! A PYX entra em contato com ${referredName.split(" ")[0]} para apresentar as condições. Quando fechar o contrato, sua comissão é garantida.`;
-    } else {
-      const repUpdates: Partial<typeof leadsTable.$inferInsert> = {};
-      const candidateName = extractName(stripPhones(input.text));
-      const candidateCity = extractCity(input.text, true);
-      if (candidateName && lead.name === "Contato sem nome") repUpdates.name = candidateName;
-      if (candidateCity && !lead.city) repUpdates.city = candidateCity;
-      if (Object.keys(repUpdates).length > 0) {
-        await db.update(leadsTable).set(repUpdates).where(eq(leadsTable.id, lead.id));
-      }
-      await db.insert(activitiesTable).values({
-        leadId: lead.id,
-        type: "whatsapp",
-        content: "Cadastro de representante registrado pelo robô.",
-      });
-      await db.insert(followUpTasksTable).values({
-        leadId: lead.id,
-        title: "Concluir cadastro de representante",
-        dueAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
-      });
-      reply = "Cadastro registrado! Você entra na seleção de representantes e eu te chamo aqui mesmo com as condições e o material de vendas. Enquanto isso, se quiser economizar na sua própria conta de luz, é só me dizer o valor médio dela.";
-    }
+    });
     let intakeProviderMessageId: string | undefined;
     if (input.channel === "whatsapp" && phone) {
       const sent = await sendWhatsApp(phone, reply);
       if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
       intakeProviderMessageId = sent.providerMessageId;
     }
-    await recordMessage(conversation.id, "saida", reply, {
+    await recordMessage(acesso, conversation.id, "saida", reply, {
       fromAgent: true,
       ...(intakeProviderMessageId ? { providerMessageId: intakeProviderMessageId } : {}),
     });
@@ -396,16 +415,17 @@ export async function handleInbound(input: {
 
   let phoneAttached = false;
   if (lead && phone && isPendingPhone(lead.phone) && !referralIntake && !representativeIntake) {
-    const [conflict] = await db
-      .select({ id: leadsTable.id })
-      .from(leadsTable)
-      .where(eq(leadsTable.phone, phone))
-      .limit(1);
-    if (!conflict) {
-      await db.update(leadsTable).set({ phone }).where(eq(leadsTable.id, lead.id));
-      lead.phone = phone;
-      phoneAttached = true;
-    }
+    phoneAttached = await acesso.run(async (tx) => {
+      const [conflict] = await tx
+        .select({ id: leadsTable.id })
+        .from(leadsTable)
+        .where(eq(leadsTable.phone, phone))
+        .limit(1);
+      if (conflict) return false;
+      await tx.update(leadsTable).set({ phone }).where(eq(leadsTable.id, lead.id));
+      return true;
+    });
+    if (phoneAttached) lead.phone = phone;
   }
 
   if (input.media && lead) {
@@ -414,24 +434,27 @@ export async function handleInbound(input: {
     const kind = guessDocumentKind(media);
     let stored = false;
     if (media.content) {
-      await db.insert(leadDocumentsTable).values({
-        leadId: lead.id,
-        kind,
-        mimeType: media.mimeType,
-        ...(media.fileName ? { fileName: media.fileName } : {}),
-        ...(media.caption ? { caption: media.caption } : {}),
-        content: media.content,
-        ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
+      const content = media.content;
+      await acesso.run(async (tx) => {
+        await tx.insert(leadDocumentsTable).values({
+          leadId: lead.id,
+          kind,
+          mimeType: media.mimeType,
+          ...(media.fileName ? { fileName: media.fileName } : {}),
+          ...(media.caption ? { caption: media.caption } : {}),
+          content,
+          ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
+        });
+        const sizeKb = Math.max(1, Math.round(content.length / 1024));
+        await tx.insert(activitiesTable).values({
+          leadId: lead.id,
+          type: "whatsapp",
+          content: `${kind === "fatura" ? "Fatura recebida" : kind === "documento" ? "Documento recebido" : "Arquivo recebido"} pelo WhatsApp (${media.mimeType}, ${sizeKb} KB).`,
+        });
+        if (kind === "fatura") await avancarPeloRobo(acesso, tx, lead, "fatura_recebida");
       });
       stored = true;
-      const sizeKb = Math.max(1, Math.round(media.content.length / 1024));
-      await db.insert(activitiesTable).values({
-        leadId: lead.id,
-        type: "whatsapp",
-        content: `${kind === "fatura" ? "Fatura recebida" : kind === "documento" ? "Documento recebido" : "Arquivo recebido"} pelo WhatsApp (${media.mimeType}, ${sizeKb} KB).`,
-      });
       if (kind === "fatura") {
-        await advanceStage(lead, "fatura");
         // With the fatura in hand the client gets the small simulation PDF:
         // approving it is the green light for the contract and the term.
         if (input.channel === "whatsapp" && phone && lead.averageBill) {
@@ -457,7 +480,7 @@ export async function handleInbound(input: {
             if (docSent.ok) {
               // Record the bot's document so the provider echo is recognized as
               // an agent message instead of a human one (which would mute Sofia).
-              await recordMessage(conversation.id, "saida", "[PDF] Simulação de economia · ref. " + reference, {
+              await recordMessage(acesso, conversation.id, "saida", "[PDF] Simulação de economia · ref. " + reference, {
                 fromAgent: true,
                 ...(docSent.providerMessageId ? { providerMessageId: docSent.providerMessageId } : {}),
               });
@@ -492,11 +515,13 @@ export async function handleInbound(input: {
       if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
       mediaProviderMessageId = sent.providerMessageId;
     }
-    await recordMessage(conversation.id, "saida", reply, {
-      fromAgent: true,
-      ...(mediaProviderMessageId ? { providerMessageId: mediaProviderMessageId } : {}),
+    await acesso.run(async (tx) => {
+      await gravarMensagem(tx, conversation.id, "saida", reply, {
+        fromAgent: true,
+        ...(mediaProviderMessageId ? { providerMessageId: mediaProviderMessageId } : {}),
+      });
+      await scheduleFollowUp(tx, lead.id, "Analisar documentos recebidos", 4);
     });
-    await scheduleFollowUp(lead.id, "Analisar documentos recebidos", 4);
     return { conversation, reply, handoff: false, leadId: lead.id };
   }
 
@@ -504,7 +529,7 @@ export async function handleInbound(input: {
     return { conversation, reply: null, handoff: true, leadId: lead?.id ?? null };
   }
 
-  const history = await loadHistory(conversation.id);
+  const history = await acesso.run((tx) => loadHistory(tx, conversation.id));
   history.pop();
 
 async function sendContractAndTermo(params: {
@@ -540,7 +565,7 @@ async function sendContractAndTermo(params: {
     });
     if (r.ok) {
       sent++;
-      await recordMessage(params.conversationId, "saida", "[PDF] " + doc.caption, {
+      await recordMessage(acesso, params.conversationId, "saida", "[PDF] " + doc.caption, {
         fromAgent: true,
         ...(r.providerMessageId ? { providerMessageId: r.providerMessageId } : {}),
       });
@@ -605,12 +630,14 @@ async function sendContractAndTermo(params: {
             : "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
           const sentAsk = await sendWhatsApp(phone, askPlan.replace("[CONFIRMA-PLANO] ", ""));
           if (!sentAsk.ok) logger.error({ phone, error: sentAsk.error }, "Falha ao confirmar plano no WhatsApp");
-          await recordMessage(conversation.id, "saida", askPlan, {
+          await recordMessage(acesso, conversation.id, "saida", askPlan, {
             fromAgent: true,
             ...(sentAsk.providerMessageId ? { providerMessageId: sentAsk.providerMessageId } : {}),
           });
           if (choice) {
-            await db.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id));
+            await acesso.run((tx) =>
+              tx.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id)),
+            );
           }
           return { conversation, reply: askPlan.replace("[CONFIRMA-PLANO] ", ""), handoff: false, leadId: lead.id };
         }
@@ -620,7 +647,9 @@ async function sendContractAndTermo(params: {
         const planoUpdate: Record<string, unknown> = {};
         if (plano != null) planoUpdate.contractYears = plano;
         if (choice || Object.keys(planoUpdate).length > 0) {
-          await db.update(leadsTable).set({ ...(choice ? { generatorName: choice } : {}), ...planoUpdate }).where(eq(leadsTable.id, lead.id));
+          await acesso.run((tx) =>
+            tx.update(leadsTable).set({ ...(choice ? { generatorName: choice } : {}), ...planoUpdate }).where(eq(leadsTable.id, lead.id)),
+          );
         }
         if (planoUpdate.contractYears != null) lead.contractYears = planoUpdate.contractYears as number;
         const { sent, reference } = await sendContractAndTermo({
@@ -630,12 +659,12 @@ async function sendContractAndTermo(params: {
           generatorName: generator,
         });
         if (sent === 2) {
-          await advanceStage(lead, "assinatura");
+          await acesso.run((tx) => avancarPeloRobo(acesso, tx, lead, "assinatura"));
           const reply =
             "Anotado: usina " + generator + "! Acabei de te enviar o contrato e o termo de adesão, ambos com a referência " +
             reference +
             " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social, cartão CNPJ e CNH do sócio administrador), já aproveita pra mandar.";
-          await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
+          await recordMessage(acesso, conversation.id, "saida", reply, { fromAgent: true });
           return { conversation, reply, handoff: false, leadId: lead.id };
         }
         }
@@ -673,14 +702,16 @@ async function sendContractAndTermo(params: {
           if (!sentAsk.ok) logger.error({ phone, error: sentAsk.error }, "Falha ao enviar pergunta da usina no WhatsApp");
           askProviderMessageId = sentAsk.providerMessageId;
         }
-        await recordMessage(conversation.id, "saida", ask, {
+        await recordMessage(acesso, conversation.id, "saida", ask, {
           fromAgent: true,
           ...(askProviderMessageId ? { providerMessageId: askProviderMessageId } : {}),
         });
         return { conversation, reply: ask.replace("[ESCOLHA-USINA] ", ""), handoff: false, leadId: lead.id };
       }
       if (!lead.generatorName && generator) {
-        await db.update(leadsTable).set({ generatorName: generator }).where(eq(leadsTable.id, lead.id));
+        await acesso.run((tx) =>
+          tx.update(leadsTable).set({ generatorName: generator }).where(eq(leadsTable.id, lead.id)),
+        );
       }
       const { sent, reference } = await sendContractAndTermo({
         lead,
@@ -689,12 +720,12 @@ async function sendContractAndTermo(params: {
         generatorName: generator,
       });
       if (sent === 2) {
-        await advanceStage(lead, "assinatura");
+        await acesso.run((tx) => avancarPeloRobo(acesso, tx, lead, "assinatura"));
         const reply =
           "Perfeito! Acabei de te enviar dois documentos: o contrato de adesão e o termo de adesão, ambos com a referência " +
           reference +
           " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social, cartão CNPJ e CNH do sócio administrador), já aproveita pra mandar.";
-        await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
+        await recordMessage(acesso, conversation.id, "saida", reply, { fromAgent: true });
         return { conversation, reply, handoff: false, leadId: lead.id };
       }
     } catch (error) {
@@ -751,36 +782,39 @@ async function sendContractAndTermo(params: {
       updates.estimatedAnnualSavings = savings.annual;
     }
     if (Object.keys(updates).length > 0) {
-      [updatedLead] = await db
-        .update(leadsTable)
-        .set(updates)
-        .where(eq(leadsTable.id, lead.id))
-        .returning();
+      [updatedLead] = await acesso.run((tx) =>
+        tx.update(leadsTable).set(updates).where(eq(leadsTable.id, lead.id)).returning(),
+      );
     }
     if (updates.averageBill !== undefined || phoneAttached) {
-      await flagHighValueLead(updatedLead ?? lead);
+      await flagHighValueLead(acesso, updatedLead ?? lead);
     }
-    await db.insert(activitiesTable).values({
-      leadId: lead.id,
-      type: "whatsapp",
-      content: `${input.channel === "site" ? "Chat do site" : "WhatsApp"} — lead: ${input.text}`,
-    });
     const ready =
       Boolean(lead.averageBill ?? result.extracted.averageBill) &&
       Boolean(lead.city ?? result.extracted.city);
-    await advanceStage(lead, result.qualified && ready ? "proposta" : "qualificacao");
-    await scheduleFollowUp(
-      lead.id,
-      result.handoff ? "Assumir conversa do robô" : "Retomar conversa do robô",
-      result.handoff ? 1 : FOLLOW_UP_HOURS,
-    );
+    await acesso.run(async (tx) => {
+      await tx.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: `${input.channel === "site" ? "Chat do site" : "WhatsApp"} — lead: ${input.text}`,
+      });
+      if (result.qualified && ready) await avancarPeloRobo(acesso, tx, lead, "proposta_enviada");
+      await scheduleFollowUp(
+        tx,
+        lead.id,
+        result.handoff ? "Assumir conversa do robô" : "Retomar conversa do robô",
+        result.handoff ? 1 : FOLLOW_UP_HOURS,
+      );
+    });
   }
 
   if (result.handoff) {
-    await db
-      .update(conversationsTable)
-      .set({ botEnabled: false, status: "humano" })
-      .where(eq(conversationsTable.id, conversation.id));
+    await acesso.run((tx) =>
+      tx
+        .update(conversationsTable)
+        .set({ botEnabled: false, status: "humano" })
+        .where(eq(conversationsTable.id, conversation.id)),
+    );
   }
 
   let providerMessageId: string | undefined;
@@ -789,15 +823,17 @@ async function sendContractAndTermo(params: {
     if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
     providerMessageId = sent.providerMessageId;
   }
-  await recordMessage(conversation.id, "saida", result.reply, {
-    fromAgent: true,
-    ...(providerMessageId ? { providerMessageId } : {}),
+  const refreshed = await acesso.run(async (tx) => {
+    await gravarMensagem(tx, conversation.id, "saida", result.reply, {
+      fromAgent: true,
+      ...(providerMessageId ? { providerMessageId } : {}),
+    });
+    const [atual] = await tx
+      .select()
+      .from(conversationsTable)
+      .where(eq(conversationsTable.id, conversation.id));
+    return atual;
   });
-
-  const [refreshed] = await db
-    .select()
-    .from(conversationsTable)
-    .where(eq(conversationsTable.id, conversation.id));
 
   return {
     conversation: refreshed ?? conversation,
@@ -812,7 +848,7 @@ async function sendContractAndTermo(params: {
  * so the conversation on screen matches the phone. A human writing means the
  * human owns the conversation, so the bot steps back.
  */
-export async function recordOutboundEcho(input: {
+export async function recordOutboundEcho(acesso: Acesso, input: {
   phone: string;
   text: string;
   providerMessageId?: string;
@@ -821,48 +857,50 @@ export async function recordOutboundEcho(input: {
   // provider as echoes. They are stored right after the send returns, so the
   // echo can arrive first: wait a moment, then match by id or by text.
   await new Promise((resolve) => setTimeout(resolve, ECHO_SETTLE_MS));
-  if (input.providerMessageId) {
-    const [known] = await db
+  await acesso.run(async (tx) => {
+    if (input.providerMessageId) {
+      const [known] = await tx
+        .select({ id: messagesTable.id })
+        .from(messagesTable)
+        .where(eq(messagesTable.providerMessageId, input.providerMessageId))
+        .limit(1);
+      if (known) return;
+    }
+    const conversation = await obterOuCriarConversa(tx, "whatsapp", input.phone);
+    const [sameText] = await tx
       .select({ id: messagesTable.id })
       .from(messagesTable)
-      .where(eq(messagesTable.providerMessageId, input.providerMessageId))
+      .where(
+        and(
+          eq(messagesTable.conversationId, conversation.id),
+          eq(messagesTable.direction, "saida"),
+          eq(messagesTable.body, input.text),
+          gte(messagesTable.createdAt, new Date(Date.now() - ECHO_WINDOW_MS)),
+        ),
+      )
       .limit(1);
-    if (known) return;
-  }
-  const conversation = await getOrCreateConversation("whatsapp", input.phone);
-  const [sameText] = await db
-    .select({ id: messagesTable.id })
-    .from(messagesTable)
-    .where(
-      and(
-        eq(messagesTable.conversationId, conversation.id),
-        eq(messagesTable.direction, "saida"),
-        eq(messagesTable.body, input.text),
-        gte(messagesTable.createdAt, new Date(Date.now() - ECHO_WINDOW_MS)),
-      ),
-    )
-    .limit(1);
-  if (sameText) return;
-  await recordMessage(conversation.id, "saida", input.text, {
-    ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
-  });
-  if (conversation.botEnabled || conversation.status !== "humano") {
-    await db
-      .update(conversationsTable)
-      .set({ botEnabled: false, status: "humano" })
-      .where(eq(conversationsTable.id, conversation.id));
-  }
-  if (!conversation.leadId) {
-    const [lead] = await db
-      .select({ id: leadsTable.id })
-      .from(leadsTable)
-      .where(eq(leadsTable.phone, input.phone))
-      .limit(1);
-    if (lead) {
-      await db
+    if (sameText) return;
+    await gravarMensagem(tx, conversation.id, "saida", input.text, {
+      ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
+    });
+    if (conversation.botEnabled || conversation.status !== "humano") {
+      await tx
         .update(conversationsTable)
-        .set({ leadId: lead.id })
+        .set({ botEnabled: false, status: "humano" })
         .where(eq(conversationsTable.id, conversation.id));
     }
-  }
+    if (!conversation.leadId) {
+      const [lead] = await tx
+        .select({ id: leadsTable.id })
+        .from(leadsTable)
+        .where(eq(leadsTable.phone, input.phone))
+        .limit(1);
+      if (lead) {
+        await tx
+          .update(conversationsTable)
+          .set({ leadId: lead.id })
+          .where(eq(conversationsTable.id, conversation.id));
+      }
+    }
+  });
 }

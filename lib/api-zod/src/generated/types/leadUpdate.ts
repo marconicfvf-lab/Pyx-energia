@@ -5,14 +5,53 @@
  * PYX Energia CRM API
  * OpenAPI spec version: 0.1.0
  */
-import type { LeadStage } from './leadStage';
+import type { BrazilState } from './brazilState';
+import type { CustomerType } from './customerType';
+import type { LeadUpdateStage } from './leadUpdateStage';
 
 export interface LeadUpdate {
-  /** @minLength 2 */
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
   name?: string;
-  /** @minLength 8 */
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
   phone?: string;
-  stage?: LeadStage;
+  customerType?: CustomerType | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  cpfCnpj?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  company?: string | null;
+  state?: BrazilState | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  city?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  distributor?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  averageBill?: number | null;
+  /**
+     * Legacy funnel stage; administrators only. Converted to the new stage.
+     * @deprecated
+     */
+  stage?: LeadUpdateStage;
   /** @nullable */
   nextFollowUpAt?: Date | null;
   /** @nullable */
