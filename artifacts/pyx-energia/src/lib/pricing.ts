@@ -44,6 +44,33 @@ export const ICMS_BY_STATE: Record<string, number> = {
  * onde a Altis opera (PE/BA/CE/RN); em PE o padrão é a Conecta, isenta de ICMS. */
 export const JOA_ONLY_STATES = new Set(["AL", "PI", "GO", "PA"]);
 
+/** Estados em que o plano é só "sem fidelidade" (20%) ou "com fidelidade" (25%). */
+export function hasFidelityPlans(state: string | null | undefined): boolean {
+  return state === "PE" || (!!state && JOA_ONLY_STATES.has(state));
+}
+
+/**
+ * Escolha com que o simulador abre (regra do Marconi, 02/12/2026): onde existe
+ * "sem fidelidade", o site abre nela — 20% — e só mostra 25% quando a pessoa
+ * escolhe a fidelidade. Na tabela por prazo não existe zero: abre em 1 ano.
+ */
+export function initialContractYears(state: string | null | undefined): number {
+  return hasFidelityPlans(state) ? 0 : 1;
+}
+
+/** Escolha do plano depois de trocar o estado no simulador. */
+export function contractYearsOnStateChange(
+  previousState: string | null | undefined,
+  nextState: string | null | undefined,
+  current: number,
+): number {
+  if (hasFidelityPlans(nextState)) {
+    if (!hasFidelityPlans(previousState)) return 0;
+    return current >= 1 ? 1 : 0;
+  }
+  return current === 0 ? 1 : current;
+}
+
 export function effectiveDiscountPercent(
   contractYears: number,
   state: string | null | undefined,

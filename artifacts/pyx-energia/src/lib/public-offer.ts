@@ -110,7 +110,7 @@ export const FAQS = [
   },
   {
     q: "Qual desconto eu recebo?",
-    a: "Você escolhe pelo tempo de contrato: 25% de desconto para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% para contratos acima de 3 anos. O desconto incide sobre a energia compensada (a taxa mínima de disponibilidade e a iluminação pública não entram; os impostos entram na base). O percentual final é confirmado após a análise da fatura.",
+    a: "O desconto começa em 20%, sem fidelidade, e cresce com o tempo de contrato: 25% para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% para contratos acima de 3 anos. O desconto incide sobre a energia compensada (a taxa mínima de disponibilidade e a iluminação pública não entram; os impostos entram na base). O percentual final é confirmado após a análise da fatura.",
   },
   {
     q: "Minha conta é menor que R$ 500. Posso participar?",

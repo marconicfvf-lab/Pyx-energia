@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  contractYearsOnStateChange,
   discountPercentForYears,
   effectiveDiscountPercent,
   formatCurrency,
+  initialContractYears,
   parseBillInput,
   quoteSavings,
 } from "./pricing.ts";
@@ -65,5 +67,34 @@ describe("simulator quote", () => {
     assert.equal(parseBillInput("R$ 2.500"), 2500);
     assert.equal(parseBillInput(""), 0);
     assert.equal(parseBillInput("999999999"), 1_000_000);
+  });
+});
+
+describe("escolha inicial do plano no simulador", () => {
+  it("o simulador abre sem fidelidade (20%) nos estados de plano com/sem fidelidade", () => {
+    assert.equal(initialContractYears("PE"), 0);
+    assert.equal(initialContractYears("AL"), 0);
+    assert.equal(effectiveDiscountPercent(initialContractYears("PE"), "PE", false), 20);
+  });
+
+  it("nos estados de tabela por prazo o simulador abre em 1 ano (não existe sem fidelidade)", () => {
+    assert.equal(initialContractYears("BA"), 1);
+    assert.equal(initialContractYears("CE"), 1);
+  });
+
+  it("trocar para um estado com/sem fidelidade vindo da tabela por prazo volta para sem fidelidade", () => {
+    assert.equal(contractYearsOnStateChange("BA", "PE", 3), 0);
+    assert.equal(contractYearsOnStateChange("CE", "AL", 1), 0);
+  });
+
+  it("trocar entre estados com/sem fidelidade mantém a escolha da pessoa", () => {
+    assert.equal(contractYearsOnStateChange("PE", "AL", 1), 1);
+    assert.equal(contractYearsOnStateChange("PE", "PA", 0), 0);
+  });
+
+  it("trocar para a tabela por prazo nunca fica em zero", () => {
+    assert.equal(contractYearsOnStateChange("PE", "BA", 0), 1);
+    assert.equal(contractYearsOnStateChange("PE", "BA", 1), 1);
+    assert.equal(contractYearsOnStateChange("BA", "CE", 3), 3);
   });
 });
