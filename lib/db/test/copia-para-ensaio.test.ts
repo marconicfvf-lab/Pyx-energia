@@ -129,14 +129,19 @@ describe("copia-para-ensaio.sh", () => {
     expect(r.tudo).toMatch(/concluíd/i);
   });
 
-  it("tabelas de outro sistema (prefixo radar_) vão para o ensaio só com a estrutura, sem as linhas", async () => {
+  it("objetos de outro sistema (prefixo radar_) não vão para o ensaio: nem tabela, nem linhas, nem função", async () => {
     const origem = await banco("antigo");
     const destino = await banco("vazio");
-    // Criada pelo usuário da conexão, como em produção, onde ele lê as tabelas do outro sistema.
+    // Criados pelo usuário da conexão, como em produção, onde ele lê as tabelas do outro sistema.
+    // Lá a estrutura delas usa extensões e papéis que o banco descartável não tem; por isso ficam de fora.
     const dono = await conectar(origem.url);
     try {
       await dono.query("create table radar_leads (id serial primary key, nome text)");
       await dono.query("insert into radar_leads (nome) values ('linha do radar'), ('outra linha')");
+      await dono.query("create index radar_leads_nome_idx on radar_leads (nome)");
+      await dono.query("create function radar_is_user() returns boolean language sql as 'select true'");
+      await dono.query("alter table radar_leads enable row level security");
+      await dono.query("create policy radar_leads_ler on radar_leads for select using (radar_is_user())");
     } finally {
       await dono.end();
     }
@@ -144,8 +149,13 @@ describe("copia-para-ensaio.sh", () => {
     if (!clienteDoServidor) return recusadaPorVersao(r);
     expect(r.codigo, r.tudo).toBe(0);
     const doDestino = await contagens(destino);
-    expect(doDestino.radar_leads).toBe(0);
+    expect(Object.keys(doDestino).filter((nome) => nome.startsWith("radar_"))).toEqual([]);
     expect(doDestino.leads).toBe(3);
+    const sobras = await destino.sql.query(
+      `select proname as nome from pg_proc where proname like 'radar\\_%'
+       union all select relname from pg_class where relname like 'radar\\_%'`,
+    );
+    expect(sobras.rows).toEqual([]);
     expect((await contagens(origem)).radar_leads).toBe(2);
     expect(r.tudo).not.toContain("linha do radar");
   });

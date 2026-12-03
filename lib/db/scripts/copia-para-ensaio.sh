@@ -135,10 +135,12 @@ if [ "$versao_do_cliente" -lt "$versao_da_origem" ]; then
   exit 1
 fi
 
-# Tabelas de outro sistema que divide o banco (hoje o Radar, `radar_*`): vão para o ensaio só com a
-# estrutura, sem as linhas. A migração não toca nelas, e as linhas são dados pessoais que não têm
-# por que sair do banco. O prefixo é o mesmo de PREFIXOS_DE_OUTROS_SISTEMAS (src/catalogo-do-banco.ts).
-pg_dump --schema=public --exclude-table-data='public.radar_*' \
+# Objetos de outro sistema que divide o banco (hoje o Radar, `radar_*`) não vão para o ensaio. A
+# migração não toca neles; a estrutura deles usa extensões e papéis que o banco descartável não tem
+# (o que faria a restauração falhar); e as linhas não têm por que sair do banco. As tabelas saem já
+# na leitura; o que mais tiver o prefixo (funções, por exemplo) sai da lista da restauração, abaixo.
+# O prefixo é o mesmo de PREFIXOS_DE_OUTROS_SISTEMAS (src/catalogo-do-banco.ts).
+pg_dump --schema=public --exclude-table='public.radar_*' \
   --no-owner --no-privileges --format=custom --lock-wait-timeout=30s \
   --file "$copia" --dbname "$ORIGEM_URL" </dev/null >"$registro" 2>&1
 codigo=$?
@@ -148,7 +150,8 @@ codigo=$?
 pg_restore --list "$copia" </dev/null >"$lista" 2>"$registro"
 codigo=$?
 [ "$codigo" -eq 0 ] || falhou "pg_restore --list" "$codigo"
-grep -v -E '^[0-9]+; [0-9]+ [0-9]+ SCHEMA - public |^[0-9]+; [0-9]+ [0-9]+ COMMENT - SCHEMA public ' \
+# Na lista, o nome do objeto vem depois de um espaço: " radar_" pega tudo o que é do outro sistema.
+grep -v -E '^[0-9]+; [0-9]+ [0-9]+ SCHEMA - public |^[0-9]+; [0-9]+ [0-9]+ COMMENT - SCHEMA public |^[0-9]+; [0-9]+ [0-9]+ .* radar_' \
   "$lista" >"$lista.sem-esquema" </dev/null
 mv "$lista.sem-esquema" "$lista"
 
