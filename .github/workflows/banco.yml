@@ -1,0 +1,191 @@
+name: Banco
+
+# Fluxo MANUAL para conferir, ensaiar, copiar e migrar o banco (passo a passo do dono em DEPLOY.md).
+# Cada passo de produção é uma execução separada e só roda quando o dono dispara.
+#
+# O repositório e o log deste fluxo são PÚBLICOS. As ferramentas imprimem só contagens e nomes de
+# tabelas e colunas: nenhum passo imprime linha de dado nem qualquer parte da cadeia de conexão.
+# Nenhum arquivo de cópia vira artefato (não há upload-artifact) e nada é guardado em cache.
+#
+# As entradas chegam aos comandos SÓ por variáveis de ambiente (env:); nunca por ${{ }} dentro de
+# run:, para que um texto digitado não vire comando.
+run-name: Banco - ${{ inputs.operacao }} em ${{ inputs.ambiente }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Qual banco (o ambiente do GitHub de mesmo nome guarda o segredo)"
+        type: choice
+        required: true
+        default: homologacao
+        options:
+          - homologacao
+          - producao
+      operacao:
+        description: "O que fazer (conferir e ensaiar não mudam nada no banco; semear só na homologação)"
+        type: choice
+        required: true
+        default: conferir
+        options:
+          - conferir
+          - ensaiar
+          - copiar
+          - migrar
+          - semear
+      ref:
+        description: "Ramo, etiqueta ou commit com o código e as migrações (vazio = o do próprio fluxo)"
+        type: string
+        required: false
+        default: ""
+      lead_de_teste:
+        description: "Nome de um lead criado pelo site nas últimas 24 horas (obrigatório para copiar e para migrar em producao)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Uma operação por vez em cada ambiente; a segunda espera a primeira terminar.
+concurrency:
+  group: banco-${{ inputs.ambiente }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  banco:
+    name: ${{ inputs.operacao }} em ${{ inputs.ambiente }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.ambiente }}
+    # O Postgres 17 do próprio executor: banco de referência da conferência e cópia do ensaio.
+    # Nasce vazio a cada execução e morre com ela.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      AMBIENTE: ${{ inputs.ambiente }}
+      OPERACAO: ${{ inputs.operacao }}
+      LEAD_DE_TESTE: ${{ inputs.lead_de_teste }}
+    steps:
+      # Antes de qualquer passo que receba o segredo.
+      - name: Recusar o que não pode ser feito
+        run: |
+          if [ "$OPERACAO" = "semear" ] && [ "$AMBIENTE" != "homologacao" ]; then
+            echo "Recusado: semear (dados de exemplo) só roda em homologacao. Nada foi feito."
+            exit 1
+          fi
+          if [ "$OPERACAO" = "copiar" ] && [ -z "$LEAD_DE_TESTE" ]; then
+            echo "Recusado: copiar exige o nome de um lead de teste criado pelo site nas últimas 24 horas (campo lead_de_teste). Nada foi feito."
+            exit 1
+          fi
+          if [ "$OPERACAO" = "migrar" ] && [ "$AMBIENTE" = "producao" ] && [ -z "$LEAD_DE_TESTE" ]; then
+            echo "Recusado: migrar em producao exige o nome de um lead de teste criado pelo site nas últimas 24 horas (campo lead_de_teste). Nada foi feito."
+            exit 1
+          fi
+
+      - name: Conferir que o segredo existe
+        env:
+          # Só um verdadeiro ou falso: o valor do segredo não passa por este passo.
+          TEM_SEGREDO: ${{ secrets.DATABASE_URL_DONO != '' }}
+        run: |
+          if [ "$TEM_SEGREDO" != "true" ]; then
+            echo "O segredo DATABASE_URL_DONO está vazio ou não existe no ambiente \"$AMBIENTE\"."
+            echo "Veja em DEPLOY.md como criar o ambiente e colar a conexão direta do banco."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Bancos vazios no Postgres do executor: um por uso (cada ferramenta que precisa de referência
+      # exige uma nova e vazia) e a cópia do ensaio.
+      - name: Preparar os bancos descartáveis
+        env:
+          SERVICO: ${{ job.services.postgres.id }}
+        run: |
+          for banco in referencia copia_ensaio; do
+            docker exec "$SERVICO" psql -U postgres -v ON_ERROR_STOP=1 -q -c "create database $banco"
+          done
+
+      - name: Conferir o banco (somente leitura)
+        if: inputs.operacao == 'conferir' || inputs.operacao == 'ensaiar' || inputs.operacao == 'migrar'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DONO }}
+          REFERENCIA_URL: postgres://postgres@localhost:5432/referencia
+        run: |
+          args=()
+          [ -z "$LEAD_DE_TESTE" ] || args+=(--lead-de-teste "$LEAD_DE_TESTE")
+          pnpm --silent --filter @workspace/db run conferir-banco -- "${args[@]}"
+
+      # pg_dump e pg_restore rodam DENTRO do Postgres 17 do executor: o arquivo de cópia fica no disco
+      # do contêiner, é apagado pelo próprio script e nunca vira artefato.
+      - name: Copiar os dados para o ensaio
+        if: inputs.operacao == 'ensaiar'
+        env:
+          SERVICO: ${{ job.services.postgres.id }}
+          ORIGEM_URL: ${{ secrets.DATABASE_URL_DONO }}
+          DESTINO_URL: postgres://postgres@localhost:5432/copia_ensaio
+        run: docker exec -i -e ORIGEM_URL -e DESTINO_URL "$SERVICO" bash -s < lib/db/scripts/copia-para-ensaio.sh
+
+      - name: Ensaiar as migrações na cópia
+        if: inputs.operacao == 'ensaiar'
+        env:
+          DATABASE_URL: postgres://postgres@localhost:5432/copia_ensaio
+        run: pnpm --silent --filter @workspace/db run ensaiar-banco -- --copia-descartavel
+
+      # copiar-banco faz a conferência sozinho antes e recusa sem o lead de teste.
+      - name: Fazer a cópia de segurança (esquema copia_AAAAMMDD no mesmo banco)
+        if: inputs.operacao == 'copiar'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DONO }}
+          REFERENCIA_URL: postgres://postgres@localhost:5432/referencia
+        run: pnpm --silent --filter @workspace/db run copiar-banco -- --lead-de-teste "$LEAD_DE_TESTE"
+
+      # A conferência acima já rodou nesta mesma execução; se reprovou, este passo não roda.
+      # Sem histórico de migrações marca a base antes; depois de uma trava, repetir continua de onde parou.
+      - name: Migrar o banco
+        if: inputs.operacao == 'migrar'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DONO }}
+        run: pnpm --silent --filter @workspace/db run migrar -- --marcar-base-se-sem-historico
+
+      # Além da recusa do primeiro passo, só homologacao chega aqui.
+      - name: Carregar os dados de exemplo
+        if: inputs.operacao == 'semear' && inputs.ambiente == 'homologacao'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DONO }}
+          PERMITIR_DADOS_DE_EXEMPLO: "1"
+        run: pnpm --silent --filter @workspace/db run semear
+
+      - name: Resumo
+        if: always()
+        env:
+          RESULTADO: ${{ job.status }}
+        run: |
+          {
+            echo "### Banco: $OPERACAO em $AMBIENTE"
+            echo ""
+            echo "Resultado: $RESULTADO. O log tem só contagens e nomes de tabelas; nenhuma linha de dado."
+          } >> "$GITHUB_STEP_SUMMARY"
