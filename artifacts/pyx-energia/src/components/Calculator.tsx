@@ -28,7 +28,6 @@ const STATE_INFO: Record<string, { label: string; distributors: string[] }> = {
   CE: { label: "Ceará", distributors: ["Enel Ceará"] },
   RN: { label: "Rio Grande do Norte", distributors: ["Neoenergia Cosern"] },
   PI: { label: "Piauí", distributors: ["Equatorial Piauí"] },
-  GO: { label: "Goiás", distributors: ["Equatorial Goiás"] },
   PA: { label: "Pará", distributors: ["Equatorial Pará"] },
 };
 

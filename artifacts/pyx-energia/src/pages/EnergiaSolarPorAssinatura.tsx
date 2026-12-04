@@ -78,7 +78,7 @@ export default function EnergiaSolarPorAssinatura() {
             </h2>
             <p className="mb-10 max-w-2xl text-lg text-muted-foreground">
               O foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. A PYX também
-              atende Goiás e Pará, nas áreas das distribuidoras abaixo.
+              atende o Pará, nas áreas das distribuidoras abaixo.
             </p>
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {COVERAGE.map((item) => (
