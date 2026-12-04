@@ -19,8 +19,8 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(9999), 25);
     assert.equal(discountPercentForBill(10000), 30);
     assert.equal(discountPercentForBill(19999), 30);
-    assert.equal(discountPercentForBill(20000), 35);
-    assert.equal(discountPercentForBill(80000), 35);
+    assert.equal(discountPercentForBill(20000), 32);
+    assert.equal(discountPercentForBill(80000), 32);
   });
 
   it("mantém os impostos na base e o anual igual a 12 vezes o mensal", () => {

@@ -194,7 +194,7 @@ export default function Empresas() {
               </p>
               <h1 className="mb-6 font-display text-4xl font-light tracking-tight md:text-6xl">
                 Conta de luz acima de {"R$\u00a05\u00a0mil"}? Sua empresa pode economizar até{" "}
-                <span className="text-primary text-glow">35%*.</span>
+                <span className="text-primary text-glow">32%*.</span>
               </h1>
               <p className="max-w-3xl text-lg leading-relaxed text-muted-foreground md:text-xl">
                 Para redes de farmácias, clínicas, supermercados e mercadinhos com contas em baixa
@@ -202,7 +202,7 @@ export default function Empresas() {
                 direto com um especialista.
               </p>
               <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                *Desconto de até 35% para contas de baixa tensão (B3) acima de R$ 20 mil (30% de R$ 10 mil a R$ 20 mil), em conta única ou
+                *Desconto de até 32% para contas de baixa tensão (B3) acima de R$ 20 mil (30% de R$ 10 mil a R$ 20 mil), em conta única ou
                 somando as contas de filiais, negócios ou imóveis do mesmo cliente.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -340,7 +340,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até R$ 3 mil, 25% até R$ 10 mil, 30% até R$ 20 mil e até 35% acima disso, contrato de 2 anos. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até R$ 3 mil, 25% até R$ 10 mil, 30% até R$ 20 mil e 32% acima disso, contrato de 2 anos. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>

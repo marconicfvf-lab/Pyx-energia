@@ -17,7 +17,7 @@
  * parceiras entram a partir de R$ 350, com 15%.
  */
 export const BILL_DISCOUNT_TIERS = [
-  { minBill: 20000, discountPercent: 35 },
+  { minBill: 20000, discountPercent: 32 },
   { minBill: 10000, discountPercent: 30 },
   { minBill: 3000, discountPercent: 25 },
   { minBill: 450, discountPercent: 20 },
@@ -26,7 +26,7 @@ export const BILL_DISCOUNT_TIERS = [
 export const MIN_BILL = 450;
 export const PARTNER_MIN_BILL = 350;
 export const PARTNER_DISCOUNT_PERCENT = 15;
-export const MAX_DISCOUNT_PERCENT = 35;
+export const MAX_DISCOUNT_PERCENT = 32;
 export const MIN_DISCOUNT_PERCENT = 20;
 
 /** Desconto nominal sobre a energia compensada. Abaixo da conta mínima, 0. */

@@ -46,7 +46,7 @@ export function CityLanding({
     faqByQuestion("Qual o investimento inicial?"),
     {
       q: `Qual desconto na conta de luz em ${city}?`,
-      a: `O desconto depende do valor da conta: 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e até 35% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.`,
+      a: `O desconto depende do valor da conta: 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.`,
     },
     faqByQuestion("O que acontece com a minha conta da distribuidora?"),
     faqByQuestion("Em quanto tempo o desconto começa?"),

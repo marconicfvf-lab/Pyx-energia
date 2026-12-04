@@ -35,7 +35,7 @@ const MARQUEE_ITEMS = [
   "Sem obras",
   "Sem investimento inicial",
   "Contas de baixa tensão",
-  "Desconto de 20% a 35%",
+  "Desconto de 20% a 32%",
   "100% digital",
   "Regulamentado pela ANEEL",
   "Lei 14.300",
@@ -54,7 +54,7 @@ const PARTNER_PLANTS: { name: string; logo?: string }[] = [
 ];
 
 const STATS = [
-  { value: "35", prefix: "até", suffix: "%", label: "de desconto na conta de luz" },
+  { value: "32", prefix: "até", suffix: "%", label: "de desconto na conta de luz" },
   { value: "0", prefix: "R$", suffix: "", label: "de investimento inicial" },
   { value: "0", prefix: "", suffix: "obras", label: "no seu imóvel ou empresa" },
   { value: "100", prefix: "", suffix: "%", label: "energia solar renovável" },
@@ -198,7 +198,7 @@ export default function Home() {
                 </div>
 
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-display font-light leading-[1.05] mb-7 tracking-tight">
-                  Reduza de <span className="font-semibold text-primary text-glow">20% a 35%</span>
+                  Reduza de <span className="font-semibold text-primary text-glow">20% a 32%</span>
                   <br className="hidden sm:block" /> na sua conta de luz.
                 </h1>
 

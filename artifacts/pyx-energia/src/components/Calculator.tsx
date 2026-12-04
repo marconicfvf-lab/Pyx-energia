@@ -388,7 +388,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e até 35% acima de R$ 20 mil — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.</p>
+          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );

@@ -8,13 +8,13 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(450), 20);
     assert.equal(discountPercentForBill(3000), 25);
     assert.equal(discountPercentForBill(10000), 30);
-    assert.equal(discountPercentForBill(20000), 35);
+    assert.equal(discountPercentForBill(20000), 32);
   });
 
   it("limita Conecta e Joa a 25% e deixa a Altis cobrir a tabela inteira", () => {
     assert.equal(partnerNominalDiscount("Conecta Energia", 25000), 25);
     assert.equal(partnerNominalDiscount("Joa Energia", 2000), 20);
-    assert.equal(partnerNominalDiscount("Altis Energia", 25000), 35);
+    assert.equal(partnerNominalDiscount("Altis Energia", 25000), 32);
   });
 
   it("estima a economia com o desconto da faixa e anual = 12 x mensal", () => {
