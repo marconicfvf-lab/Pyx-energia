@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import { partnerNominalDiscount } from "./pricing";
+import { DEFAULT_CONTRACT_YEARS, partnerNominalDiscount } from "./pricing";
 import { simulationReference } from "./simulationPdf";
 
 export interface ContractData {
@@ -19,12 +19,8 @@ function brl(v: number): string {
   return "R$ " + Math.round(v).toLocaleString("pt-BR");
 }
 
-export function planLabel(contractYears: number | null, state: string | null): string {
-  if ((contractYears ?? 1) < 1) return "Sem fidelidade";
-  if (state === "PE" && (contractYears ?? 1) <= 1) return "Com fidelidade de 1 ano";
-  const y = contractYears ?? 1;
-  if (y >= 4) return "Contrato de mais de 3 anos";
-  return "Contrato de " + y + (y === 1 ? " ano" : " anos");
+export function planLabel(_contractYears?: number | null, _state?: string | null): string {
+  return "Contrato de " + DEFAULT_CONTRACT_YEARS + " anos";
 }
 
 function finalize(d: PDFKit.PDFDocument): Promise<Buffer> {
@@ -57,13 +53,9 @@ function partyLines(data: ContractData): string {
   return "ADERENTE: " + (data.name ?? "(a informar)") + ", " + tipo + ", " + (data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF") + " nº " + docNum + ", domiciliado em " + cidade + ", titular da unidade consumidora de baixa tensão informada na fatura anexada.";
 }
 
-/** Prazo efetivo do contrato conforme a usina: Conecta e Joa só oferecem
- * fidelidade de 1 ano — um prazo maior herdado da simulação não pode virar exigência. */
-function contractYearsFor(data: ContractData): number {
-  const y = data.contractYears ?? 1;
-  if (y < 1) return 0;
-  if (data.generatorName === "Conecta Energia" || data.generatorName === "Joa Energia") return 1;
-  return y;
+/** Todo contrato é de 2 anos (regra do Marconi, 04/12/2026). */
+function contractYearsFor(_data: ContractData): number {
+  return DEFAULT_CONTRACT_YEARS;
 }
 
 export async function buildContractPdf(data: ContractData): Promise<Buffer> {
@@ -71,7 +63,7 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const ref = simulationReference(data.leadId);
   head(d, "CONTRATO DE ADESÃO À GERAÇÃO COMPARTILHADA DE ENERGIA", ref);
   const years = contractYearsFor(data);
-  const pct = partnerNominalDiscount(data.generatorName ?? null, years, data.state);
+  const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill);
   const pctTxt = String(pct).replace(".", ",");
   const plano = planLabel(years, data.state);
   const prazo = years < 1
@@ -80,7 +72,7 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const clauses: [string, string][] = [
     ["1. DAS PARTES", partyLines(data) + "\\n\\nCONTRATADA: " + generatorName(data) + ", consórcio ou cooperativa detentora de usina de geração distribuída compartilhada, na forma da Lei nº 14.300/2022 e da Resolução Normativa ANEEL nº 1.059/2023, doravante GERADOR.\\n\\nINTERMEDIADORA: PYX ENERGIA, que promove a aproximação das partes e a adesão do ADERENTE ao GERADOR, sem assumir obrigações de fornecimento de energia."],
     ["2. DO OBJETO", "2.1. O GERADOR alocará ao ADERENTE quota-parte de créditos de energia elétrica gerada pelo EMPREENDIMENTO, compensada na fatura da unidade consumidora do ADERENTE pela distribuidora local, no sistema de compensação de energia elétrica.\n\n2.2. Em contrapartida, o ADERENTE pagará mensalmente ao GERADOR o valor da energia compensada com o desconto contratado na CLÁUSULA 3, conforme apuração da fatura da distribuidora."],
-    ["3. DO DESCONTO E DO PLANO", "3.1. Plano contratado: " + plano + ", com desconto de " + pctTxt + "% sobre a energia compensada (parcela do consumo excedente à taxa mínima de disponibilidade).\n\n3.2. Ficam fora do desconto a taxa mínima de disponibilidade da distribuidora e a contribuição de iluminação pública, que seguem faturadas integralmente pela distribuidora.\n\n3.3. Nos estados em que o empreendimento supera 1 MW de potência, os tributos incidentes sobre a energia compensada não são objeto de isenção e permanecem devidos à distribuidora, já considerados no percentual líquido informado na simulação de referência " + ref + ".\n\n3.4. A economia estimada na simulação tem caráter informativo, calculada sobre a conta média de " + brl(data.averageBill) + " informada pelo ADERENTE, podendo variar conforme consumo efetivo, tarifa da distribuidora e geração do EMPREENDIMENTO."],
+    ["3. DO DESCONTO E DO PLANO", "3.1. Plano contratado: " + plano + ", com desconto de " + pctTxt + "% sobre a energia compensada (parcela do consumo excedente à taxa mínima de disponibilidade).\n\n3.2. Ficam fora do desconto a taxa mínima de disponibilidade da distribuidora e a contribuição de iluminação pública, que seguem faturadas integralmente pela distribuidora.\n\n3.3. Nos estados em que o empreendimento supera 1 MW de potência, os tributos incidentes sobre a energia compensada não são objeto de isenção e permanecem devidos à distribuidora, e aparecem separados na fatura da distribuidora, fora do desconto contratado.\n\n3.4. A economia estimada na simulação tem caráter informativo, calculada sobre a conta média de " + brl(data.averageBill) + " informada pelo ADERENTE, podendo variar conforme consumo efetivo, tarifa da distribuidora e geração do EMPREENDIMENTO."],
     ["4. DO PRAZO E DA FIDELIDADE", prazo],
     ["5. DO PAGAMENTO", "5.1. O ADERENTE continuará recebendo a fatura da distribuidora, com os créditos compensados, e pagará mensalmente ao GERADOR o valor da energia compensada com o desconto contratado, por boleto, PIX ou meio eletrônico indicado.\n\n5.2. O atraso sujeita-se a multa de 2%, juros de 1% ao mês e correção monetária, podendo o GERADOR suspender a alocação de créditos após 15 (quinze) dias de inadimplemento, sem prejuízo da cobrança."],
     ["6. DAS OBRIGAÇÕES DO ADERENTE", "6.1. Manter a unidade consumidora ativa e em baixa tensão, informando qualquer alteração de titularidade, endereço ou enquadramento tarifário.\n\n6.2. Fornecer e manter atualizados os documentos necessários à adesão: fatura de energia e documento de identidade com foto (pessoa física) ou fatura de energia, contrato social, cartão CNPJ e documento de identidade do sócio administrador (pessoa jurídica).\n\n6.3. Não transferir ou ceder os créditos a terceiros."],
@@ -103,7 +95,7 @@ export async function buildTermoPdf(data: ContractData): Promise<Buffer> {
   const ref = simulationReference(data.leadId);
   head(d, "TERMO DE ADESÃO E RESUMO DO PLANO", ref);
   const years = contractYearsFor(data);
-  const pct = partnerNominalDiscount(data.generatorName ?? null, years, data.state);
+  const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill);
   const rows: [string, string][] = [
     ["Aderente", data.name ?? "(a informar)"],
     [data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF", data.cpfCnpj ?? "(a informar)"],

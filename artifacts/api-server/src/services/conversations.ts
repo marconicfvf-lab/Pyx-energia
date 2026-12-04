@@ -16,7 +16,7 @@ import {
 import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
 import { flagHighValueLead } from "./highValue";
 import { extractPhone, stripPhones } from "./phone";
-import { estimateSavings } from "./pricing";
+import { DEFAULT_CONTRACT_YEARS, estimateSavings } from "./pricing";
 import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
 import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { buildContractPdf, buildTermoPdf } from "./contractPdf";
@@ -572,47 +572,11 @@ async function sendContractAndTermo(params: {
     const generator = choice ?? lead.generatorName ?? null;
     if (generator) {
       try {
-        const hasSem = /sem fidelidade/i.test(input.text);
-        const hasCom = /com fidelidade/i.test(input.text);
-        const temNao = /\bn[ãa]o\b/i.test(input.text);
-        const aceiteIdiomatico = /n[ãa]o\s+(tenho|vejo|sinto|temos)\s+(nenhum\w*\s+)?(problema|obje[çc][ãa]o|empecilho)/i.test(input.text);
-        const mencionaFidelidade = hasSem || hasCom;
-        // Inequívoco: elogio direto a um plano sem "não" na mensagem (ou com o
-        // idiomatismo de aceite). Todo o resto — negações, os dois planos,
-        // correções — é ambíguo demais para contrato.
-        let plano: number | null = null;
-        if (hasSem && !hasCom && !temNao) plano = 0;
-        else if (hasCom && !hasSem && (!temNao || aceiteIdiomatico)) plano = 1;
-        // Na Altis o plano é por tempo de contrato, não com/sem fidelidade.
-        if (plano == null && generator === "Altis Energia") {
-          const pctPlano: Record<string, number> = { "25": 1, "30": 2, "35": 3, "40": 4, "20": 0 };
-          const pctMencionado = /(?:^|[^\d])(40|35|30|25|20)\s*%/.exec(input.text);
-          if (plano == null && pctMencionado && !temNao) plano = pctPlano[pctMencionado[1]];
-          const temMaisDe3 = /mais de 3 anos|acima de 3 anos/i.test(input.text);
-          const anosMatch = /(\d)\s*anos?\b/i.exec(input.text.replace(/mais de 3 anos|acima de 3 anos/i, ""));
-          const temDigitos = Boolean(anosMatch);
-          if (temMaisDe3 && temDigitos) plano = null; // duas faixas citadas (correção) — ambíguo, pergunta
-          else if (temMaisDe3 && !temNao) plano = 4;
-          else if (temDigitos && Number(anosMatch![1]) >= 1 && Number(anosMatch![1]) <= 10 && !temNao) plano = Number(anosMatch![1]);
-        }
-        if (confirmPendente && plano == null) {
-          // A confirmação já foi pedida e a resposta não é um plano inequívoco
-          // ("vou pensar", assunto paralelo): não emite contrato — a Sofia segue a conversa.
-        } else if ((mencionaFidelidade && plano == null)
-          || (generator === "Altis Energia" && plano == null && /(\d\s*anos?\b|fidelidade|mais de 3|acima de 3)/i.test(input.text))) {
-          const askPlan = generator === "Altis Energia"
-            ? "[CONFIRMA-PLANO] Anotado: Altis Energia! Só pra eu gerar o contrato certinho: você prefere contrato de 1 ano (25%), 2 anos (30%), 3 anos (35%) ou mais de 3 anos (40%)?"
-            : "[CONFIRMA-PLANO] Anotado: " + generator + "! Só pra eu gerar o contrato certinho: você prefere com fidelidade de 1 ano (25% de desconto) ou sem fidelidade (20%)?";
-          const sentAsk = await sendWhatsApp(phone, askPlan.replace("[CONFIRMA-PLANO] ", ""));
-          if (!sentAsk.ok) logger.error({ phone, error: sentAsk.error }, "Falha ao confirmar plano no WhatsApp");
-          await recordMessage(conversation.id, "saida", askPlan, {
-            fromAgent: true,
-            ...(sentAsk.providerMessageId ? { providerMessageId: sentAsk.providerMessageId } : {}),
-          });
-          if (choice) {
-            await db.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id));
-          }
-          return { conversation, reply: askPlan.replace("[CONFIRMA-PLANO] ", ""), handoff: false, leadId: lead.id };
+        // Sem planos de fidelidade (regra do Marconi, 04/12/2026): todo contrato
+        // é de 2 anos e o desconto vem da tabela pelo valor da conta.
+        const plano: number | null = DEFAULT_CONTRACT_YEARS;
+        if (choice) {
+          await db.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id));
         }
         if (confirmPendente && plano == null) {
           // resposta não-inequívoca após pedido de confirmação: não emite nada
@@ -737,16 +701,12 @@ async function sendContractAndTermo(params: {
       updates.contractYears = result.extracted.contractYears;
     }
     if (result.extracted.averageBill && !lead.averageBill) {
-      const savings = estimateSavings(
-        result.extracted.averageBill,
-        result.extracted.contractYears ?? lead.contractYears ?? 1,
-        result.extracted.state ?? lead.state,
-      );
+      const savings = estimateSavings(result.extracted.averageBill);
       updates.averageBill = result.extracted.averageBill;
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     } else if (updates.contractYears != null && lead.averageBill) {
-      const savings = estimateSavings(lead.averageBill, result.extracted.contractYears ?? 1, result.extracted.state ?? lead.state);
+      const savings = estimateSavings(lead.averageBill);
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     }

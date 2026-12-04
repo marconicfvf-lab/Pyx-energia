@@ -1,22 +1,25 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { effectiveDiscountPercent, estimateSavings } from "./pricing.ts";
+import { discountPercentForBill, estimateSavings, partnerNominalDiscount } from "./pricing.ts";
 
-describe("desconto por estado", () => {
-  it("mantém os planos 20/25 menos ICMS nos estados atendidos só pela Joa", () => {
-    assert.equal(effectiveDiscountPercent(1, "AL"), 4.5);
-    assert.equal(effectiveDiscountPercent(4, "AL"), 4.5);
-    assert.equal(effectiveDiscountPercent(1, "PI"), 7);
-    assert.equal(effectiveDiscountPercent(0, "GO", false), 1);
+describe("desconto pelo valor da conta", () => {
+  it("segue a tabela 20/25/30/35 e zera abaixo da conta mínima", () => {
+    assert.equal(discountPercentForBill(400), 0);
+    assert.equal(discountPercentForBill(450), 20);
+    assert.equal(discountPercentForBill(3000), 25);
+    assert.equal(discountPercentForBill(10000), 30);
+    assert.equal(discountPercentForBill(20000), 35);
   });
 
-  it("cota Sergipe como qualquer estado sem usina parceira, sem os planos 20/25", () => {
-    assert.equal(effectiveDiscountPercent(1, "SE"), 4.5);
-    assert.equal(effectiveDiscountPercent(4, "SE"), 19.5);
-    assert.deepEqual(estimateSavings(14000, 4, "SE"), {
-      discountPercent: 19.5,
-      monthly: 2490.5,
-      annual: 29886,
-    });
+  it("limita Conecta e Joa a 25% e deixa a Altis cobrir a tabela inteira", () => {
+    assert.equal(partnerNominalDiscount("Conecta Energia", 25000), 25);
+    assert.equal(partnerNominalDiscount("Joa Energia", 2000), 20);
+    assert.equal(partnerNominalDiscount("Altis Energia", 25000), 35);
+  });
+
+  it("estima a economia com o desconto da faixa e anual = 12 x mensal", () => {
+    const s = estimateSavings(14000);
+    assert.equal(s.discountPercent, 30);
+    assert.equal(s.annual, Math.round(s.monthly * 12 * 100) / 100);
   });
 });

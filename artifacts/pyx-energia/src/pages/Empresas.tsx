@@ -4,7 +4,7 @@ import { BrazilState, LeadSegment, useCreateLead } from "@workspace/api-client-r
 import { Footer } from "@/components/Footer";
 import { BrandLogo } from "@/components/BrandLogo";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
-import { discountPercentForYears, estimateMonthlySavings } from "@/lib/pricing";
+import { discountPercentForBill, estimateMonthlySavings } from "@/lib/pricing";
 import { pages, usePageMeta } from "@/lib/seo";
 import { trackLead, trackWhatsAppClick, withAttribution } from "@/lib/tracking";
 import { whatsappUrl } from "@/lib/whatsapp";
@@ -128,7 +128,7 @@ export default function Empresas() {
       return;
     }
 
-    const monthlySavings = estimateMonthlySavings(averageBill, undefined, 1, state);
+    const monthlySavings = estimateMonthlySavings(averageBill);
     const searchParams = new URLSearchParams(window.location.search);
     const campaign = searchParams.get("utm_campaign");
     const source = searchParams.get("utm_source");
@@ -194,7 +194,7 @@ export default function Empresas() {
               </p>
               <h1 className="mb-6 font-display text-4xl font-light tracking-tight md:text-6xl">
                 Conta de luz acima de {"R$\u00a05\u00a0mil"}? Sua empresa pode economizar até{" "}
-                <span className="text-primary text-glow">40%*.</span>
+                <span className="text-primary text-glow">35%*.</span>
               </h1>
               <p className="max-w-3xl text-lg leading-relaxed text-muted-foreground md:text-xl">
                 Para redes de farmácias, clínicas, supermercados e mercadinhos com contas em baixa
@@ -202,7 +202,7 @@ export default function Empresas() {
                 direto com um especialista.
               </p>
               <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                *Desconto de 40% para contas de baixa tensão (B3) acima de R$ 10 mil, em conta única ou
+                *Desconto de até 35% para contas de baixa tensão (B3) acima de R$ 20 mil (30% de R$ 10 mil a R$ 20 mil), em conta única ou
                 somando as contas de filiais, negócios ou imóveis do mesmo cliente.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -283,7 +283,7 @@ export default function Empresas() {
               </div>
               <div className="space-y-3 md:hidden">
                 {SAMPLE_BILLS.map((sampleBill) => {
-                  const monthlySavings = estimateMonthlySavings(sampleBill, undefined, 1, "PE");
+                  const monthlySavings = estimateMonthlySavings(sampleBill);
                   return (
                     <article
                       key={sampleBill}
@@ -295,7 +295,7 @@ export default function Empresas() {
                       <dl className="mt-3 space-y-2 text-sm">
                         <div className="flex justify-between gap-4">
                           <dt className="text-muted-foreground">Desconto</dt>
-                          <dd className="text-primary">{discountPercentForYears(1)}%</dd>
+                          <dd className="text-primary">{discountPercentForBill(sampleBill)}%</dd>
                         </div>
                         <div className="flex justify-between gap-4">
                           <dt className="text-muted-foreground">Economia/mês</dt>
@@ -322,14 +322,14 @@ export default function Empresas() {
                   </thead>
                   <tbody>
                     {SAMPLE_BILLS.map((sampleBill) => {
-                      const monthlySavings = estimateMonthlySavings(sampleBill, undefined, 1, "PE");
+                      const monthlySavings = estimateMonthlySavings(sampleBill);
                       return (
                         <tr key={sampleBill} className="border-b border-white/5 last:border-0">
                           <td className="px-3 py-4 font-medium text-foreground">
                             {formatCurrency(sampleBill)}
                           </td>
                           <td className="px-3 py-4 text-primary">
-                            {discountPercentForYears(1)}%
+                            {discountPercentForBill(sampleBill)}%
                           </td>
                           <td className="px-3 py-4">{formatCurrency(monthlySavings)}</td>
                           <td className="px-3 py-4">{formatCurrency(monthlySavings * 12)}</td>
@@ -340,7 +340,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3) com contrato de 1 ano (25%). Com 2, 3 ou mais anos o desconto sobe para 30%, 35% e 40%. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até R$ 3 mil, 25% até R$ 10 mil, 30% até R$ 20 mil e até 35% acima disso, contrato de 2 anos. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>

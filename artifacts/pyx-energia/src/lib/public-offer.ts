@@ -34,7 +34,7 @@ export const STEPS = [
   {
     step: "01",
     title: "Assinatura digital",
-    desc: "Analisamos sua conta atual (precisa ser acima de R$ 500) e criamos uma proposta personalizada. Você escolhe o tempo de contrato — quanto mais tempo, maior o desconto. A assinatura é feita online, com as nossas usinas parceiras.",
+    desc: "Analisamos sua conta atual (a partir de R$ 450) e criamos uma proposta personalizada. Quanto maior a conta, maior o desconto. A assinatura é feita online, com as nossas usinas parceiras.",
   },
   {
     step: "02",
@@ -44,7 +44,7 @@ export const STEPS = [
   {
     step: "03",
     title: "Economia no caixa",
-    desc: "Você passa a receber duas faturas unificadas na mesma plataforma, e o desconto vai de 20% a 40%, conforme o tempo de contrato escolhido, e incide sobre a energia compensada.",
+    desc: "Você passa a receber duas faturas unificadas na mesma plataforma, e o desconto vai de 20% a 35%, conforme o valor da conta, e incide sobre a energia compensada.",
   },
 ];
 
@@ -55,15 +55,15 @@ export const TIERS: {
   note: string;
   highlight?: boolean;
 }[] = [
-  { label: "1 ano", percent: "25%", range: "Contrato de 1 ano", note: "Para experimentar sem compromisso longo." },
-  { label: "2 anos", percent: "30%", range: "Contrato de 2 anos", note: "Equilíbrio entre prazo e economia." },
-  { label: "3 anos", percent: "35%", range: "Contrato de 3 anos", note: "Para quem já conhece o modelo." },
-  { label: "Mais de 3 anos", percent: "40%", range: "Contrato acima de 3 anos", note: "A maior economia, para casas e empresas que ficam no longo prazo.", highlight: true },
+  { label: "R$ 450 a R$ 3 mil", percent: "20%", range: "Conta de R$ 450 a R$ 3 mil", note: "Para casas, lojas e pequenos negócios." },
+  { label: "R$ 3 mil a R$ 10 mil", percent: "25%", range: "Conta de R$ 3 mil a R$ 10 mil", note: "Para comércios e clínicas de médio porte." },
+  { label: "R$ 10 mil a R$ 20 mil", percent: "30%", range: "Conta de R$ 10 mil a R$ 20 mil", note: "Para redes e empresas com várias unidades." },
+  { label: "Acima de R$ 20 mil", percent: "até 35%", range: "Conta acima de R$ 20 mil", note: "A maior economia, para quem soma contas altas.", highlight: true },
 ];
 
 /** Texto já publicado na home e no simulador, reunido para as páginas locais. */
 export const DISCOUNT_RULES =
-  "O desconto vai de 20% a 40% conforme o tempo de contrato: 20% sem fidelidade, 25% para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% acima de 3 anos. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.";
+  "O desconto depende do valor da conta: 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e até 35% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.";
 
 export const FAQS = [
   {
@@ -108,7 +108,7 @@ export const FAQS = [
   },
   {
     q: "Qual desconto eu recebo?",
-    a: "O desconto começa em 20%, sem fidelidade, e cresce com o tempo de contrato: 25% para 1 ano, 30% para 2 anos, 35% para 3 anos e 40% para contratos acima de 3 anos. O desconto incide sobre a energia compensada (a taxa mínima de disponibilidade e a iluminação pública não entram; os impostos entram na base). O percentual final é confirmado após a análise da fatura.",
+    a: "O desconto depende do valor da conta: 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e até 35% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.",
   },
   {
     q: "Minha conta é menor que R$ 500. Posso participar?",
