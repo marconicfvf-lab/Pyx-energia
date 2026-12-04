@@ -20,17 +20,17 @@ const READY_TEMPLATES = [
   {
     name: "Farmácias",
     message:
-      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Redes de farmácia em {{cidade}} estão reduzindo até 40% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
+      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Redes de farmácia em {{cidade}} estão reduzindo até 32% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
   },
   {
     name: "Clínicas",
     message:
-      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Clínicas em {{cidade}} estão reduzindo até 40% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
+      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Clínicas em {{cidade}} estão reduzindo até 32% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
   },
   {
     name: "Mercadinhos",
     message:
-      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Supermercados e mercadinhos em {{cidade}} estão reduzindo até 40% da conta de luz — freezer e câmara fria ligados 24h pesam muito. Sem obra e sem investimento. Posso simular para {{negocio}}? Responda SIM.",
+      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Supermercados e mercadinhos em {{cidade}} estão reduzindo até 32% da conta de luz — freezer e câmara fria ligados 24h pesam muito. Sem obra e sem investimento. Posso simular para {{negocio}}? Responda SIM.",
   },
 ];
 

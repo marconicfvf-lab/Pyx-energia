@@ -23,8 +23,7 @@ function formatBRL(value: number): string {
  * number is later cited in the contract so every contract traces back to the
  * simulation the client approved. */
 export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
-  const years = data.contractYears ?? 1;
-  const savings = estimateSavings(data.averageBill, years, data.state);
+  const savings = estimateSavings(data.averageBill);
   const reference = simulationReference(data.leadId);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 56 });
@@ -42,7 +41,7 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
     doc.fontSize(11).fillColor("#333333").text("Cliente: " + data.name);
     if (data.city) doc.text("Cidade: " + data.city);
     doc.text("Conta média informada: " + formatBRL(data.averageBill) + " por mês");
-    doc.text("Tempo de contrato escolhido: " + (years >= 4 ? "mais de 3 anos" : years + (years === 1 ? " ano" : " anos")));
+    doc.text("Contrato de 2 anos, com desconto pelo valor da conta.");
     doc.moveDown(1);
 
     doc.fontSize(12).fillColor("#0b5c37").text("Sua economia estimada");

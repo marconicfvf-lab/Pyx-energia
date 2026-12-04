@@ -8,18 +8,15 @@ import { BrazilState, useCreateLead } from "@workspace/api-client-react";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
 import {
   ConnectionType,
-  contractYearsOnStateChange,
   DEFAULT_CONNECTION,
   formatCurrency,
-  initialContractYears,
+  MIN_BILL,
   MINIMUM_KWH_BY_CONNECTION,
   parseBillInput,
   quoteSavings,
-  effectiveDiscountPercent,
-  JOA_ONLY_STATES,
 } from "@/lib/pricing";
 
-const SLIDER_MIN = 500;
+const SLIDER_MIN = MIN_BILL;
 
 const STATE_INFO: Record<string, { label: string; distributors: string[] }> = {
   PE: { label: "Pernambuco", distributors: ["Neoenergia Pernambuco (CELPE)"] },
@@ -28,7 +25,6 @@ const STATE_INFO: Record<string, { label: string; distributors: string[] }> = {
   CE: { label: "Ceará", distributors: ["Enel Ceará"] },
   RN: { label: "Rio Grande do Norte", distributors: ["Neoenergia Cosern"] },
   PI: { label: "Piauí", distributors: ["Equatorial Piauí"] },
-  GO: { label: "Goiás", distributors: ["Equatorial Goiás"] },
   PA: { label: "Pará", distributors: ["Equatorial Pará"] },
 };
 
@@ -40,23 +36,10 @@ const CONNECTION_OPTIONS: { value: ConnectionType; label: string }[] = [
   { value: "trifasica", label: "Trifásica" },
 ];
 
-const CONTRACT_OPTIONS: { value: number; label: string }[] = [
-  { value: 1, label: "1 ano · até 7% líquido" },
-  { value: 2, label: "2 anos · até 12% líquido" },
-  { value: 3, label: "3 anos · até 17% líquido" },
-  { value: 4, label: "Mais de 3 anos · até 22% líquido" },
-];
-
-const PE_CONTRACT_OPTIONS: { value: number; label: string }[] = [
-  { value: 0, label: "Sem fidelidade · 20% de desconto" },
-  { value: 1, label: "Com fidelidade · 25% de desconto" },
-];
-
 export function Calculator() {
   const [bill, setBill] = useState(2500);
   const [billFocused, setBillFocused] = useState(false);
   const [connection, setConnection] = useState<ConnectionType>(DEFAULT_CONNECTION);
-  const [contractYears, setContractYears] = useState(() => initialContractYears("PE"));
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [customerType, setCustomerType] = useState<"CPF" | "CNPJ">("CPF");
@@ -72,25 +55,14 @@ export function Calculator() {
   // Monthly and annual come from the same quote and update in the same render.
   // A deferred counter on only the monthly figure restarts on every keystroke
   // and can show a few hundred reais while the year total is already final.
-  const isPE = state === "PE";
-  const fidelityPlans = isPE || JOA_ONLY_STATES.has(state);
   const stateInfo = STATE_INFO[state] ?? STATE_INFO.PE;
   const selectState = (uf: BrazilState) => {
     if (uf === state) return;
     setState(uf);
     const dists = STATE_INFO[uf]?.distributors ?? [];
     if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
-    // Os planos mudam conforme o estado: nos estados de fidelidade (PE e só-Joa)
-    // só existem os valores 0/1, e nos de tabela não existe o zero.
-    setContractYears(contractYearsOnStateChange(state, uf, contractYears));
   };
-  const quote = quoteSavings(bill, connection, contractYears, state, contractYears >= 1);
-  const fidelityOptions = isPE
-    ? PE_CONTRACT_OPTIONS
-    : [
-        { value: 0, label: "Sem fidelidade · até " + effectiveDiscountPercent(0, state, false) + "% de desconto" },
-        { value: 1, label: "Com fidelidade · até " + effectiveDiscountPercent(1, state, true) + "% de desconto" },
-      ];
+  const quote = quoteSavings(bill, connection);
   const discountPercent = quote.discountPercent;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
@@ -118,12 +90,7 @@ export function Calculator() {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const planText = fidelityPlans
-      ? contractYears >= 1
-        ? "quero o desconto de 25% com fidelidade"
-        : "quero o desconto de 20% sem fidelidade"
-      : `quero contrato de ${contractYears >= 4 ? "mais de 3 anos" : contractYears + (contractYears === 1 ? " ano" : " anos")}`;
-    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e ${planText}. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.`;
+    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.`;
     createLead.mutate(
       {
         data: {
@@ -251,23 +218,6 @@ export function Calculator() {
               className="h-10 rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
             >
               {CONNECTION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <label htmlFor="calculator-contract" className="text-sm font-medium text-foreground">
-              Tempo de contrato
-            </label>
-            <select
-              id="calculator-contract"
-              value={contractYears}
-              onChange={(event) => setContractYears(Number(event.target.value))}
-              className="h-10 rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
-            >
-              {(fidelityPlans ? fidelityOptions : CONTRACT_OPTIONS).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -438,7 +388,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto é por tempo de contrato — 20% sem fidelidade, 25% em 1 ano, 30% em 2 anos, 35% em 3 anos e 40% acima de 3 anos — aplicado sobre a tarifa compensável. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.</p>
+          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com tarifa média de R$ 1,0821/kWh; a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );

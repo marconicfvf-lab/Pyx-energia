@@ -61,7 +61,7 @@ export default function EnergiaSolarPorAssinatura() {
               conecta a unidade consumidora a uma usina parceira e cuida da adesão.
             </p>
             <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">
-              Não há placas no imóvel, não há obra e não há investimento inicial. O desconto vai de 20% a 40% e incide
+              Não há placas no imóvel, não há obra e não há investimento inicial. O desconto vai de 20% a 32%, conforme o valor da conta, e incide
               sobre a energia compensada. A proposta final depende da análise da fatura.
             </p>
           </div>
@@ -78,7 +78,7 @@ export default function EnergiaSolarPorAssinatura() {
             </h2>
             <p className="mb-10 max-w-2xl text-lg text-muted-foreground">
               O foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. A PYX também
-              atende Goiás e Pará, nas áreas das distribuidoras abaixo.
+              atende o Pará, nas áreas das distribuidoras abaixo.
             </p>
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {COVERAGE.map((item) => (

@@ -35,7 +35,7 @@ const MARQUEE_ITEMS = [
   "Sem obras",
   "Sem investimento inicial",
   "Contas de baixa tensão",
-  "Desconto de 20% a 40%",
+  "Desconto de 20% a 32%",
   "100% digital",
   "Regulamentado pela ANEEL",
   "Lei 14.300",
@@ -54,7 +54,7 @@ const PARTNER_PLANTS: { name: string; logo?: string }[] = [
 ];
 
 const STATS = [
-  { value: "40", prefix: "até", suffix: "%", label: "de desconto na conta de luz" },
+  { value: "32", prefix: "até", suffix: "%", label: "de desconto na conta de luz" },
   { value: "0", prefix: "R$", suffix: "", label: "de investimento inicial" },
   { value: "0", prefix: "", suffix: "obras", label: "no seu imóvel ou empresa" },
   { value: "100", prefix: "", suffix: "%", label: "energia solar renovável" },
@@ -198,7 +198,7 @@ export default function Home() {
                 </div>
 
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-display font-light leading-[1.05] mb-7 tracking-tight">
-                  Reduza de <span className="font-semibold text-primary text-glow">20% a 40%</span>
+                  Reduza de <span className="font-semibold text-primary text-glow">20% a 32%</span>
                   <br className="hidden sm:block" /> na sua conta de luz.
                 </h1>
 
@@ -491,7 +491,7 @@ export default function Home() {
                   Onde a PYX <span className="text-gradient-pyx font-normal">atende</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos Goiás e Pará. Confira no mapa a distribuidora de cada um.
+                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará. Confira no mapa a distribuidora de cada um.
                 </p>
                 <Button className="h-12 rounded-full px-8 gap-2 glow-button" onClick={scrollToSimulator}>
                   Simular minha economia
