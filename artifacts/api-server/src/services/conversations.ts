@@ -701,12 +701,12 @@ async function sendContractAndTermo(params: {
       updates.contractYears = result.extracted.contractYears;
     }
     if (result.extracted.averageBill && !lead.averageBill) {
-      const savings = estimateSavings(result.extracted.averageBill);
+      const savings = estimateSavings(result.extracted.averageBill, lead.state);
       updates.averageBill = result.extracted.averageBill;
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     } else if (updates.contractYears != null && lead.averageBill) {
-      const savings = estimateSavings(lead.averageBill);
+      const savings = estimateSavings(lead.averageBill, lead.state);
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     }

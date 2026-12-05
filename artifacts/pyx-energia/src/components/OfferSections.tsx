@@ -68,7 +68,7 @@ export function TiersSection() {
             De 20% a 32% sobre a energia compensada
           </h2>
         </div>
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 items-stretch gap-6 sm:grid-cols-3">
           {TIERS.map((tier) => (
             <article
               key={tier.label}

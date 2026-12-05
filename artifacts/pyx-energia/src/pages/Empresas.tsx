@@ -283,7 +283,7 @@ export default function Empresas() {
               </div>
               <div className="space-y-3 md:hidden">
                 {SAMPLE_BILLS.map((sampleBill) => {
-                  const monthlySavings = estimateMonthlySavings(sampleBill);
+                  const monthlySavings = estimateMonthlySavings(sampleBill, undefined, "PE");
                   return (
                     <article
                       key={sampleBill}
@@ -322,7 +322,7 @@ export default function Empresas() {
                   </thead>
                   <tbody>
                     {SAMPLE_BILLS.map((sampleBill) => {
-                      const monthlySavings = estimateMonthlySavings(sampleBill);
+                      const monthlySavings = estimateMonthlySavings(sampleBill, undefined, "PE");
                       return (
                         <tr key={sampleBill} className="border-b border-white/5 last:border-0">
                           <td className="px-3 py-4 font-medium text-foreground">
@@ -340,7 +340,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até R$ 3 mil, 25% até R$ 10 mil, 30% até R$ 20 mil e 32% acima disso, contrato de 2 anos. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até R$ 10 mil em todos os estados e, em Pernambuco, Ceará e Bahia, 30% até R$ 20 mil e 32% acima disso, contrato de 2 anos. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>

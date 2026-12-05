@@ -1,6 +1,6 @@
 /** Usinas parceiras por estado, conforme mapa passado pelo Marconi (30/11/2026):
  * PE: Altis + Conecta (Conecta só PE); BA/CE/RN: Altis + Joa; demais: Joa.
- * Altis negocia até 40% conforme prazo; Conecta e Joa até 25%. */
+ * Desconto pela tabela do valor da conta: Conecta e Joa até 20%; Altis 30% e 32% nas contas acima de R$ 10 mil. */
 export const PLANT_PARTNERS: Record<string, string[]> = {
   PE: ["Altis Energia", "Conecta Energia"],
   BA: ["Altis Energia", "Joa Energia"],
@@ -14,9 +14,9 @@ export function partnersForState(state: string | null | undefined): string[] {
 
 /** Resumo das condições da usina pra Sofia apresentar na hora da escolha. */
 export function partnerOfferSummary(partner: string, icmsNote: string): string {
-  if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto sem fidelidade ou 25% com fidelidade de 1 ano — sem ICMS na sua conta, desconto cheio";
-  if (partner === "Joa Energia") return "Joa Energia: 20% sem fidelidade ou 25% com fidelidade, com " + icmsNote;
-  return "Altis Energia: desconto de até 40% conforme o tempo de contrato (1 a 3+ anos), com " + icmsNote;
+  if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto, contrato de 2 anos — sem ICMS na sua conta, desconto cheio";
+  if (partner === "Joa Energia") return "Joa Energia: 20% de desconto, contrato de 2 anos, com " + icmsNote;
+  return "Altis Energia: 30% para contas de R$ 10 mil a R$ 20 mil e 32% acima disso, contrato de 2 anos, com " + icmsNote;
 }
 
 export function matchPartnerChoice(text: string, options: string[]): string | null {
