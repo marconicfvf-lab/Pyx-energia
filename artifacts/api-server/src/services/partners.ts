@@ -1,15 +1,22 @@
-/** Usinas parceiras por estado, conforme mapa passado pelo Marconi (30/11/2026):
- * PE: Altis + Conecta (Conecta só PE); BA/CE/RN: Altis + Joa; demais: Joa.
- * Desconto pela tabela do valor da conta: Conecta e Joa até 20%; Altis 30% e 32% nas contas acima de R$ 10 mil. */
+/** Usinas parceiras por estado e por valor da conta (regra do Marconi, 05/12/2026):
+ * PE: contas acima de R$ 10 mil na Altis, as demais na Conecta;
+ * CE: acima de R$ 10 mil na Altis, as demais na Joa;
+ * BA: só Altis, em qualquer conta (20% até R$ 10 mil, 30% e 32% acima);
+ * AL, PA, PI e RN: só Joa, 20% em qualquer conta.
+ * Altis paga 1 conta de comissão na assinatura; Joa e Conecta, 10 pontos ao mês. */
 export const PLANT_PARTNERS: Record<string, string[]> = {
   PE: ["Altis Energia", "Conecta Energia"],
-  BA: ["Altis Energia", "Joa Energia"],
   CE: ["Altis Energia", "Joa Energia"],
-  RN: ["Altis Energia", "Joa Energia"],
+  BA: ["Altis Energia"],
 };
 
-export function partnersForState(state: string | null | undefined): string[] {
-  return (state ? PLANT_PARTNERS[state] : undefined) ?? ["Joa Energia"];
+export const ALTIS_MIN_BILL = 10000;
+
+/** Com o valor da conta, devolve uma usina só; sem ele, as opções do estado. */
+export function partnersForState(state: string | null | undefined, averageBill?: number | null): string[] {
+  const options = (state ? PLANT_PARTNERS[state] : undefined) ?? ["Joa Energia"];
+  if (options.length < 2 || !averageBill) return options;
+  return averageBill >= ALTIS_MIN_BILL ? ["Altis Energia"] : options.filter((p) => p !== "Altis Energia");
 }
 
 /** Resumo das condições da usina pra Sofia apresentar na hora da escolha. */
