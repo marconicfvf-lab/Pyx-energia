@@ -3,16 +3,18 @@ import { describe, it } from "node:test";
 import { discountPercentForBill, estimateSavings, partnerNominalDiscount } from "./pricing.ts";
 
 describe("desconto pelo valor da conta", () => {
-  it("segue a tabela 20/25/30/35 e zera abaixo da conta mínima", () => {
+  it("segue a tabela 20/30/32 e zera abaixo da conta mínima", () => {
     assert.equal(discountPercentForBill(400), 0);
     assert.equal(discountPercentForBill(450), 20);
-    assert.equal(discountPercentForBill(3000), 25);
+    assert.equal(discountPercentForBill(3000), 20);
+    assert.equal(discountPercentForBill(25000, "PA"), 20);
+    assert.equal(discountPercentForBill(25000, "CE"), 32);
     assert.equal(discountPercentForBill(10000), 30);
     assert.equal(discountPercentForBill(20000), 32);
   });
 
-  it("limita Conecta e Joa a 25% e deixa a Altis cobrir a tabela inteira", () => {
-    assert.equal(partnerNominalDiscount("Conecta Energia", 25000), 25);
+  it("limita Conecta e Joa a 20% e deixa a Altis cobrir a tabela inteira", () => {
+    assert.equal(partnerNominalDiscount("Conecta Energia", 25000), 20);
     assert.equal(partnerNominalDiscount("Joa Energia", 2000), 20);
     assert.equal(partnerNominalDiscount("Altis Energia", 25000), 32);
   });

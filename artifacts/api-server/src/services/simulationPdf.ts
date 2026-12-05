@@ -23,7 +23,7 @@ function formatBRL(value: number): string {
  * number is later cited in the contract so every contract traces back to the
  * simulation the client approved. */
 export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
-  const savings = estimateSavings(data.averageBill);
+  const savings = estimateSavings(data.averageBill, data.state);
   const reference = simulationReference(data.leadId);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 56 });

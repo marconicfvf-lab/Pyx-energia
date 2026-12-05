@@ -11,16 +11,30 @@ import {
 const brl = (value: number) => formatCurrency(value).replace(/ /g, " ");
 
 describe("tabela de desconto pelo valor da conta", () => {
-  it("20% de R$ 450 a R$ 3 mil, 25% até R$ 10 mil, 30% até R$ 20 mil e 35% acima", () => {
+  it("20% de R$ 450 a R$ 10 mil, 30% até R$ 20 mil e 32% acima", () => {
     assert.equal(discountPercentForBill(449), 0);
     assert.equal(discountPercentForBill(MIN_BILL), 20);
-    assert.equal(discountPercentForBill(2999), 20);
-    assert.equal(discountPercentForBill(3000), 25);
-    assert.equal(discountPercentForBill(9999), 25);
+    assert.equal(discountPercentForBill(3000), 20);
+    assert.equal(discountPercentForBill(9999), 20);
     assert.equal(discountPercentForBill(10000), 30);
     assert.equal(discountPercentForBill(19999), 30);
     assert.equal(discountPercentForBill(20000), 32);
     assert.equal(discountPercentForBill(80000), 32);
+  });
+
+  it("30% e 32% só onde há Altis (PE, CE e BA); estados só com Joá ficam em 20%", () => {
+    for (const uf of ["PE", "CE", "BA"]) assert.equal(discountPercentForBill(25000, uf), 32);
+    for (const uf of ["AL", "PA", "PI", "RN"]) {
+      assert.equal(discountPercentForBill(25000, uf), 20);
+      assert.equal(discountPercentForBill(400, uf), 0);
+    }
+  });
+
+  it("usa a tarifa do estado na taxa mínima", () => {
+    const pa = quoteSavings(2000, "trifasica", "PA");
+    const ce = quoteSavings(2000, "trifasica", "CE");
+    assert.equal(pa.tariff, 1.3701);
+    assert.ok(pa.minimumCharge > ce.minimumCharge);
   });
 
   it("mantém os impostos na base e o anual igual a 12 vezes o mensal", () => {

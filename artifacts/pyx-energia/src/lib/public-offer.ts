@@ -55,15 +55,14 @@ export const TIERS: {
   note: string;
   highlight?: boolean;
 }[] = [
-  { label: "R$ 450 a R$ 3 mil", percent: "20%", range: "Conta de R$ 450 a R$ 3 mil", note: "Para casas, lojas e pequenos negócios." },
-  { label: "R$ 3 mil a R$ 10 mil", percent: "25%", range: "Conta de R$ 3 mil a R$ 10 mil", note: "Para comércios e clínicas de médio porte." },
-  { label: "R$ 10 mil a R$ 20 mil", percent: "30%", range: "Conta de R$ 10 mil a R$ 20 mil", note: "Para redes e empresas com várias unidades." },
-  { label: "Acima de R$ 20 mil", percent: "32%", range: "Conta acima de R$ 20 mil", note: "A maior economia, para quem soma contas altas.", highlight: true },
+  { label: "R$ 450 a R$ 10 mil", percent: "20%", range: "Conta de R$ 450 a R$ 10 mil", note: "Para casas, lojas, comércios e clínicas, em todos os estados." },
+  { label: "R$ 10 mil a R$ 20 mil", percent: "30%", range: "Conta de R$ 10 mil a R$ 20 mil", note: "Para redes e empresas com várias unidades, em Pernambuco, Ceará e Bahia." },
+  { label: "Acima de R$ 20 mil", percent: "32%", range: "Conta acima de R$ 20 mil", note: "A maior economia, para quem soma contas altas, em Pernambuco, Ceará e Bahia.", highlight: true },
 ];
 
 /** Texto já publicado na home e no simulador, reunido para as páginas locais. */
 export const DISCOUNT_RULES =
-  "O desconto depende do valor da conta: 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.";
+  "O desconto depende do valor da conta: 20% de R$ 450 a R$ 10 mil em todos os estados; em Pernambuco, Ceará e Bahia, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.";
 
 export const FAQS = [
   {
@@ -108,7 +107,7 @@ export const FAQS = [
   },
   {
     q: "Qual desconto eu recebo?",
-    a: "O desconto depende do valor da conta: 20% de R$ 450 a R$ 3 mil, 25% de R$ 3 mil a R$ 10 mil, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.",
+    a: "O desconto depende do valor da conta: 20% de R$ 450 a R$ 10 mil em todos os estados; em Pernambuco, Ceará e Bahia, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil, com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.",
   },
   {
     q: "Minha conta é menor que R$ 500. Posso participar?",

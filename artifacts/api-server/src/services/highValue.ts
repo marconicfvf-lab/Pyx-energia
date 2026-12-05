@@ -34,7 +34,7 @@ function buildAlertText(lead: Lead): string {
     identity,
     ...(segmentAndLocation ? [segmentAndLocation] : []),
     `Conta: ${formatBRL(bill)}/mês${unitCount}`,
-    `Economia estimada: ${formatBRL(estimateSavings(bill).monthly)}/mês`,
+    `Economia estimada: ${formatBRL(estimateSavings(bill, lead.state).monthly)}/mês`,
     `WhatsApp: ${lead.phone}`,
     `${appUrl}/painel`,
   ].join("\n");

@@ -4,38 +4,47 @@ export interface SavingsEstimate {
   annual: number;
 }
 
-/** Tabela de desconto pelo valor da conta (regra do Marconi, 04/12/2026), que
- * substitui a tabela por tempo de contrato e os planos de fidelidade.
- * Contrato padrão de 2 anos. Conta mínima de R$ 450 na venda direta;
- * funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. */
+/** Tabela de desconto pelo valor da conta (regra do Marconi, 05/12/2026).
+ * 20% de R$ 450 a R$ 10 mil em todos os estados (Joá e Conecta); 30% e 32%
+ * acima de R$ 10 mil só onde há Altis (PE, CE e BA). Contrato padrão de 2 anos.
+ * Conta mínima de R$ 450 na venda direta; funcionários e clientes de empresas
+ * parceiras entram a partir de R$ 350, com 15%. */
 export const BILL_DISCOUNT_TIERS = [
   { minBill: 20000, discountPercent: 32 },
   { minBill: 10000, discountPercent: 30 },
-  { minBill: 3000, discountPercent: 25 },
   { minBill: 450, discountPercent: 20 },
 ] as const;
+
+export const ALTIS_STATES = ["PE", "CE", "BA"] as const;
+export const JOA_CONECTA_MAX_DISCOUNT = 20;
 
 export const DEFAULT_CONTRACT_YEARS = 2;
 export const MIN_BILL = 450;
 export const MAX_DISCOUNT_PERCENT = 32;
 export const MIN_DISCOUNT_PERCENT = 20;
 
-export function discountPercentForBill(averageBill: number): number {
+export function hasAltis(state?: string | null): boolean {
+  return !state || (ALTIS_STATES as readonly string[]).includes(state);
+}
+
+/** Sem estado informado, vale a tabela cheia. */
+export function discountPercentForBill(averageBill: number, state?: string | null): number {
   const tier = BILL_DISCOUNT_TIERS.find((item) => averageBill >= item.minBill);
-  return tier ? tier.discountPercent : 0;
+  if (!tier) return 0;
+  return hasAltis(state) ? tier.discountPercent : Math.min(tier.discountPercent, JOA_CONECTA_MAX_DISCOUNT);
 }
 
 /** ICMS "por dentro" sobre energia por estado (2026). Nas usinas acima de 1 MW
  * (Altis e Joa) o imposto da parte compensada não é compensável e vem separado
  * na fatura da distribuidora; o desconto contratado é o nominal da tabela. */
 export const ICMS_BY_STATE: Record<string, number> = {
-  AL: 20.5, BA: 20.5, CE: 20, PA: 19, PE: 20.5, PI: 18, RN: 20,
+  AL: 20.5, BA: 20.5, CE: 20, PA: 19, PE: 20.5, PI: 22.5, RN: 20,
 };
 
-/** Teto de desconto por usina: Conecta e Joa dão margem de 30%, então o cliente
- * vai até 25%; a Altis dá 40% e cobre a tabela inteira. */
+/** Teto de desconto por usina: Conecta e Joa dão margem de 30% e o cliente fica
+ * em 20% (a PYX fica com 10 pontos); a Altis dá 40% e cobre a tabela inteira. */
 export function partnerMaxDiscount(partnerName: string | null | undefined): number {
-  if (partnerName === "Conecta Energia" || partnerName === "Joa Energia") return 25;
+  if (partnerName === "Conecta Energia" || partnerName === "Joa Energia") return JOA_CONECTA_MAX_DISCOUNT;
   return MAX_DISCOUNT_PERCENT;
 }
 
@@ -51,9 +60,18 @@ export const ESTIMATED_TARIFF_PER_KWH = 1.0821;
 export const DEFAULT_MINIMUM_KWH = 100;
 export const NON_ENERGY_SHARE = 0.08;
 
-export function compensatedEnergyValue(averageBill: number): number {
+/** Tarifa B3 com impostos por estado (R$/kWh, dez/2026). RN estimado por fatura. */
+export const TARIFF_BY_STATE: Record<string, number> = {
+  PE: 1.069, CE: 0.9332, BA: 1.1745, AL: 1.1393, PA: 1.3701, PI: 1.38, RN: 1.07,
+};
+
+export function tariffForState(state?: string | null): number {
+  return (state && TARIFF_BY_STATE[state]) || ESTIMATED_TARIFF_PER_KWH;
+}
+
+export function compensatedEnergyValue(averageBill: number, state?: string | null): number {
   const naoEnergia = averageBill * NON_ENERGY_SHARE;
-  return Math.max(0, averageBill - DEFAULT_MINIMUM_KWH * ESTIMATED_TARIFF_PER_KWH - naoEnergia);
+  return Math.max(0, averageBill - DEFAULT_MINIMUM_KWH * tariffForState(state) - naoEnergia);
 }
 
 /** Desconto NOMINAL contratado, sobre a tarifa compensável — é o número que vai
@@ -61,14 +79,15 @@ export function compensatedEnergyValue(averageBill: number): number {
 export function partnerNominalDiscount(
   partnerName: string | null | undefined,
   averageBill: number,
+  state?: string | null,
 ): number {
-  return Math.min(discountPercentForBill(averageBill), partnerMaxDiscount(partnerName));
+  return Math.min(discountPercentForBill(averageBill, state), partnerMaxDiscount(partnerName));
 }
 
 /** Estimativa de economia para um lead, pela tabela do valor da conta. */
-export function estimateSavings(averageBill: number): SavingsEstimate {
-  const discountPercent = discountPercentForBill(averageBill);
-  const compensated = compensatedEnergyValue(averageBill);
+export function estimateSavings(averageBill: number, state?: string | null): SavingsEstimate {
+  const discountPercent = discountPercentForBill(averageBill, state);
+  const compensated = compensatedEnergyValue(averageBill, state);
   const monthly = Math.round(compensated * (discountPercent / 100) * 100) / 100;
   return { discountPercent, monthly, annual: Math.round(monthly * 12 * 100) / 100 };
 }

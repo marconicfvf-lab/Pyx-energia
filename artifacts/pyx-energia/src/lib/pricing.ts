@@ -10,18 +10,22 @@
  * A BANDEIRA TARIFÁRIA PERMANECE na base — ela é energia, não tributo.
  */
 /**
- * Tabela de desconto pelo valor da conta (regra do Marconi, 04/12/2026), que
- * substitui a tabela por tempo de contrato. Quanto maior a conta, maior o
- * desconto. Contrato padrão de 2 anos, sem planos de fidelidade.
- * Conta mínima de R$ 450 na venda direta; funcionários e clientes de empresas
- * parceiras entram a partir de R$ 350, com 15%.
+ * Tabela de desconto pelo valor da conta (regra do Marconi, 05/12/2026).
+ * 20% de R$ 450 a R$ 10 mil em todos os estados (Joá e Conecta: margem de 30%,
+ * a PYX fica com 10 pontos). 30% e 32% acima de R$ 10 mil só onde há Altis
+ * (Pernambuco, Ceará e Bahia); nos estados só com Joá a conta fica em 20%.
+ * Contrato padrão de 2 anos. Conta mínima de R$ 450 na venda direta;
+ * funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%.
  */
 export const BILL_DISCOUNT_TIERS = [
   { minBill: 20000, discountPercent: 32 },
   { minBill: 10000, discountPercent: 30 },
-  { minBill: 3000, discountPercent: 25 },
   { minBill: 450, discountPercent: 20 },
 ] as const;
+
+/** Estados com usina da Altis, os únicos com 30% e 32%. */
+export const ALTIS_STATES = ["PE", "CE", "BA"] as const;
+export const JOA_CONECTA_MAX_DISCOUNT = 20;
 
 export const MIN_BILL = 450;
 export const PARTNER_MIN_BILL = 350;
@@ -29,17 +33,23 @@ export const PARTNER_DISCOUNT_PERCENT = 15;
 export const MAX_DISCOUNT_PERCENT = 32;
 export const MIN_DISCOUNT_PERCENT = 20;
 
-/** Desconto nominal sobre a energia compensada. Abaixo da conta mínima, 0. */
-export function discountPercentForBill(averageBill: number): number {
+export function hasAltis(state?: string | null): boolean {
+  return !state || (ALTIS_STATES as readonly string[]).includes(state);
+}
+
+/** Desconto nominal sobre a energia compensada. Abaixo da conta mínima, 0.
+ * Sem estado informado, vale a tabela cheia. */
+export function discountPercentForBill(averageBill: number, state?: string | null): number {
   const tier = BILL_DISCOUNT_TIERS.find((item) => averageBill >= item.minBill);
-  return tier ? tier.discountPercent : 0;
+  if (!tier) return 0;
+  return hasAltis(state) ? tier.discountPercent : Math.min(tier.discountPercent, JOA_CONECTA_MAX_DISCOUNT);
 }
 
 /** ICMS "por dentro" sobre energia por estado (2026). Nas usinas acima de 1 MW o
  * imposto da parte compensada não é compensável e aparece separado na fatura da
  * distribuidora; o site mostra o desconto nominal e avisa. */
 export const ICMS_BY_STATE: Record<string, number> = {
-  AL: 20.5, BA: 20.5, CE: 20, PA: 19, PE: 20.5, PI: 18, RN: 20,
+  AL: 20.5, BA: 20.5, CE: 20, PA: 19, PE: 20.5, PI: 22.5, RN: 20,
 };
 
 /**
@@ -47,6 +57,16 @@ export const ICMS_BY_STATE: Record<string, number> = {
  * Calibrada em R$ 1,0821/kWh — média real medida em 9 faturas Neoenergia (out/2026).
  */
 export const ESTIMATED_TARIFF_PER_KWH = 1.0821;
+
+/** Tarifa B3 com impostos por estado (R$/kWh, dez/2026): tarifa ANEEL vigente
+ * com ICMS do estado e PIS/COFINS de 6%. RN estimado por fatura da Cosern. */
+export const TARIFF_BY_STATE: Record<string, number> = {
+  PE: 1.069, CE: 0.9332, BA: 1.1745, AL: 1.1393, PA: 1.3701, PI: 1.38, RN: 1.07,
+};
+
+export function tariffForState(state?: string | null): number {
+  return (state && TARIFF_BY_STATE[state]) || ESTIMATED_TARIFF_PER_KWH;
+}
 
 /**
  * Parcela da fatura que NÃO é energia e portanto não recebe desconto.
@@ -66,8 +86,11 @@ export type ConnectionType = keyof typeof MINIMUM_KWH_BY_CONNECTION;
 
 export const DEFAULT_CONNECTION: ConnectionType = "trifasica";
 
-export function availabilityCost(connection: ConnectionType = DEFAULT_CONNECTION): number {
-  return MINIMUM_KWH_BY_CONNECTION[connection] * ESTIMATED_TARIFF_PER_KWH;
+export function availabilityCost(
+  connection: ConnectionType = DEFAULT_CONNECTION,
+  state?: string | null,
+): number {
+  return MINIMUM_KWH_BY_CONNECTION[connection] * tariffForState(state);
 }
 
 /**
@@ -78,16 +101,21 @@ export function availabilityCost(connection: ConnectionType = DEFAULT_CONNECTION
 export function compensatedEnergyValue(
   averageBill: number,
   connection: ConnectionType = DEFAULT_CONNECTION,
+  state?: string | null,
 ): number {
   const naoEnergia = averageBill * NON_ENERGY_SHARE;
-  return Math.max(0, averageBill - availabilityCost(connection) - naoEnergia);
+  return Math.max(0, averageBill - availabilityCost(connection, state) - naoEnergia);
 }
 
 export function estimateMonthlySavings(
   averageBill: number,
   connection: ConnectionType = DEFAULT_CONNECTION,
+  state?: string | null,
 ): number {
-  return compensatedEnergyValue(averageBill, connection) * (discountPercentForBill(averageBill) / 100);
+  return (
+    compensatedEnergyValue(averageBill, connection, state) *
+    (discountPercentForBill(averageBill, state) / 100)
+  );
 }
 
 /** Same whole-real formatting used by the home simulator. */
@@ -115,12 +143,14 @@ export function parseBillInput(raw: string): number {
 export function quoteSavings(
   averageBill: number,
   connection: ConnectionType = DEFAULT_CONNECTION,
+  state?: string | null,
 ) {
-  const monthly = estimateMonthlySavings(averageBill, connection);
+  const monthly = estimateMonthlySavings(averageBill, connection, state);
   return {
-    discountPercent: discountPercentForBill(averageBill),
-    compensatedEnergy: compensatedEnergyValue(averageBill, connection),
-    minimumCharge: availabilityCost(connection),
+    discountPercent: discountPercentForBill(averageBill, state),
+    compensatedEnergy: compensatedEnergyValue(averageBill, connection, state),
+    minimumCharge: availabilityCost(connection, state),
+    tariff: tariffForState(state),
     monthly,
     annual: monthly * 12,
   };
