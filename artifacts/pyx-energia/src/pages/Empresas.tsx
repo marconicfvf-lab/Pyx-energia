@@ -278,7 +278,7 @@ export default function Empresas() {
                   Quanto sua empresa pode economizar
                 </h2>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Exemplos com o desconto de Pernambuco (usinas de até 1 MW). Nos demais estados o valor líquido é menor por causa do ICMS — simule com seu estado para ver o número real.
+                  Desconto sobre a energia compensada, igual em todos os estados. Onde a usina parceira passa de 1 MW, o ICMS dessa energia aparece separado na fatura da distribuidora.
                 </p>
               </div>
               <div className="space-y-3 md:hidden">
