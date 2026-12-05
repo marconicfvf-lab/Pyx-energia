@@ -1,7 +1,8 @@
 /** Usinas parceiras por estado e por valor da conta (regra do Marconi, 05/12/2026):
  * PE: contas acima de R$ 10 mil na Altis, as demais na Conecta;
  * CE: acima de R$ 10 mil na Altis, as demais na Joa;
- * BA: só Altis, em qualquer conta (20% até R$ 10 mil, 30% e 32% acima);
+ * BA: só Altis, a partir de 1.000 kWh por mês (20% até R$ 10 mil, 30% e 32% acima);
+ *   na Bahia a Altis dá 40% e a PYX ganha na recorrência;
  * AL, PA, PI e RN: só Joa, 20% em qualquer conta.
  * Altis paga 1 conta de comissão na assinatura; Joa e Conecta, 10 pontos ao mês. */
 export const PLANT_PARTNERS: Record<string, string[]> = {
