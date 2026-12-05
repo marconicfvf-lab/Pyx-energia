@@ -4,6 +4,7 @@ import {
   discountPercentForBill,
   formatCurrency,
   MIN_BILL,
+  minBillForState,
   parseBillInput,
   quoteSavings,
 } from "./pricing.ts";
@@ -55,5 +56,16 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(parseBillInput("R$ 2.500"), 2500);
     assert.equal(parseBillInput(""), 0);
     assert.equal(parseBillInput("999999999"), 1_000_000);
+  });
+});
+
+describe("Bahia: conta mínima de 1.000 kWh", () => {
+  it("só dá desconto a partir de 1.000 kWh × tarifa da Bahia", () => {
+    assert.equal(minBillForState("BA"), 1175);
+    assert.equal(minBillForState("PE"), 450);
+    assert.equal(discountPercentForBill(1000, "BA"), 0);
+    assert.equal(discountPercentForBill(1175, "BA"), 20);
+    assert.equal(discountPercentForBill(15000, "BA"), 30);
+    assert.equal(discountPercentForBill(1000, "PE"), 20);
   });
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { discountPercentForBill, estimateSavings, partnerNominalDiscount } from "./pricing.ts";
+import { discountPercentForBill, estimateSavings, minBillForState, partnerNominalDiscount } from "./pricing.ts";
 
 describe("desconto pelo valor da conta", () => {
   it("segue a tabela 20/30/32 e zera abaixo da conta mínima", () => {
@@ -23,5 +23,16 @@ describe("desconto pelo valor da conta", () => {
     const s = estimateSavings(14000);
     assert.equal(s.discountPercent, 30);
     assert.equal(s.annual, Math.round(s.monthly * 12 * 100) / 100);
+  });
+});
+
+describe("Bahia: conta mínima de 1.000 kWh", () => {
+  it("só dá desconto a partir de 1.000 kWh × tarifa da Bahia", () => {
+    assert.equal(minBillForState("BA"), 1175);
+    assert.equal(minBillForState("PE"), 450);
+    assert.equal(discountPercentForBill(1000, "BA"), 0);
+    assert.equal(discountPercentForBill(1175, "BA"), 20);
+    assert.equal(discountPercentForBill(15000, "BA"), 30);
+    assert.equal(discountPercentForBill(1000, "PE"), 20);
   });
 });

@@ -20,6 +20,15 @@ export const JOA_CONECTA_MAX_DISCOUNT = 20;
 
 export const DEFAULT_CONTRACT_YEARS = 2;
 export const MIN_BILL = 450;
+/** Consumo mínimo por estado (regra do Marconi, 05/12/2026): na Bahia a usina só
+ * aceita contas a partir de 1.000 kWh por mês. */
+export const MIN_KWH_BY_STATE: Record<string, number> = { BA: 1000 };
+
+/** Conta mínima em reais no estado: o maior entre R$ 450 e o consumo mínimo × tarifa. */
+export function minBillForState(state?: string | null): number {
+  const kwh = state ? MIN_KWH_BY_STATE[state] : undefined;
+  return kwh ? Math.max(MIN_BILL, Math.round(kwh * tariffForState(state))) : MIN_BILL;
+}
 export const MAX_DISCOUNT_PERCENT = 32;
 export const MIN_DISCOUNT_PERCENT = 20;
 
@@ -29,6 +38,7 @@ export function hasAltis(state?: string | null): boolean {
 
 /** Sem estado informado, vale a tabela cheia. */
 export function discountPercentForBill(averageBill: number, state?: string | null): number {
+  if (averageBill < minBillForState(state)) return 0;
   const tier = BILL_DISCOUNT_TIERS.find((item) => averageBill >= item.minBill);
   if (!tier) return 0;
   return hasAltis(state) ? tier.discountPercent : Math.min(tier.discountPercent, JOA_CONECTA_MAX_DISCOUNT);

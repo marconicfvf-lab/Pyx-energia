@@ -11,6 +11,8 @@ import {
   DEFAULT_CONNECTION,
   formatCurrency,
   MIN_BILL,
+  MIN_KWH_BY_STATE,
+  minBillForState,
   MINIMUM_KWH_BY_CONNECTION,
   parseBillInput,
   quoteSavings,
@@ -66,6 +68,8 @@ export function Calculator() {
   const discountPercent = quote.discountPercent;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
+  const stateMinBill = minBillForState(state);
+  const belowStateMin = bill < stateMinBill;
   const estimatedSavings = quote.monthly;
   const yearlySavings = quote.annual;
   const yearlyKwh = Math.round((compensatedEnergy / quote.tariff) * 12);
@@ -84,6 +88,10 @@ export function Calculator() {
     }
     if (!isCoveredState(state)) {
       setFormError(`A PYX atende ${COVERAGE_SUMMARY}.`);
+      return;
+    }
+    if (belowStateMin) {
+      setFormError(`${stateInfo.label}: a assinatura vale para contas a partir de ${MIN_KWH_BY_STATE[state]?.toLocaleString("pt-BR")} kWh por mês (cerca de ${formatCurrency(stateMinBill)}).`);
       return;
     }
     if (!consentAccepted) {
@@ -244,6 +252,11 @@ export function Calculator() {
               <dd className="font-semibold text-primary">{discountPercent}%</dd>
             </div>
           </dl>
+          {belowStateMin && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Neste estado, a assinatura vale para contas a partir de {MIN_KWH_BY_STATE[state]?.toLocaleString("pt-BR")} kWh por mês (cerca de {formatCurrency(stateMinBill)}).
+            </p>
+          )}
         </div>
 
         <div className="bg-background/60 rounded-2xl p-6 border border-primary/20 mb-8">
@@ -388,7 +401,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% de R$ 450 a R$ 10 mil em todos os estados; em Pernambuco, Ceará e Bahia, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% de R$ 450 a R$ 10 mil em todos os estados; em Pernambuco, Ceará e Bahia, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Na Bahia, a conta mínima é de 1.000 kWh por mês. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );
