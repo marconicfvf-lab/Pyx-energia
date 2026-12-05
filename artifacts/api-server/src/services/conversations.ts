@@ -568,7 +568,7 @@ async function sendContractAndTermo(params: {
       // segue o fluxo normal e a Sofia responde sem emitir contrato.
     } else {
     const confirmPendente = history.some((m) => m.role === "agente" && m.text.includes("[CONFIRMA-PLANO]"));
-    const choice = matchPartnerChoice(input.text, partnersForState(lead.state));
+    const choice = matchPartnerChoice(input.text, partnersForState(lead.state, lead.averageBill));
     const generator = choice ?? lead.generatorName ?? null;
     if (generator) {
       try {
@@ -622,7 +622,7 @@ async function sendContractAndTermo(params: {
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
   ) {
     try {
-      const partners = partnersForState(lead.state);
+      const partners = partnersForState(lead.state, lead.averageBill);
       let generator = lead.generatorName ?? null;
       if (!generator && partners.length === 1) generator = partners[0];
       if (!generator) {
