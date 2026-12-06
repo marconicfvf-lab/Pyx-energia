@@ -4,6 +4,7 @@ import {
   discountPercentForBill,
   formatCurrency,
   MIN_BILL,
+  minBillForState,
   parseBillInput,
   quoteSavings,
 } from "./pricing.ts";
@@ -51,6 +52,13 @@ describe("tabela de desconto pelo valor da conta", () => {
       assert.equal(q.annual, q.monthly * 12);
       assert.equal(q.discountPercent, discountPercentForBill(bill));
     }
+  });
+
+  it("conta mínima: R$ 450 em geral; na Bahia, 1.000 kWh/mês pela tarifa da Coelba", () => {
+    assert.equal(minBillForState("PE"), MIN_BILL);
+    assert.equal(minBillForState("BA"), 1175);
+    assert.equal(discountPercentForBill(1100, "BA"), 0);
+    assert.equal(discountPercentForBill(1200, "BA"), 20);
   });
 
   it("aceita digitação parcial e milhar no padrão brasileiro", () => {

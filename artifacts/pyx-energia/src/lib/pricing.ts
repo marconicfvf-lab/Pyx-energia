@@ -34,6 +34,11 @@ export const PARTNER_DISCOUNT_PERCENT = 15;
 export const MAX_DISCOUNT_PERCENT = 32;
 export const MIN_DISCOUNT_PERCENT = 20;
 
+/** Conta mínima em reais no estado: na Bahia, 1.000 kWh/mês pela tarifa da Coelba; nos demais, R$ 450. */
+export function minBillForState(state?: string | null): number {
+  return state === "BA" ? Math.max(MIN_BILL, Math.ceil(BA_MIN_KWH * tariffForState("BA"))) : MIN_BILL;
+}
+
 export function hasAltis(state?: string | null): boolean {
   return !state || (ALTIS_STATES as readonly string[]).includes(state);
 }

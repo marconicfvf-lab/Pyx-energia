@@ -11,6 +11,8 @@ import {
   DEFAULT_CONNECTION,
   formatCurrency,
   MIN_BILL,
+  BA_MIN_KWH,
+  minBillForState,
   MINIMUM_KWH_BY_CONNECTION,
   parseBillInput,
   quoteSavings,
@@ -64,6 +66,8 @@ export function Calculator() {
   };
   const quote = quoteSavings(bill, connection, state);
   const discountPercent = quote.discountPercent;
+  const stateMinBill = minBillForState(state);
+  const belowStateMin = state === "BA" && bill > 0 && bill < stateMinBill;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
   const estimatedSavings = quote.monthly;
@@ -84,6 +88,10 @@ export function Calculator() {
     }
     if (!isCoveredState(state)) {
       setFormError(`A PYX atende ${COVERAGE_SUMMARY}.`);
+      return;
+    }
+    if (belowStateMin) {
+      setFormError(`${stateInfo.label}: a assinatura vale para contas a partir de ${BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de ${formatCurrency(stateMinBill)}).`);
       return;
     }
     if (!consentAccepted) {
@@ -244,6 +252,11 @@ export function Calculator() {
               <dd className="font-semibold text-primary">{discountPercent}%</dd>
             </div>
           </dl>
+          {belowStateMin && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Na Bahia, a assinatura vale para contas a partir de {BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de {formatCurrency(stateMinBill)}).
+            </p>
+          )}
         </div>
 
         <div className="bg-background/60 rounded-2xl p-6 border border-primary/20 mb-8">
