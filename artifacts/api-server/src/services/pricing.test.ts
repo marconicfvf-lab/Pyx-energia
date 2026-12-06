@@ -16,6 +16,10 @@ describe("desconto pelo valor da conta", () => {
     // com o kWh da fatura, vale o kWh
     assert.equal(discountPercentForBill(9000, "PE", 10000), 30);
     assert.equal(discountPercentForBill(15000, "BA", 20000), 32);
+    // Bahia: abaixo de 1.000 kWh/mês não há oferta
+    assert.equal(discountPercentForBill(900, "BA"), 0);
+    assert.equal(discountPercentForBill(1000, "BA", 999), 0);
+    assert.equal(discountPercentForBill(1300, "BA", 1000), 20);
   });
 
   it("limita Conecta e Joa a 20% e deixa a Altis cobrir a tabela inteira", () => {

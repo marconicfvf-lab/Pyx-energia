@@ -13,10 +13,9 @@ describe("usina por estado e valor da conta", () => {
     assert.deepEqual(partnersForState("PE", 9000, 10000), ["Altis Energia"]);
     assert.deepEqual(partnersForState("PE", 11000, 9000), ["Conecta Energia"]);
   });
-  it("BA: Altis a partir de 1.000 kWh/mês, Joa abaixo; AL, PA, PI e RN só Joa", () => {
+  it("BA só Altis (a Joa não atende a Bahia); AL, PA, PI e RN só Joa", () => {
     assert.deepEqual(partnersForState("BA", 2000), ["Altis Energia"]);
-    assert.deepEqual(partnersForState("BA", 900), ["Joa Energia"]);
-    assert.deepEqual(partnersForState("BA", 2000, 800), ["Joa Energia"]);
+    assert.deepEqual(partnersForState("BA", 900), ["Altis Energia"]);
     assert.deepEqual(partnersForState("BA", 30000), ["Altis Energia"]);
     for (const uf of ["AL", "PA", "PI", "RN"]) assert.deepEqual(partnersForState(uf, 30000), ["Joa Energia"]);
   });
