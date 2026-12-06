@@ -12,8 +12,8 @@
 /** Tabela de desconto pelo CONSUMO da conta (regra do Marconi, 05/12/2026, faixas em kWh/mês).
  * 20% de R$ 450 até 10.000 kWh/mês em todos os estados (Joá e Conecta: margem de 30%,
  * a PYX fica com 10 pontos). Só onde há Altis (PE, CE e BA): 30% de 10.000 a 20.000 kWh/mês
- * e 32% acima de 20.000 kWh/mês. Na Bahia a Altis também pega contas a partir de 1.000 kWh/mês
- * (20% ao cliente). Contrato padrão de 2 anos. Conta mínima de R$ 450 na venda direta;
+ * e 32% acima de 20.000 kWh/mês. Na Bahia só há Altis (a Joá não atende o estado) e a conta
+ * mínima é 1.000 kWh/mês (20% ao cliente até 10.000 kWh). Contrato padrão de 2 anos. Conta mínima de R$ 450 na venda direta;
  * funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%.
  * Sem o kWh da fatura, o consumo é estimado pela tarifa do estado (conta ÷ tarifa). */
 export const KWH_DISCOUNT_TIERS = [
@@ -21,6 +21,8 @@ export const KWH_DISCOUNT_TIERS = [
   { minKwh: 10000, discountPercent: 30 },
 ] as const;
 export const BASE_DISCOUNT_PERCENT = 20;
+/** Bahia: só Altis, e só a partir deste consumo. */
+export const BA_MIN_KWH = 1000;
 
 /** Estados com usina da Altis, os únicos com 30% e 32%. */
 export const ALTIS_STATES = ["PE", "CE", "BA"] as const;
@@ -47,6 +49,7 @@ export function discountPercentForBill(averageBill: number, state?: string | nul
   if (averageBill < MIN_BILL) return 0;
   if (!hasAltis(state)) return BASE_DISCOUNT_PERCENT;
   const kwh = kwhPerMonth ?? estimatedKwh(averageBill, state);
+  if (state === "BA" && kwh < BA_MIN_KWH) return 0;
   return KWH_DISCOUNT_TIERS.find((item) => kwh >= item.minKwh)?.discountPercent ?? BASE_DISCOUNT_PERCENT;
 }
 
