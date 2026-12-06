@@ -1,4 +1,4 @@
-import { estimatedKwh } from "./pricing.ts";
+import { estimatedKwh } from "./pricing";
 
 /** Usinas parceiras por estado e por consumo (regra do Marconi, 05/12/2026, em kWh/mês):
  * PE: a partir de 10.000 kWh na Altis, as demais na Conecta;
