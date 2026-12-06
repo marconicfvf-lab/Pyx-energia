@@ -202,7 +202,7 @@ export default function Empresas() {
                 direto com um especialista.
               </p>
               <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                *Desconto de até 32% para contas de baixa tensão (B3) acima de R$ 20 mil (30% de R$ 10 mil a R$ 20 mil), em conta única ou
+                *Desconto de até 32% para contas de baixa tensão (B3) acima de 20.000 kWh/mês (30% de 10.000 a 20.000 kWh/mês), em conta única ou
                 somando as contas de filiais, negócios ou imóveis do mesmo cliente.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -340,7 +340,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até R$ 10 mil em todos os estados e, em Pernambuco, Ceará e Bahia, 30% até R$ 20 mil e 32% acima disso, contrato de 2 anos. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até 10.000 kWh/mês em todos os estados e, em Pernambuco, Ceará e Bahia, 30% até 20.000 kWh/mês e 32% acima disso, contrato de 2 anos. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>

@@ -386,7 +386,7 @@ export default function Home() {
             </div>
 
             <p className="text-center text-sm text-muted-foreground mt-12">
-              Percentuais aplicados sobre a energia compensada, conforme análise da fatura. Para chegar aos R$ 10 mil, vale somar as contas de filiais, negócios ou imóveis do mesmo cliente. A taxa mínima de disponibilidade e a iluminação pública continuam na conta da distribuidora.
+              Percentuais aplicados sobre a energia compensada, conforme análise da fatura. Para chegar aos 10.000 kWh/mês, vale somar as contas de filiais, negócios ou imóveis do mesmo cliente. A taxa mínima de disponibilidade e a iluminação pública continuam na conta da distribuidora.
             </p>
           </div>
         </section>

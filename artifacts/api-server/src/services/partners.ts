@@ -1,29 +1,38 @@
-/** Usinas parceiras por estado e por valor da conta (regra do Marconi, 05/12/2026):
- * PE: contas acima de R$ 10 mil na Altis, as demais na Conecta;
- * CE: acima de R$ 10 mil na Altis, as demais na Joa;
- * BA: só Altis, em qualquer conta (20% até R$ 10 mil, 30% e 32% acima);
+import { estimatedKwh } from "./pricing.ts";
+
+/** Usinas parceiras por estado e por consumo (regra do Marconi, 05/12/2026, em kWh/mês):
+ * PE: a partir de 10.000 kWh na Altis, as demais na Conecta;
+ * CE: a partir de 10.000 kWh na Altis, as demais na Joa;
+ * BA: Altis a partir de 1.000 kWh (único estado; foco nas de 10.000), abaixo disso Joa;
  * AL, PA, PI e RN: só Joa, 20% em qualquer conta.
  * Altis paga 1 conta de comissão na assinatura; Joa e Conecta, 10 pontos ao mês. */
 export const PLANT_PARTNERS: Record<string, string[]> = {
   PE: ["Altis Energia", "Conecta Energia"],
   CE: ["Altis Energia", "Joa Energia"],
-  BA: ["Altis Energia"],
+  BA: ["Altis Energia", "Joa Energia"],
 };
 
-export const ALTIS_MIN_BILL = 10000;
+export const ALTIS_MIN_KWH = 10000;
+export const ALTIS_MIN_KWH_BA = 1000;
 
-/** Com o valor da conta, devolve uma usina só; sem ele, as opções do estado. */
-export function partnersForState(state: string | null | undefined, averageBill?: number | null): string[] {
+/** Com o valor da conta (e o kWh/mês, se houver), devolve uma usina só; sem ele, as opções do estado. */
+export function partnersForState(
+  state: string | null | undefined,
+  averageBill?: number | null,
+  kwhPerMonth?: number | null,
+): string[] {
   const options = (state ? PLANT_PARTNERS[state] : undefined) ?? ["Joa Energia"];
   if (options.length < 2 || !averageBill) return options;
-  return averageBill >= ALTIS_MIN_BILL ? ["Altis Energia"] : options.filter((p) => p !== "Altis Energia");
+  const kwh = kwhPerMonth ?? estimatedKwh(averageBill, state);
+  const min = state === "BA" ? ALTIS_MIN_KWH_BA : ALTIS_MIN_KWH;
+  return kwh >= min ? ["Altis Energia"] : options.filter((p) => p !== "Altis Energia");
 }
 
 /** Resumo das condições da usina pra Sofia apresentar na hora da escolha. */
 export function partnerOfferSummary(partner: string, icmsNote: string): string {
   if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto, contrato de 2 anos — sem ICMS na sua conta, desconto cheio";
   if (partner === "Joa Energia") return "Joa Energia: 20% de desconto, contrato de 2 anos, com " + icmsNote;
-  return "Altis Energia: 30% para contas de R$ 10 mil a R$ 20 mil e 32% acima disso, contrato de 2 anos, com " + icmsNote;
+  return "Altis Energia: 30% para contas de 10.000 a 20.000 kWh/mês e 32% acima disso (na Bahia, 20% de 1.000 a 10.000 kWh/mês), contrato de 2 anos, com " + icmsNote;
 }
 
 export function matchPartnerChoice(text: string, options: string[]): string | null {

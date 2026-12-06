@@ -388,7 +388,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% de R$ 450 a R$ 10 mil em todos os estados; em Pernambuco, Ceará e Bahia, 30% de R$ 10 mil a R$ 20 mil e 32% acima de R$ 20 mil — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% para contas a partir de R$ 450 e até 10.000 kWh/mês, em todos os estados; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );

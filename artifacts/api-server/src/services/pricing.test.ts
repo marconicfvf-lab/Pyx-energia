@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 import { discountPercentForBill, estimateSavings, partnerNominalDiscount } from "./pricing.ts";
 
 describe("desconto pelo valor da conta", () => {
-  it("segue a tabela 20/30/32 e zera abaixo da conta mínima", () => {
+  it("segue a tabela 20/30/32 em kWh/mês e zera abaixo da conta mínima", () => {
     assert.equal(discountPercentForBill(400), 0);
     assert.equal(discountPercentForBill(450), 20);
     assert.equal(discountPercentForBill(3000), 20);
     assert.equal(discountPercentForBill(25000, "PA"), 20);
     assert.equal(discountPercentForBill(25000, "CE"), 32);
-    assert.equal(discountPercentForBill(10000), 30);
-    assert.equal(discountPercentForBill(20000), 32);
+    // sem kWh, estima pela tarifa (R$ 1,0821/kWh): 10.000 kWh ≈ R$ 10.821; 20.000 kWh ≈ R$ 21.642
+    assert.equal(discountPercentForBill(10000), 20);
+    assert.equal(discountPercentForBill(10900), 30);
+    assert.equal(discountPercentForBill(22000), 32);
+    // com o kWh da fatura, vale o kWh
+    assert.equal(discountPercentForBill(9000, "PE", 10000), 30);
+    assert.equal(discountPercentForBill(15000, "BA", 20000), 32);
   });
 
   it("limita Conecta e Joa a 20% e deixa a Altis cobrir a tabela inteira", () => {

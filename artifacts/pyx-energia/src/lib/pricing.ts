@@ -9,19 +9,18 @@
  *   - impostos (ICMS/PIS/COFINS destacados na fatura)
  * A BANDEIRA TARIFÁRIA PERMANECE na base — ela é energia, não tributo.
  */
-/**
- * Tabela de desconto pelo valor da conta (regra do Marconi, 05/12/2026).
- * 20% de R$ 450 a R$ 10 mil em todos os estados (Joá e Conecta: margem de 30%,
- * a PYX fica com 10 pontos). 30% e 32% acima de R$ 10 mil só onde há Altis
- * (Pernambuco, Ceará e Bahia); nos estados só com Joá a conta fica em 20%.
- * Contrato padrão de 2 anos. Conta mínima de R$ 450 na venda direta;
+/** Tabela de desconto pelo CONSUMO da conta (regra do Marconi, 05/12/2026, faixas em kWh/mês).
+ * 20% de R$ 450 até 10.000 kWh/mês em todos os estados (Joá e Conecta: margem de 30%,
+ * a PYX fica com 10 pontos). Só onde há Altis (PE, CE e BA): 30% de 10.000 a 20.000 kWh/mês
+ * e 32% acima de 20.000 kWh/mês. Na Bahia a Altis também pega contas a partir de 1.000 kWh/mês
+ * (20% ao cliente). Contrato padrão de 2 anos. Conta mínima de R$ 450 na venda direta;
  * funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%.
- */
-export const BILL_DISCOUNT_TIERS = [
-  { minBill: 20000, discountPercent: 32 },
-  { minBill: 10000, discountPercent: 30 },
-  { minBill: 450, discountPercent: 20 },
+ * Sem o kWh da fatura, o consumo é estimado pela tarifa do estado (conta ÷ tarifa). */
+export const KWH_DISCOUNT_TIERS = [
+  { minKwh: 20000, discountPercent: 32 },
+  { minKwh: 10000, discountPercent: 30 },
 ] as const;
+export const BASE_DISCOUNT_PERCENT = 20;
 
 /** Estados com usina da Altis, os únicos com 30% e 32%. */
 export const ALTIS_STATES = ["PE", "CE", "BA"] as const;
@@ -37,12 +36,18 @@ export function hasAltis(state?: string | null): boolean {
   return !state || (ALTIS_STATES as readonly string[]).includes(state);
 }
 
+/** Consumo mensal estimado pela conta e pela tarifa do estado (R$/kWh com impostos). */
+export function estimatedKwh(averageBill: number, state?: string | null): number {
+  return averageBill / tariffForState(state);
+}
+
 /** Desconto nominal sobre a energia compensada. Abaixo da conta mínima, 0.
- * Sem estado informado, vale a tabela cheia. */
-export function discountPercentForBill(averageBill: number, state?: string | null): number {
-  const tier = BILL_DISCOUNT_TIERS.find((item) => averageBill >= item.minBill);
-  if (!tier) return 0;
-  return hasAltis(state) ? tier.discountPercent : Math.min(tier.discountPercent, JOA_CONECTA_MAX_DISCOUNT);
+ * Usa o kWh/mês informado; sem ele, estima pela tarifa. Sem estado, vale a tabela cheia. */
+export function discountPercentForBill(averageBill: number, state?: string | null, kwhPerMonth?: number | null): number {
+  if (averageBill < MIN_BILL) return 0;
+  if (!hasAltis(state)) return BASE_DISCOUNT_PERCENT;
+  const kwh = kwhPerMonth ?? estimatedKwh(averageBill, state);
+  return KWH_DISCOUNT_TIERS.find((item) => kwh >= item.minKwh)?.discountPercent ?? BASE_DISCOUNT_PERCENT;
 }
 
 /** ICMS "por dentro" sobre energia por estado (2026). Nas usinas acima de 1 MW o

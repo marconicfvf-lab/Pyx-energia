@@ -11,15 +11,19 @@ import {
 const brl = (value: number) => formatCurrency(value).replace(/ /g, " ");
 
 describe("tabela de desconto pelo valor da conta", () => {
-  it("20% de R$ 450 a R$ 10 mil, 30% até R$ 20 mil e 32% acima", () => {
+  it("20% até 10.000 kWh/mês, 30% até 20.000 kWh/mês e 32% acima (faixas em kWh)", () => {
     assert.equal(discountPercentForBill(449), 0);
     assert.equal(discountPercentForBill(MIN_BILL), 20);
     assert.equal(discountPercentForBill(3000), 20);
-    assert.equal(discountPercentForBill(9999), 20);
-    assert.equal(discountPercentForBill(10000), 30);
-    assert.equal(discountPercentForBill(19999), 30);
-    assert.equal(discountPercentForBill(20000), 32);
-    assert.equal(discountPercentForBill(80000), 32);
+    // sem kWh informado, estima pela tarifa (R$ 1,0821/kWh): 10.000 kWh ≈ R$ 10.821
+    assert.equal(discountPercentForBill(10000), 20);
+    assert.equal(discountPercentForBill(10900), 30);
+    assert.equal(discountPercentForBill(21000), 30);
+    assert.equal(discountPercentForBill(22000), 32);
+    // com o kWh da fatura, vale o kWh
+    assert.equal(discountPercentForBill(9000, "PE", 9999), 20);
+    assert.equal(discountPercentForBill(9000, "PE", 10000), 30);
+    assert.equal(discountPercentForBill(15000, "PE", 20000), 32);
   });
 
   it("30% e 32% só onde há Altis (PE, CE e BA); estados só com Joá ficam em 20%", () => {
