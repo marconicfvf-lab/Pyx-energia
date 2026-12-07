@@ -16,6 +16,10 @@ export const KWH_DISCOUNT_TIERS = [
   { minKwh: 10000, discountPercent: 30 },
 ] as const;
 export const BASE_DISCOUNT_PERCENT = 20;
+/** Ceará (regra do Marconi, 07/12/2026): de 5.000 a 10.000 kWh/mês a conta também vai para a Altis,
+ * com 25% ao cliente (a PYX fica com 15 pontos). Só no Ceará, onde sobra energia da Altis. */
+export const CE_MID_MIN_KWH = 5000;
+export const CE_MID_DISCOUNT_PERCENT = 25;
 /** Bahia: só Altis, e só a partir deste consumo. */
 export const BA_MIN_KWH = 1000;
 
@@ -42,7 +46,10 @@ export function discountPercentForBill(averageBill: number, state?: string | nul
   if (!hasAltis(state)) return BASE_DISCOUNT_PERCENT;
   const kwh = kwhPerMonth ?? estimatedKwh(averageBill, state);
   if (state === "BA" && kwh < BA_MIN_KWH) return 0;
-  return KWH_DISCOUNT_TIERS.find((item) => kwh >= item.minKwh)?.discountPercent ?? BASE_DISCOUNT_PERCENT;
+  const tier = KWH_DISCOUNT_TIERS.find((item) => kwh >= item.minKwh);
+  if (tier) return tier.discountPercent;
+  if (state === "CE" && kwh >= CE_MID_MIN_KWH) return CE_MID_DISCOUNT_PERCENT;
+  return BASE_DISCOUNT_PERCENT;
 }
 
 /** ICMS "por dentro" sobre energia por estado (2026). Nas usinas acima de 1 MW

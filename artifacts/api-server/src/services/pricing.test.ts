@@ -33,4 +33,13 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(s.discountPercent, 30);
     assert.equal(s.annual, Math.round(s.monthly * 12 * 100) / 100);
   });
+  it("Ceará: 25% de 5.000 a 10.000 kWh/mês; PE e BA seguem em 20% nessa faixa", () => {
+    assert.equal(discountPercentForBill(7000, "CE", 4999), 20);
+    assert.equal(discountPercentForBill(7000, "CE", 5000), 25);
+    assert.equal(discountPercentForBill(7000, "CE", 9999), 25);
+    assert.equal(discountPercentForBill(12000, "CE", 10000), 30);
+    assert.equal(discountPercentForBill(7000, "PE", 7000), 20);
+    assert.equal(discountPercentForBill(7000, "BA", 7000), 20);
+    assert.equal(discountPercentForBill(7000, "RN", 7000), 20);
+  });
 });

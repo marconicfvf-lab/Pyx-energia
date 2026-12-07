@@ -8,6 +8,10 @@ describe("usina por estado e valor da conta", () => {
     assert.deepEqual(partnersForState("PE", 3000), ["Conecta Energia"]);
     assert.deepEqual(partnersForState("CE", 25000), ["Altis Energia"]);
     assert.deepEqual(partnersForState("CE", 2000), ["Joa Energia"]);
+    // Ceará: a Altis pega a partir de 5.000 kWh/mês (07/12/2026); PE continua em 10.000
+    assert.deepEqual(partnersForState("CE", 7000, 7000), ["Altis Energia"]);
+    assert.deepEqual(partnersForState("CE", 5000, 4999), ["Joa Energia"]);
+    assert.deepEqual(partnersForState("PE", 7000, 7000), ["Conecta Energia"]);
   });
   it("PE com kWh informado decide pelo kWh", () => {
     assert.deepEqual(partnersForState("PE", 9000, 10000), ["Altis Energia"]);
