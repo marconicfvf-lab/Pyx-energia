@@ -162,6 +162,13 @@ export function trackLead(origin: string, monthlyBill?: number): void {
   gadsConversion(GADS_LEAD_LABEL, monthlyBill);
 }
 
+/** Cadastro no Programa de Parceiros. Fica fora da conversão de lead de cliente dos anúncios. */
+export function trackPartnerSignup(program: string): void {
+  if (getConsent() !== "granted") return;
+  w?.fbq?.("trackCustom", "PartnerSignup", { content_name: program });
+  w?.gtag?.("event", "partner_signup", { program });
+}
+
 /** Clique para falar no WhatsApp. */
 export function trackWhatsAppClick(origin: string): void {
   if (getConsent() !== "granted") return;

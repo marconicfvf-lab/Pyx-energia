@@ -4,6 +4,7 @@ import { Route, Router, Switch } from "wouter";
 import Home from "@/pages/Home";
 import Empresas from "@/pages/Empresas";
 import Privacidade from "@/pages/Privacidade";
+import Parceiros from "@/pages/Parceiros";
 import EnergiaSolarPorAssinatura from "@/pages/EnergiaSolarPorAssinatura";
 import Recife from "@/pages/Recife";
 import Fortaleza from "@/pages/Fortaleza";
@@ -29,6 +30,7 @@ export function render(url: string): string {
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/empresas" component={Empresas} />
+          <Route path="/parceiros" component={Parceiros} />
           <Route path="/privacidade" component={Privacidade} />
           <Route path="/energia-solar-por-assinatura" component={EnergiaSolarPorAssinatura} />
           <Route path="/recife" component={Recife} />
