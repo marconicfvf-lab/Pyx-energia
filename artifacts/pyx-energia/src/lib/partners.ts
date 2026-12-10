@@ -46,8 +46,6 @@ export const PARTNER_PROGRAMS: readonly PartnerProgramInfo[] = [
       "A PYX faz a análise da conta, a proposta, o contrato e o atendimento.",
       "Material de apresentação e simulador para usar com os seus clientes.",
     ],
-    example:
-      "Exemplo: empresa com conta de R$ 10 mil por mês e 30% de desconto rende ao agente cerca de R$ 200 por mês durante 2 anos.",
     cta: "Quero ser agente",
   },
   {
