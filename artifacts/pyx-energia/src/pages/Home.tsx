@@ -84,7 +84,7 @@ const REFERRAL_STEPS = [
 
 const REPRESENTATIVE_PERKS = [
   { icon: Wallet, text: "20% da receita PYX do cliente, todo mês, por 24 meses" },
-  { icon: CalendarClock, text: "Bônus na assinatura, sem meta e sem exclusividade" },
+  { icon: CalendarClock, text: "Sem taxa, sem meta e sem exclusividade" },
   { icon: Users, text: "Empresas e entidades: ofereça o desconto aos seus funcionários" },
 ];
 

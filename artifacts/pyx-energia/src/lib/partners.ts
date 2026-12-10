@@ -1,8 +1,8 @@
 /** Programa de Parceiros PYX (proposta de 10/12/2026, a revisar pelo Marconi).
  * Toda comissão sai do que a PYX recebe do cliente, então nunca passa do spread:
  * - Indique e Ganhe: 1% da conta do indicado, em crédito (nunca dinheiro), sem limite.
- * - Agente PYX: 20% do que a PYX recebe do cliente por 24 meses + bônus de 1 mês na assinatura,
- *   descontado se o cliente sair antes de 6 meses.
+ * - Agente PYX: 20% do que a PYX recebe do cliente, todo mês, por 24 meses. Só recorrência, sem bônus
+ *   na assinatura (Marconi, 10/12/2026).
  * - PYX Benefícios: a entidade recebe 1% das contas dos participantes.
  */
 export type PartnerProgram = "indique" | "agente" | "beneficios";
@@ -39,15 +39,15 @@ export const PARTNER_PROGRAMS: readonly PartnerProgramInfo[] = [
     title: "Agente PYX",
     audience: "Corretores, contadores, eletricistas, integradores e consultores",
     headline: "20% da receita PYX do cliente",
-    headlineNote: "todo mês por 24 meses, mais um bônus na assinatura",
+    headlineNote: "todo mês, enquanto o cliente pagar, por 24 meses",
     points: [
       "Comissão mensal enquanto o cliente pagar, por até 24 meses.",
-      "Bônus de um mês de receita do cliente quando o contrato é assinado.",
+      "Quanto mais clientes ativos, maior a renda de todo mês.",
       "A PYX faz a análise da conta, a proposta, o contrato e o atendimento.",
       "Material de apresentação e simulador para usar com os seus clientes.",
     ],
     example:
-      "Exemplo: empresa com conta de R$ 10 mil por mês e 30% de desconto rende ao agente cerca de R$ 200 por mês durante 2 anos, mais R$ 1 mil de bônus.",
+      "Exemplo: empresa com conta de R$ 10 mil por mês e 30% de desconto rende ao agente cerca de R$ 200 por mês durante 2 anos.",
     cta: "Quero ser agente",
   },
   {
@@ -70,7 +70,7 @@ export const PARTNER_RULES: readonly string[] = [
   "A comissão e o crédito só contam depois que o cliente paga a fatura do mês.",
   "Cada cliente tem um parceiro só: vale quem fez o cadastro do cliente primeiro.",
   "Agentes recebem por Pix até o dia 15 do mês seguinte, com nota fiscal (MEI serve).",
-  "Se o cliente sair antes de 6 meses, o bônus de assinatura é descontado das próximas comissões.",
+  "Se o cliente sair, a comissão dele para no mês seguinte.",
   "O parceiro não pode prometer desconto fora da tabela da PYX nem cobrar nada do cliente.",
   "Sem taxa de adesão, sem meta mínima e sem exclusividade.",
 ];
