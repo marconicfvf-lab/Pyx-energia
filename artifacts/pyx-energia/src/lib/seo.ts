@@ -74,6 +74,17 @@ export const pages = {
       "Para redes de farmácias, clínicas, supermercados e mercadinhos com contas em baixa tensão. Sem obra, sem investimento e sem trocar de distribuidora.",
     markers: ["Conta de luz acima de", "Sua empresa pode economizar"],
   },
+  parceiros: {
+    path: "/parceiros",
+    file: "parceiros/index.html",
+    title: "Programa de Parceiros | PYX Energia",
+    description:
+      "Indique energia solar por assinatura e ganhe todo mês: crédito de 1% para clientes, comissão para agentes e desconto na luz como benefício para empresas e entidades.",
+    ogTitle: "Programa de Parceiros | PYX Energia",
+    ogDescription:
+      "Indique, venda ou ofereça energia mais barata aos seus e ganhe todo mês com a PYX. Sem taxa, sem meta e sem exclusividade.",
+    markers: ["Programa de Parceiros PYX", "ganhe todo mês", "Agente PYX", "PYX Benefícios"],
+  },
   privacidade: {
     path: "/privacidade",
     file: "privacidade/index.html",

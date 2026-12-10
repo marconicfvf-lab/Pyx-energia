@@ -9,6 +9,7 @@ import { useBrowserLocation } from "wouter/use-browser-location";
 import Home from "@/pages/Home";
 import Empresas from "@/pages/Empresas";
 import Privacidade from "@/pages/Privacidade";
+import Parceiros from "@/pages/Parceiros";
 import EnergiaSolarPorAssinatura from "@/pages/EnergiaSolarPorAssinatura";
 import Recife from "@/pages/Recife";
 import Fortaleza from "@/pages/Fortaleza";
@@ -52,6 +53,7 @@ function Routes() {
         <Switch>
           <Route path="/" component={HomeRoute} />
           <Route path="/empresas" component={Empresas} />
+          <Route path="/parceiros" component={Parceiros} />
           <Route path="/privacidade" component={Privacidade} />
           <Route path="/energia-solar-por-assinatura" component={EnergiaSolarPorAssinatura} />
           <Route path="/recife" component={Recife} />

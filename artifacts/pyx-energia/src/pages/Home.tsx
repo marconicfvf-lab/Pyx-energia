@@ -77,15 +77,15 @@ const AUDIENCES = [
 ];
 
 const REFERRAL_STEPS = [
-  "Envie pelo WhatsApp o contato de quem você quer indicar.",
+  "Envie o contato de quem você quer indicar.",
   "A PYX faz a análise da conta e todo o atendimento.",
-  "Contrato fechado, você recebe a sua comissão.",
+  "Indicado assinou: 1% da conta dele vira crédito na sua, todo mês, sem limite.",
 ];
 
 const REPRESENTATIVE_PERKS = [
-  { icon: Wallet, text: "Comissão sobre cada cliente que você fechar" },
-  { icon: CalendarClock, text: "Você faz seus horários e monta sua carteira" },
-  { icon: Users, text: "Indique novos representantes e ganhe em cima também" },
+  { icon: Wallet, text: "20% da receita PYX do cliente, todo mês, por 24 meses" },
+  { icon: CalendarClock, text: "Sem taxa, sem meta e sem exclusividade" },
+  { icon: Users, text: "Empresas e entidades: ofereça o desconto aos seus funcionários" },
 ];
 
 const GROUP_SERVICES = [
@@ -530,7 +530,11 @@ export default function Home() {
                 Indique, venda e <span className="text-gradient-pyx font-normal">ganhe junto</span>
               </h2>
               <p className="text-lg text-muted-foreground">
-                Conhece alguém que paga caro na conta de luz? Indique e ganhe. Quer ter o seu próprio negócio? Seja um representante PYX.
+                Conhece alguém que paga caro na conta de luz? Indique e ganhe. Quer ter o seu próprio negócio? Seja um Agente PYX.{" "}
+                <a href="/parceiros" className="text-primary hover:text-primary/80">
+                  Conheça o Programa de Parceiros
+                </a>
+                .
               </p>
             </div>
 
@@ -541,7 +545,7 @@ export default function Home() {
                 </div>
                 <h3 className="mb-3 text-2xl md:text-3xl font-display font-normal">Indique e Ganhe</h3>
                 <p className="mb-8 text-muted-foreground">
-                  Indique uma casa, empresa ou um novo representante. Quando o contrato fechar, você ganha em cima.
+                  Indique uma casa ou empresa. Enquanto ela for cliente, você ganha crédito na sua conta.
                 </p>
                 <ol className="mb-10 space-y-4">
                   {REFERRAL_STEPS.map((step, i) => (
@@ -566,7 +570,7 @@ export default function Home() {
                 <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-primary">
                   <Briefcase className="h-6 w-6" />
                 </div>
-                <h3 className="mb-3 text-2xl md:text-3xl font-display font-normal">Seja um Representante PYX</h3>
+                <h3 className="mb-3 text-2xl md:text-3xl font-display font-normal">Seja um Agente PYX</h3>
                 <p className="mb-8 text-muted-foreground">
                   Venda energia solar por assinatura com o marketplace da PYX e trabalhe para você mesmo.
                 </p>
@@ -583,9 +587,11 @@ export default function Home() {
                 <Button
                   variant="outline"
                   className="mt-auto h-12 w-full sm:w-fit rounded-full px-8 gap-2 border-primary/40 hover:bg-primary/10"
-                  onClick={() => openWhatsApp("Olá! Quero ser representante da PYX Energia.")}
+                  onClick={() => {
+                    window.location.href = "/parceiros?tipo=agente";
+                  }}
                 >
-                  Quero ser representante
+                  Quero ser agente
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </div>
