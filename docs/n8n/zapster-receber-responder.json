@@ -1,0 +1,181 @@
+{
+  "name": "PYX - WhatsApp receber e responder (Zapster)",
+  "nodes": [
+    {
+      "parameters": {
+        "events": [
+          "message.received"
+        ],
+        "mode": "singleOutput",
+        "instancesIds": []
+      },
+      "type": "@zapsterapi/n8n-nodes-zapsterapi.zapsterApiTrigger",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        0
+      ],
+      "id": "8c5642e7-b746-4a86-9d71-582f92f991fa",
+      "name": "Zapster API Trigger",
+      "webhookId": "e73cea71-8a44-4e70-966c-671e4c333e08",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.type }}:{{ $json.data.id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        0
+      ],
+      "id": "90540136-3f57-4a6e-998e-0b458403eb65",
+      "name": "Ignorar repetidas (type + data.id)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "34690f7b-6c3f-4c96-8675-f8ec01605355",
+              "leftValue": "={{ $json.data.recipient.type }}",
+              "rightValue": "chat",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "0aae4aec-c93e-4f83-916f-d8b5166d28bd",
+              "leftValue": "={{ $json.data.recipient.phone_number }}",
+              "rightValue": "COLOQUE_SEU_NUMERO_AQUI",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "07806967-e28d-4cae-9816-47af5ca7c9b0",
+              "leftValue": "={{ $json.data.content.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -32,
+        0
+      ],
+      "id": "b58e99fa-52e8-484d-88f2-e2aeb911c38c",
+      "name": "Conversa individual, do meu número, com texto?"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "instanceId": {
+          "__rl": true,
+          "value": "={{ $('Zapster API Trigger').item.json.instance_id }}",
+          "mode": "id"
+        },
+        "recipient": "={{ $('Zapster API Trigger').item.json.data.recipient.id }}",
+        "textMessage": "=Olá! Recebi sua mensagem: \"{{ $('Zapster API Trigger').item.json.data.content.text }}\"",
+        "media": {},
+        "buttons": {},
+        "buttonSettingsNotice": "",
+        "additionalFields": {
+          "replyToMessageId": "={{ $('Zapster API Trigger').item.json.data.id }}"
+        }
+      },
+      "type": "@zapsterapi/n8n-nodes-zapsterapi.zapsterApi",
+      "typeVersion": 1,
+      "position": [
+        224,
+        -96
+      ],
+      "id": "eacd3349-2966-4e51-a2a8-5b9b32175456",
+      "name": "Responder",
+      "credentials": {}
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        224,
+        96
+      ],
+      "id": "1669b6cb-b208-4d34-a458-cb30738b95fb",
+      "name": "Ignorar (grupo, outro número ou sem texto)"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Zapster API Trigger": {
+      "main": [
+        [
+          {
+            "node": "Ignorar repetidas (type + data.id)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignorar repetidas (type + data.id)": {
+      "main": [
+        [
+          {
+            "node": "Conversa individual, do meu número, com texto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversa individual, do meu número, com texto?": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignorar (grupo, outro número ou sem texto)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
