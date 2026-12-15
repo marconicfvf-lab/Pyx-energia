@@ -250,7 +250,7 @@ paths:
       operationId: whatsappWebhook
       tags: [webhooks]
       summary: Receive inbound WhatsApp messages
-      description: Called by Evolution API or Meta Cloud API. Protected by the WHATSAPP_WEBHOOK_TOKEN query token.
+      description: Called by Zapster API, Evolution API or Meta Cloud API. Protected by the WHATSAPP_WEBHOOK_TOKEN query token.
       parameters:
         - name: token
           in: query
