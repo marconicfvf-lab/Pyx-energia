@@ -1,7 +1,7 @@
 import { trackWhatsAppClick } from "@/lib/tracking";
 
-// Número comercial da PYX (só dígitos, com DDI). Pode ser trocado por VITE_WHATSAPP_NUMBER no Vercel.
-export const WHATSAPP_NUMBER = ((import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined) || "5581994080326").replace(/\D/g, "");
+// Número oficial da PYX (só dígitos, com DDI). Fixo no código para não ser sobrescrito por variável antiga no Vercel.
+export const WHATSAPP_NUMBER = "5581994080326";
 
 export function whatsappUrl(text?: string): string {
   const base = `https://wa.me/${WHATSAPP_NUMBER}`;
