@@ -103,7 +103,7 @@ export const FAQS = [
   },
   {
     q: "Posso cancelar quando quiser?",
-    a: "Sim. A assinatura possui condições flexíveis e pode ser cancelada mediante aviso prévio, sem as multas pesadas de financiamentos solares tradicionais.",
+    a: "O contrato é de 24 meses, contados do primeiro crédito na sua conta. Depois desse prazo, você pode sair a qualquer momento, sem multa, avisando com 90 dias de antecedência. A saída antes dos 24 meses tem multa, prevista no contrato.",
   },
   {
     q: "Qual desconto eu recebo?",

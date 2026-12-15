@@ -63,7 +63,7 @@ Objeções mais comuns e a resposta-padrão:
 | "Preciso instalar placa?" | Não. Sem obra e sem investimento. A energia vem de uma usina parceira e chega como crédito na sua conta. |
 | "A conta sai do meu nome?" | Não. A conta de luz continua no seu nome. |
 | "20% sobre a conta inteira?" | O desconto é sobre a energia. Iluminação pública, impostos e taxa mínima continuam com a distribuidora. A proposta mostra o valor em reais, linha por linha. |
-| "E se eu quiser sair?" | **A definir pelo Marconi:** regra de saída antes dos 24 meses, em uma frase, para o robô e os anúncios usarem. |
+| "E se eu quiser sair?" | O contrato é de 24 meses, contados do primeiro crédito na conta. Depois disso, sai quando quiser, sem multa, avisando com 90 dias. Antes dos 24 meses há multa: a média paga nos últimos 12 meses vezes os meses que faltam. (Mesma regra do termo da Altis, definida pelo Marconi em 15/12/2026.) |
 | "É golpe?" | Geração compartilhada, Lei 14.300/2022. Mostrar a usina, o contrato e depoimento de cliente da mesma cidade. |
 
 Promessa nos anúncios: "20% de desconto" para a faixa A e "até 32%" só com a condição escrita (acima de 20.000 kWh/mês, onde há Altis). Nunca prometer percentual sobre a conta inteira.
@@ -227,7 +227,7 @@ Primeira contratação, quando a receita mensal recorrente cobrir o custo: um ve
 
 - Robô do WhatsApp respondendo de verdade, com o roteiro da seção 5.
 - Conferir códigos do Meta e do Google e fazer um lead de teste aparecer nas plataformas.
-- Definir a regra de saída do contrato e a situação de Goiás.
+- Definir a situação de Goiás. (Regra de saída: definida em 15/12/2026, igual à da Altis.)
 - Conferir a premissa dos 70% com 10 faturas reais.
 - Perfil da empresa no Google completo em Recife e Fortaleza.
 - Página "Ceará, 5.000 a 10.000 kWh" e página do agente contador.
@@ -252,7 +252,7 @@ Primeira contratação, quando a receita mensal recorrente cobrir o custo: um ve
 
 ## 11. Decisões que só o Marconi toma
 
-1. Regra de saída antes dos 24 meses, em uma frase.
+1. ~~Regra de saída~~ — definida em 15/12/2026: igual à da Altis (seção 3).
 2. Goiás entra ou sai da comunicação.
 3. Aprovar a prioridade Pernambuco e Ceará para a verba.
 4. Aprovar a meta do trimestre depois de conferir a premissa dos 70%.
