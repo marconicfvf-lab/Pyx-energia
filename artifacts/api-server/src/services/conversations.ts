@@ -573,7 +573,7 @@ async function sendContractAndTermo(params: {
     if (generator) {
       try {
         // Sem planos de fidelidade (regra do Marconi, 04/12/2026): todo contrato
-        // é de 2 anos e o desconto vem da tabela pelo valor da conta.
+        // é de 1 ano (cancelável com aviso de 90 dias, sem multa) e o desconto vem da tabela pelo valor da conta.
         const plano: number | null = DEFAULT_CONTRACT_YEARS;
         if (choice) {
           await db.update(leadsTable).set({ generatorName: choice }).where(eq(leadsTable.id, lead.id));

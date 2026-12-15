@@ -31,9 +31,9 @@ export function partnersForState(
 
 /** Resumo das condições da usina pra Sofia apresentar na hora da escolha. */
 export function partnerOfferSummary(partner: string, icmsNote: string): string {
-  if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto, contrato de 2 anos — sem ICMS na sua conta, desconto cheio";
-  if (partner === "Joa Energia") return "Joa Energia: 20% de desconto, contrato de 2 anos, com " + icmsNote;
-  return "Altis Energia: 30% para contas de 10.000 a 20.000 kWh/mês e 32% acima disso (na Bahia, 20% de 1.000 a 10.000 kWh/mês; no Ceará, 25% de 5.000 a 10.000 kWh/mês), contrato de 2 anos, com " + icmsNote;
+  if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto, contrato de 1 ano, cancelável com aviso de 90 dias e sem multa — sem ICMS na sua conta, desconto cheio";
+  if (partner === "Joa Energia") return "Joa Energia: 20% de desconto, contrato de 1 ano, cancelável com aviso de 90 dias e sem multa, com " + icmsNote;
+  return "Altis Energia: 30% para contas de 10.000 a 20.000 kWh/mês e 32% acima disso (na Bahia, 20% de 1.000 a 10.000 kWh/mês; no Ceará, 25% de 5.000 a 10.000 kWh/mês), contrato de 1 ano, cancelável com aviso de 90 dias e sem multa, com " + icmsNote;
 }
 
 export function matchPartnerChoice(text: string, options: string[]): string | null {

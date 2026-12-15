@@ -40,7 +40,7 @@ export function Footer() {
               <li>
                 <a href={whatsappUrl()} onClick={() => trackWhatsAppClick("footer")} target="_blank" rel="noreferrer" className="hover:text-primary transition-colors flex items-center gap-2">
                   <span className="w-5 h-5 flex items-center justify-center bg-primary rounded-full text-primary-foreground text-[10px] shrink-0">W</span>
-                  WhatsApp
+                  WhatsApp (81) 99408-0326
                 </a>
               </li>
               <li>

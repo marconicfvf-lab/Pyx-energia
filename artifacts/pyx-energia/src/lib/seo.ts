@@ -22,13 +22,13 @@ export const pages = {
   home: {
     path: "/",
     file: "index.html",
-    title: "PYX Energia | Reduza de 20% a 32% na sua conta de luz",
+    title: "PYX Energia | 20% a 32% de desconto na energia compensada",
     description:
-      "Energia solar por assinatura no Nordeste, para baixa tensão. Reduza de 20% a 32% na conta de luz da casa ou empresa, sem obras e sem investimento inicial.",
-    ogTitle: "PYX Energia | Reduza de 20% a 32% na sua conta de luz",
+      "Energia solar por assinatura no Nordeste. Desconto de 20% a 32% sobre a energia compensada, sem obras e sem investimento inicial. Simule sua economia.",
+    ogTitle: "PYX Energia | 20% a 32% de desconto na energia compensada",
     ogDescription:
       "Marketplace de energia solar por assinatura para casas e empresas. Sem placas solares, sem obras e sem burocracia.",
-    markers: ["Reduza de", "20% a 32%", "na sua conta de luz", "Absolutamente nenhuma"],
+    markers: ["20% a 32%", "de desconto na energia compensada", "Absolutamente nenhuma"],
   },
   assinatura: {
     path: "/energia-solar-por-assinatura",
@@ -46,7 +46,7 @@ export const pages = {
     file: "recife/index.html",
     title: "Energia solar por assinatura em Recife | PYX Energia",
     description:
-      "Energia solar por assinatura em Recife (PE), na área da Neoenergia Pernambuco. De 20% a 32% na conta de luz, sem obras e sem investimento.",
+      "Energia solar por assinatura em Recife (PE), na área da Neoenergia Pernambuco. Desconto de 20% a 32% sobre a energia compensada, sem obras e sem investimento.",
     ogTitle: "Energia solar por assinatura em Recife | PYX Energia",
     ogDescription:
       "Assinatura de energia solar em Recife, com a Neoenergia Pernambuco. Desconto de 20% a 32%, sem obras e sem investimento.",
@@ -57,7 +57,7 @@ export const pages = {
     file: "fortaleza/index.html",
     title: "Energia solar por assinatura em Fortaleza | PYX Energia",
     description:
-      "Energia solar por assinatura em Fortaleza (CE), na área da Enel Ceará. De 20% a 32% na conta de luz, sem obras e sem investimento.",
+      "Energia solar por assinatura em Fortaleza (CE), na área da Enel Ceará. Desconto de 20% a 32% sobre a energia compensada, sem obras e sem investimento.",
     ogTitle: "Energia solar por assinatura em Fortaleza | PYX Energia",
     ogDescription:
       "Assinatura de energia solar em Fortaleza, com a Enel Ceará. Desconto de 20% a 32%, sem obras e sem investimento.",

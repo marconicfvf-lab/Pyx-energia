@@ -50,7 +50,7 @@ export const createLeadBodyConsentTextMin = 10;
 export const CreateLeadBody = zod.object({
   "name": zod.string().min(createLeadBodyNameMin),
   "phone": zod.string().min(createLeadBodyPhoneMin),
-  "customerType": zod.enum(['CPF', 'CNPJ']),
+  "customerType": zod.enum(['CPF', 'CNPJ']).optional(),
   "cpfCnpj": zod.string().min(createLeadBodyCpfCnpjMin).optional(),
   "company": zod.string().min(createLeadBodyCompanyMin).optional(),
   "jobTitle": zod.string().min(createLeadBodyJobTitleMin).optional(),

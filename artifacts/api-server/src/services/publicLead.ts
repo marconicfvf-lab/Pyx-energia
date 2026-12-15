@@ -35,7 +35,7 @@ export function publicLeadResponse(
     id: leadId,
     name: submission.name,
     phone,
-    customerType: submission.customerType,
+    customerType: submission.customerType ?? null,
     cpfCnpj: submission.cpfCnpj ?? null,
     company: submission.company ?? null,
     jobTitle: submission.jobTitle ?? null,
