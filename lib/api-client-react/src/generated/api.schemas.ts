@@ -130,7 +130,7 @@ export interface LeadInput {
   name: string;
   /** @minLength 8 */
   phone: string;
-  customerType: CustomerType;
+  customerType?: CustomerType;
   /** @minLength 5 */
   cpfCnpj?: string;
   /** @minLength 2 */

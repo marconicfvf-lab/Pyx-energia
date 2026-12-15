@@ -54,7 +54,7 @@ const PARTNER_PLANTS: { name: string; logo?: string }[] = [
 ];
 
 const STATS = [
-  { value: "32", prefix: "até", suffix: "%", label: "de desconto na conta de luz" },
+  { value: "32", prefix: "até", suffix: "%", label: "de desconto na energia compensada" },
   { value: "0", prefix: "R$", suffix: "", label: "de investimento inicial" },
   { value: "0", prefix: "", suffix: "obras", label: "no seu imóvel ou empresa" },
   { value: "100", prefix: "", suffix: "%", label: "energia solar renovável" },
@@ -198,8 +198,8 @@ export default function Home() {
                 </div>
 
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-display font-light leading-[1.05] mb-7 tracking-tight">
-                  Reduza de <span className="font-semibold text-primary text-glow">20% a 32%</span>
-                  <br className="hidden sm:block" /> na sua conta de luz.
+                  <span className="font-semibold text-primary text-glow">20% a 32%</span> de desconto
+                  <br className="hidden sm:block" /> na energia compensada.
                 </h1>
 
                 <p className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-xl">
@@ -428,7 +428,7 @@ export default function Home() {
                   Energia mais barata para <span className="text-gradient-pyx font-normal">diferentes perfis</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Se a sua fatura de energia é <strong className="text-foreground font-medium">acima de R$ 500 mensais</strong>, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
+                  Se a sua fatura de energia é <strong className="text-foreground font-medium">a partir de R$ 450 mensais</strong>, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

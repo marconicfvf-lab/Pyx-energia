@@ -44,8 +44,6 @@ export function Calculator() {
   const [connection, setConnection] = useState<ConnectionType>(DEFAULT_CONNECTION);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [customerType, setCustomerType] = useState<"CPF" | "CNPJ">("CPF");
-  const [cpfCnpj, setCpfCnpj] = useState("");
   const [state, setState] = useState<BrazilState>("PE");
   const [city, setCity] = useState("");
   const [distributor, setDistributor] = useState(STATE_INFO.PE.distributors[0]);
@@ -78,7 +76,7 @@ export function Calculator() {
 
   const handleWhatsApp = () => {
     setFormError("");
-    if (!name.trim() || !phone.trim() || !cpfCnpj.trim() || !city.trim()) {
+    if (!name.trim() || !phone.trim() || !city.trim()) {
       setFormError("Preencha seus dados para receber a simulação pelo WhatsApp.");
       return;
     }
@@ -104,8 +102,6 @@ export function Calculator() {
         data: {
           name: name.trim(),
           phone: phone.trim(),
-          customerType,
-          cpfCnpj: cpfCnpj.trim(),
           state,
           city: city.trim(),
           distributor: distributor === "__outra__" ? customDistributor.trim() || "Outra" : distributor,
@@ -212,7 +208,7 @@ export function Calculator() {
             className="my-6"
           />
           <div className="flex justify-between text-xs text-muted-foreground mt-2">
-            <span>R$ 500</span>
+            <span>R$ 450</span>
             <span>R$ 20.000+</span>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -323,24 +319,6 @@ export function Calculator() {
               className="h-11 rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
             />
             <div className="flex gap-2">
-              <select
-                value={customerType}
-                onChange={(event) => setCustomerType(event.target.value as "CPF" | "CNPJ")}
-                aria-label="Tipo de cliente"
-                className="h-11 rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-2 text-sm text-foreground"
-              >
-                <option value="CPF">CPF</option>
-                <option value="CNPJ">CNPJ</option>
-              </select>
-              <input
-                value={cpfCnpj}
-                onChange={(event) => setCpfCnpj(event.target.value)}
-                placeholder={customerType}
-                aria-label={customerType}
-                className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
-              />
-            </div>
-            <div className="flex gap-2">
               <input
                 value={city}
                 onChange={(event) => setCity(event.target.value)}
@@ -401,7 +379,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% para contas a partir de R$ 450 e até 10.000 kWh/mês, em todos os estados; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês (na Bahia, só a partir de 1.000 kWh/mês; no Ceará, 25% de 5.000 a 10.000 kWh/mês) — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% para contas a partir de R$ 450 e até 10.000 kWh/mês, em todos os estados; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês (na Bahia, só a partir de 1.000 kWh/mês; no Ceará, 25% de 5.000 a 10.000 kWh/mês) — aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );
