@@ -1,4 +1,4 @@
-import { ShieldCheck, Zap } from "lucide-react";
+import { Facebook, Instagram, ShieldCheck, Zap } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { trackWhatsAppClick } from "@/lib/tracking";
 import { whatsappUrl } from "@/lib/whatsapp";
@@ -15,6 +15,14 @@ export function Footer() {
             <p className="text-muted-foreground text-sm leading-relaxed">
               Energia renovável por assinatura para casas e empresas. Reduza sua conta sem investir nada, sem obras e sem burocracia.
             </p>
+            <div className="mt-5 flex items-center gap-3">
+              <a href="https://instagram.com/pyxenergia" target="_blank" rel="noreferrer" aria-label="PYX Energia no Instagram" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-muted-foreground transition hover:border-primary hover:text-primary">
+                <Instagram className="h-5 w-5" />
+              </a>
+              <a href="https://www.facebook.com/1543273058863268" target="_blank" rel="noreferrer" aria-label="PYX Energia no Facebook" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-muted-foreground transition hover:border-primary hover:text-primary">
+                <Facebook className="h-5 w-5" />
+              </a>
+            </div>
           </div>
           
           <div>
@@ -54,6 +62,7 @@ export function Footer() {
                   comercial@pyxenergia.com
                 </a>
               </li>
+              <li><a href="https://instagram.com/pyxenergia" target="_blank" rel="noreferrer" className="hover:text-primary transition-colors">Instagram @pyxenergia</a></li>
               <li>AL, BA, CE, PA, PE, PI e RN</li>
             </ul>
           </div>

@@ -14,7 +14,7 @@ import { Pause, Play, Send, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DEFAULT_TEMPLATE =
-  "Oi {{nome}}, aqui é a Sofia da PYX Energia. Em {{cidade}} já reduzimos a conta de luz de vários clientes sem obra e sem investimento. Quer que eu simule quanto {{negocio}} economizaria?";
+  "Oi {{nome}}, aqui é a Elektra da PYX Energia. Em {{cidade}} já reduzimos a conta de luz de vários clientes sem obra e sem investimento. Quer que eu simule quanto {{negocio}} economizaria?";
 
 const READY_TEMPLATES = [
   {

@@ -71,11 +71,9 @@ export function Header() {
                 : "border-transparent bg-transparent"
             }`}
           >
-            <a href="/" className="flex items-center gap-3 z-50" aria-label="PYX Energia — página inicial">
-              <BrandLogo height={40} priority className="h-10 w-auto" />
-              <span className="hidden sm:block text-[11px] font-medium uppercase tracking-[0.3em] text-muted-foreground">
-                Energia
-              </span>
+            <a href="/" className="relative flex items-center z-50" aria-label="PYX Energia — página inicial">
+              <span aria-hidden className="absolute left-1/2 top-[34%] h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.55),transparent_70%)] blur-[2px]" />
+              <BrandLogo height={48} priority className="relative h-12 w-auto" />
             </a>
 
             {/* Desktop Nav */}
