@@ -4,7 +4,7 @@ import { whatsappUrl } from "@/lib/whatsapp";
 import { BillUpload } from "@/components/BillUpload";
 import { trackWhatsAppClick } from "@/lib/tracking";
 
-/** Elektra: filtra o lead no site; só lead quente vai para o WhatsApp, com resumo. */
+/** PYX: filtra o lead no site; só lead quente vai para o WhatsApp, com resumo. */
 type Step = "nome" | "cidade" | "tipo" | "conta" | "decisor" | "prazo" | "fim";
 
 // Cada estado atendido tem uma única distribuidora: inferida da cidade/estado
@@ -41,14 +41,14 @@ export function ChatWidget() {
 
   const resumo =
     `Olá! Sou ${nome || "lead do site"}, de ${cidade || "cidade não informada"}. ` +
-    `Falei com a Elektra no site: ${tipo || "perfil não informado"}, conta média de R$ ${valor || conta}, ` +
+    `Falei com o PYX no site: ${tipo || "perfil não informado"}, conta média de R$ ${valor || conta}, ` +
     `${decisor === "sim" ? "sou quem decide" : "a decisão envolve outra pessoa"}, ` +
     `quero começar ${prazo === "agora" ? "o quanto antes" : prazo === "mes" ? "neste mês" : "mais para frente"}. ` +
     (distribuidoraInferida(cidade) ? `Distribuidora: ${distribuidoraInferida(cidade)}. ` : "") +
     `Pode me mandar a simulação?${billFile ? " Vou anexar aqui na conversa a foto/PDF da minha conta de luz." : ""}`;
 
   const perguntas: Record<Exclude<Step, "fim">, string> = {
-    nome: "Oi, eu sou a Elektra, da PYX Energia. Em 30 segundos eu vejo se você já entra economizando. Como é seu nome?",
+    nome: "Oi, eu sou o PYX, da PYX Energia. Em 30 segundos eu vejo se você já entra economizando. Como é seu nome?",
     cidade: `Prazer, ${nome.split(" ")[0]}! Você está em qual cidade e estado?`,
     tipo: "É para sua casa ou para sua empresa?",
     conta: "Quanto vem, em média, sua conta de luz por mês? Se forem várias unidades, soma tudo.",
@@ -72,7 +72,7 @@ export function ChatWidget() {
               <Zap className="h-5 w-5" />
             </span>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-foreground">Elektra</p>
+              <p className="text-sm font-semibold text-foreground">PYX</p>
               <p className="text-xs text-muted-foreground">PYX Energia · responde na hora</p>
             </div>
             <button type="button" aria-label="Fechar conversa" onClick={() => setOpen(false)} className="p-1 text-muted-foreground hover:text-foreground">
@@ -140,7 +140,7 @@ export function ChatWidget() {
                     href={whatsappUrl(resumo)}
                     target="_blank"
                     rel="noreferrer"
-                    onClick={() => trackWhatsAppClick(quente ? "elektra-quente" : "elektra-morno")}
+                    onClick={() => trackWhatsAppClick(quente ? "pyx-quente" : "pyx-morno")}
                     className="block rounded-full bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground hover:brightness-110"
                   >
                     Continuar no WhatsApp
@@ -162,10 +162,10 @@ export function ChatWidget() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_0_32px_-6px_hsl(var(--primary)/0.7)] transition hover:brightness-110"
-        aria-label="Falar com a Elektra, da PYX Energia"
+        aria-label="Falar com o PYX, da PYX Energia"
       >
         <MessageCircle className="h-5 w-5" />
-        Falar com a Elektra
+        Falar com o PYX
       </button>
     </>
   );
