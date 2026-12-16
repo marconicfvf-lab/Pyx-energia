@@ -20,14 +20,16 @@ import {
 
 const SLIDER_MIN = MIN_BILL;
 
-const STATE_INFO: Record<string, { label: string; distributors: string[] }> = {
-  PE: { label: "Pernambuco", distributors: ["Neoenergia Pernambuco (CELPE)"] },
-  AL: { label: "Alagoas", distributors: ["Equatorial Alagoas"] },
-  BA: { label: "Bahia", distributors: ["Neoenergia Coelba"] },
-  CE: { label: "Ceará", distributors: ["Enel Ceará"] },
-  RN: { label: "Rio Grande do Norte", distributors: ["Neoenergia Cosern"] },
-  PI: { label: "Piauí", distributors: ["Equatorial Piauí"] },
-  PA: { label: "Pará", distributors: ["Equatorial Pará"] },
+// Cada estado atendido tem uma única distribuidora: ela é inferida do estado
+// escolhido e enviada no lead, sem perguntar ao cliente.
+const STATE_INFO: Record<string, { label: string; distributor: string }> = {
+  PE: { label: "Pernambuco", distributor: "Neoenergia Pernambuco (CELPE)" },
+  AL: { label: "Alagoas", distributor: "Equatorial Alagoas" },
+  BA: { label: "Bahia", distributor: "Neoenergia Coelba" },
+  CE: { label: "Ceará", distributor: "Enel Ceará" },
+  RN: { label: "Rio Grande do Norte", distributor: "Neoenergia Cosern" },
+  PI: { label: "Piauí", distributor: "Equatorial Piauí" },
+  PA: { label: "Pará", distributor: "Equatorial Pará" },
 };
 
 const SLIDER_MAX = 20000;
@@ -46,8 +48,6 @@ export function Calculator() {
   const [phone, setPhone] = useState("");
   const [state, setState] = useState<BrazilState>("PE");
   const [city, setCity] = useState("");
-  const [distributor, setDistributor] = useState(STATE_INFO.PE.distributors[0]);
-  const [customDistributor, setCustomDistributor] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [formError, setFormError] = useState("");
   const createLead = useCreateLead();
@@ -59,8 +59,6 @@ export function Calculator() {
   const selectState = (uf: BrazilState) => {
     if (uf === state) return;
     setState(uf);
-    const dists = STATE_INFO[uf]?.distributors ?? [];
-    if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
   };
   const quote = quoteSavings(bill, connection, state);
   const discountPercent = quote.discountPercent;
@@ -78,10 +76,6 @@ export function Calculator() {
     setFormError("");
     if (!name.trim() || !phone.trim() || !city.trim()) {
       setFormError("Preencha seus dados para receber a simulação pelo WhatsApp.");
-      return;
-    }
-    if (distributor === "__outra__" && !customDistributor.trim()) {
-      setFormError("Digite o nome da sua distribuidora.");
       return;
     }
     if (!isCoveredState(state)) {
@@ -104,7 +98,7 @@ export function Calculator() {
           phone: phone.trim(),
           state,
           city: city.trim(),
-          distributor: distributor === "__outra__" ? customDistributor.trim() || "Outra" : distributor,
+          distributor: stateInfo.distributor,
           averageBill: bill,
           estimatedMonthlySavings: estimatedSavings,
           estimatedAnnualSavings: yearlySavings,
@@ -330,34 +324,6 @@ export function Calculator() {
             <p className="text-xs leading-relaxed text-muted-foreground md:col-span-2">
               {`Cobertura atual: ${COVERAGE_SUMMARY}.`}
             </p>
-          </div>
-          <div>
-            <label htmlFor="calculator-distributor" className="mb-1 block text-xs text-muted-foreground">
-              Distribuidora do seu estado{stateInfo.distributors.length === 1 ? " (única atendida)" : ""}
-            </label>
-            <select
-              id="calculator-distributor"
-              value={distributor}
-              onChange={(event) => setDistributor(event.target.value)}
-              aria-label="Distribuidora"
-              className="h-11 w-full rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
-            >
-              {stateInfo.distributors.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-              <option value="__outra__">Outra distribuidora</option>
-            </select>
-            {distributor === "__outra__" ? (
-              <input
-                value={customDistributor}
-                onChange={(event) => setCustomDistributor(event.target.value)}
-                placeholder="Qual distribuidora?"
-                aria-label="Outra distribuidora"
-                className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
-              />
-            ) : null}
           </div>
           <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <input

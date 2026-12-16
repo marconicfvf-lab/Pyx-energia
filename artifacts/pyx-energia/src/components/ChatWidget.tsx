@@ -6,6 +6,23 @@ import { trackWhatsAppClick } from "@/lib/tracking";
 /** Elektra: filtra o lead no site; só lead quente vai para o WhatsApp, com resumo. */
 type Step = "nome" | "cidade" | "tipo" | "conta" | "decisor" | "prazo" | "fim";
 
+// Cada estado atendido tem uma única distribuidora: inferida da cidade/estado
+// informados e incluída no resumo, sem perguntar ao cliente.
+const DISTRIBUIDORA_POR_UF: Record<string, string> = {
+  PE: "Neoenergia Pernambuco",
+  AL: "Equatorial Alagoas",
+  BA: "Neoenergia Coelba",
+  CE: "Enel Ceará",
+  RN: "Neoenergia Cosern",
+  PI: "Equatorial Piauí",
+  PA: "Equatorial Pará",
+};
+
+function distribuidoraInferida(cidade: string): string {
+  const uf = cidade.toUpperCase().match(/\b(PE|AL|BA|CE|RN|PI|PA)\b/)?.[1];
+  return uf ? DISTRIBUIDORA_POR_UF[uf] : "";
+}
+
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("nome");
@@ -25,6 +42,7 @@ export function ChatWidget() {
     `Falei com a Elektra no site: ${tipo || "perfil não informado"}, conta média de R$ ${valor || conta}, ` +
     `${decisor === "sim" ? "sou quem decide" : "a decisão envolve outra pessoa"}, ` +
     `quero começar ${prazo === "agora" ? "o quanto antes" : prazo === "mes" ? "neste mês" : "mais para frente"}. ` +
+    (distribuidoraInferida(cidade) ? `Distribuidora: ${distribuidoraInferida(cidade)}. ` : "") +
     `Pode me mandar a simulação?`;
 
   const perguntas: Record<Exclude<Step, "fim">, string> = {
