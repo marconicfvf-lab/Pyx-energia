@@ -29,7 +29,7 @@ export function partnersForState(
   return kwh >= min ? ["Altis Energia"] : options.filter((p) => p !== "Altis Energia");
 }
 
-/** Resumo das condições da usina pra Sofia apresentar na hora da escolha. */
+/** Resumo das condições da usina pra Elektra apresentar na hora da escolha. */
 export function partnerOfferSummary(partner: string, icmsNote: string): string {
   if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto, contrato de 1 ano, cancelável com aviso de 90 dias e sem multa — sem ICMS na sua conta, desconto cheio";
   if (partner === "Joa Energia") return "Joa Energia: 20% de desconto, contrato de 1 ano, cancelável com aviso de 90 dias e sem multa, com " + icmsNote;

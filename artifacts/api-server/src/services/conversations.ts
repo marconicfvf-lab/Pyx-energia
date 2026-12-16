@@ -456,7 +456,7 @@ export async function handleInbound(input: {
             pdfSent = docSent.ok;
             if (docSent.ok) {
               // Record the bot's document so the provider echo is recognized as
-              // an agent message instead of a human one (which would mute Sofia).
+              // an agent message instead of a human one (which would mute Elektra).
               await recordMessage(conversation.id, "saida", "[PDF] Simulação de economia · ref. " + reference, {
                 fromAgent: true,
                 ...(docSent.providerMessageId ? { providerMessageId: docSent.providerMessageId } : {}),
@@ -565,7 +565,7 @@ async function sendContractAndTermo(params: {
   ) {
     if (/\?\s*$/.test(input.text.trim())) {
       // Pergunta não é escolha ("qual é a multa do plano com fidelidade?") —
-      // segue o fluxo normal e a Sofia responde sem emitir contrato.
+      // segue o fluxo normal e a Elektra responde sem emitir contrato.
     } else {
     const confirmPendente = history.some((m) => m.role === "agente" && m.text.includes("[CONFIRMA-PLANO]"));
     const choice = matchPartnerChoice(input.text, partnersForState(lead.state, lead.averageBill));
