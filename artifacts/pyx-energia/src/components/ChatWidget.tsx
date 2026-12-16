@@ -160,7 +160,7 @@ export function ChatWidget() {
 
       {!open && falando && (
         <button type="button" onClick={() => setOpen(true)} className="fixed bottom-24 right-5 z-40 max-w-[220px] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-left text-sm font-semibold text-black shadow-2xl">
-          Oi, eu sou o PYX! Quer pagar menos na conta de luz?
+          Oi, eu sou o PYX! Quer economizar na conta de luz?
         </button>
       )}
       <button
