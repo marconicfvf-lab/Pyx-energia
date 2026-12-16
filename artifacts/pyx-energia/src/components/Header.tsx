@@ -72,11 +72,11 @@ export function Header() {
             }`}
           >
             <a href="/" className="relative flex items-center z-50" aria-label="PYX Energia — página inicial">
-              <span aria-hidden className="absolute left-1/2 top-[34%] h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.55),transparent_70%)] blur-[2px]" />
-              <BrandLogo height={48} priority className="relative h-12 w-auto" />
-              <span className="ml-3 hidden flex-col leading-none sm:flex">
-                <span className="font-display text-xl font-semibold tracking-[0.18em] text-foreground">PYX</span>
-                <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.32em] text-primary">Energia</span>
+              <span aria-hidden className="absolute left-6 top-[34%] h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.6),transparent_70%)] blur-[2px]" />
+              <BrandLogo height={64} priority className="relative h-16 w-auto drop-shadow-[0_0_14px_hsl(var(--primary)/0.35)]" />
+              <span className="ml-3 flex flex-col leading-none">
+                <span className="font-display text-2xl font-bold tracking-[0.18em] text-foreground">PYX</span>
+                <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.34em] text-primary">Energia</span>
               </span>
             </a>
 
