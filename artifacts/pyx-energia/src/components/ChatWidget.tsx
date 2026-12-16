@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MessageCircle, X, Zap } from "lucide-react";
 import { whatsappUrl } from "@/lib/whatsapp";
+import { BillUpload } from "@/components/BillUpload";
 import { trackWhatsAppClick } from "@/lib/tracking";
 
 /** Elektra: filtra o lead no site; só lead quente vai para o WhatsApp, com resumo. */
@@ -32,6 +33,7 @@ export function ChatWidget() {
   const [conta, setConta] = useState("");
   const [decisor, setDecisor] = useState("");
   const [prazo, setPrazo] = useState("");
+  const [billFile, setBillFile] = useState<File | null>(null);
 
   const valor = Number(conta.replace(/[^\d]/g, "")) || 0;
   const quente = valor >= 450 && decisor === "sim" && prazo !== "depois";
@@ -43,7 +45,7 @@ export function ChatWidget() {
     `${decisor === "sim" ? "sou quem decide" : "a decisão envolve outra pessoa"}, ` +
     `quero começar ${prazo === "agora" ? "o quanto antes" : prazo === "mes" ? "neste mês" : "mais para frente"}. ` +
     (distribuidoraInferida(cidade) ? `Distribuidora: ${distribuidoraInferida(cidade)}. ` : "") +
-    `Pode me mandar a simulação?`;
+    `Pode me mandar a simulação?${billFile ? " Vou anexar aqui na conversa a foto/PDF da minha conta de luz." : ""}`;
 
   const perguntas: Record<Exclude<Step, "fim">, string> = {
     nome: "Oi, eu sou a Elektra, da PYX Energia. Em 30 segundos eu vejo se você já entra economizando. Como é seu nome?",
@@ -132,6 +134,7 @@ export function ChatWidget() {
                       ? `${nome.split(" ")[0]}, sua conta tem perfil para economizar. Quando a decisão estiver na sua mão, chama no WhatsApp que a simulação sai na hora — já deixo o resumo pronto.`
                       : `${nome.split(" ")[0]}, hoje a PYX atende contas a partir de R$ 450/mês. Se somar outras contas da casa ou da empresa e passar disso, volta aqui que eu te passo direto para a simulação.`}
                 </p>
+                {(quente || morno) && <BillUpload onChange={setBillFile} />}
                 {(quente || morno) && (
                   <a
                     href={whatsappUrl(resumo)}
