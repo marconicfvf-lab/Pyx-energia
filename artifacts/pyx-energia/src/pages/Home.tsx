@@ -187,7 +187,7 @@ export default function Home() {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-background" />
 
           <div className="container mx-auto px-4 md:px-6 relative z-10">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-14 lg:gap-10 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.02fr_0.98fr] gap-14 lg:gap-12 items-center">
               <div className="max-w-2xl animate-in fade-in slide-in-from-bottom-8 duration-1000">
                 <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-muted-foreground">
                   <span className="relative flex h-2 w-2">
@@ -238,7 +238,7 @@ export default function Home() {
                 </div>
               </div>
 
-              <div id="simulador" className="scroll-mt-28 lg:pl-6 animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-150">
+              <div id="simulador" className="scroll-mt-28 w-full animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-150">
                 <Calculator />
               </div>
             </div>

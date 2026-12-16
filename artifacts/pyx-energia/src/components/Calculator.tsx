@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BillUpload } from "@/components/BillUpload";
 import { Slider } from "@/components/ui/slider";
 import { ArrowRight, Info, CheckCircle2 } from "lucide-react";
 import { trackLead, withAttribution } from "@/lib/tracking";
@@ -49,6 +50,7 @@ export function Calculator() {
   const [state, setState] = useState<BrazilState>("PE");
   const [city, setCity] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const [billFile, setBillFile] = useState<File | null>(null);
   const [formError, setFormError] = useState("");
   const createLead = useCreateLead();
 
@@ -90,7 +92,7 @@ export function Calculator() {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.`;
+    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.${billFile ? " Vou anexar aqui na conversa a foto/PDF da minha conta de luz." : ""}`;
     createLead.mutate(
       {
         data: {
@@ -119,7 +121,7 @@ export function Calculator() {
   };
 
   return (
-    <div className="glass glow-ring rounded-[2rem] p-6 md:p-10 max-w-2xl mx-auto relative overflow-hidden">
+    <div className="glass glow-ring rounded-[2rem] p-6 md:p-10 w-full relative overflow-hidden">
       {/* Decorative background element */}
       <div className="absolute top-0 right-0 w-64 h-64 bg-primary/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
 
@@ -325,6 +327,7 @@ export function Calculator() {
               {`Cobertura atual: ${COVERAGE_SUMMARY}.`}
             </p>
           </div>
+          <BillUpload onChange={setBillFile} />
           <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <input
               type="checkbox"
