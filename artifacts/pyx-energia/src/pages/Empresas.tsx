@@ -4,7 +4,7 @@ import { BrazilState, LeadSegment, useCreateLead } from "@workspace/api-client-r
 import { Footer } from "@/components/Footer";
 import { BrandLogo } from "@/components/BrandLogo";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
-import { discountPercentForBill, estimateMonthlySavings } from "@/lib/pricing";
+import { discountPercentForBill, estimateMonthlySavings, formatCurrency as formatBRL, minBillForState } from "@/lib/pricing";
 import { pages, usePageMeta } from "@/lib/seo";
 import { trackLead, trackWhatsAppClick, withAttribution } from "@/lib/tracking";
 import { whatsappUrl } from "@/lib/whatsapp";
@@ -108,8 +108,13 @@ export default function Empresas() {
 
     const averageBill = Number(bill);
     const parsedUnitCount = unitCount.trim() ? Number(unitCount) : undefined;
-    if (!Number.isFinite(averageBill) || averageBill < 500) {
-      setFormError("Informe o valor total das contas, a partir de R$ 450 por mês.");
+    const stateMinBill = minBillForState(state);
+    if (!Number.isFinite(averageBill) || averageBill < stateMinBill) {
+      setFormError(
+        state === "BA"
+          ? `Na Bahia, o atendimento é somente via parceiro Altis, para contas a partir de 1.000 kWh/mês (cerca de ${formatBRL(stateMinBill)} por mês). Abaixo disso não há oferta.`
+          : "Informe o valor total das contas, a partir de R$ 450 por mês.",
+      );
       return;
     }
     if (
@@ -128,7 +133,7 @@ export default function Empresas() {
       return;
     }
 
-    const monthlySavings = estimateMonthlySavings(averageBill);
+    const monthlySavings = estimateMonthlySavings(averageBill, undefined, state);
     const searchParams = new URLSearchParams(window.location.search);
     const campaign = searchParams.get("utm_campaign");
     const source = searchParams.get("utm_source");
@@ -202,7 +207,7 @@ export default function Empresas() {
                 direto com um especialista.
               </p>
               <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                *Desconto de até 32% para contas de baixa tensão (B3) acima de 20.000 kWh/mês (30% de 10.000 a 20.000 kWh/mês), em conta única ou
+                *Desconto de até 32% para contas de baixa tensão (B3) acima de 20.000 kWh/mês (30% de 10.000 a 20.000 kWh/mês) em Pernambuco e Ceará; na Bahia, somente via parceiro Altis, a partir de 1.000 kWh/mês. Em conta única ou
                 somando as contas de filiais, negócios ou imóveis do mesmo cliente.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -278,7 +283,7 @@ export default function Empresas() {
                   Quanto sua empresa pode economizar
                 </h2>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Desconto sobre a energia compensada, igual em todos os estados. Onde a usina parceira passa de 1 MW, o ICMS dessa energia aparece separado na fatura da distribuidora.
+                  Desconto sobre a energia compensada; as faixas de 30% e 32% valem em Pernambuco e Ceará e, na Bahia, somente via parceiro Altis (a partir de 1.000 kWh/mês). Onde a usina parceira passa de 1 MW, o ICMS dessa energia aparece separado na fatura da distribuidora.
                 </p>
               </div>
               <div className="space-y-3 md:hidden">
@@ -340,7 +345,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até 10.000 kWh/mês em todos os estados e, em Pernambuco, Ceará e Bahia, 30% até 20.000 kWh/mês e 32% acima disso (no Ceará, 25% de 5.000 a 10.000 kWh/mês), contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3): fora da Bahia, 20% a partir de R$ 450 até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima disso. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>
@@ -506,7 +511,7 @@ export default function Empresas() {
                         <input
                           required
                           type="number"
-                          min={450}
+                          min={minBillForState(state)}
                           step="any"
                           value={bill}
                           onChange={(event) => setBill(event.target.value)}

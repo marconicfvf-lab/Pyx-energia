@@ -28,7 +28,7 @@ export const PARTNER_PROGRAMS: readonly PartnerProgramInfo[] = [
     points: [
       "Sem limite de indicações: com indicações suficientes, a sua conta pode zerar.",
       "O que passar do valor da sua conta fica guardado como crédito para os meses seguintes.",
-      "Vale para casas e empresas, em todos os estados atendidos.",
+      "Vale para casas e empresas nos estados atendidos; na Bahia, somente via parceiro Altis, a partir de 1.000 kWh/mês.",
     ],
     example:
       "Indicou 5 empresas com conta de R$ 3 mil? São R$ 150 a menos na sua conta, todo mês.",
@@ -56,7 +56,7 @@ export const PARTNER_PROGRAMS: readonly PartnerProgramInfo[] = [
     headlineNote: "para funcionários, associados ou clientes, sem custo para a entidade",
     points: [
       "Sua equipe ou seus associados economizam na conta de luz de casa.",
-      "Contas a partir de R$ 350 por mês entram no programa.",
+      "Fora da Bahia, contas a partir de R$ 350 por mês entram no programa; na Bahia, vale o mínimo Altis de 1.000 kWh/mês.",
       "Página de adesão própria e material de divulgação com a sua marca.",
       "A entidade recebe 1% das contas dos participantes, todo mês.",
     ],

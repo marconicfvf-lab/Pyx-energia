@@ -3,6 +3,7 @@ import { MessageCircle, X, Zap } from "lucide-react";
 import { whatsappUrl } from "@/lib/whatsapp";
 import { BillUpload } from "@/components/BillUpload";
 import { trackWhatsAppClick } from "@/lib/tracking";
+import { formatCurrency, minBillForState } from "@/lib/pricing";
 
 /** PYX: filtra o lead no site; só lead quente vai para o WhatsApp, com resumo. */
 type Step = "nome" | "cidade" | "tipo" | "conta" | "decisor" | "prazo" | "fim";
@@ -19,8 +20,12 @@ const DISTRIBUIDORA_POR_UF: Record<string, string> = {
   PA: "Equatorial Pará",
 };
 
+function ufInferida(cidade: string): string {
+  return cidade.toUpperCase().match(/\b(PE|AL|BA|CE|RN|PI|PA)\b/)?.[1] ?? "";
+}
+
 function distribuidoraInferida(cidade: string): string {
-  const uf = cidade.toUpperCase().match(/\b(PE|AL|BA|CE|RN|PI|PA)\b/)?.[1];
+  const uf = ufInferida(cidade);
   return uf ? DISTRIBUIDORA_POR_UF[uf] : "";
 }
 
@@ -38,8 +43,11 @@ export function ChatWidget() {
   useEffect(() => { const id = setTimeout(() => setFalando(true), 2500); return () => clearTimeout(id); }, []);
 
   const valor = Number(conta.replace(/[^\d]/g, "")) || 0;
-  const quente = valor >= 450 && decisor === "sim" && prazo !== "depois";
-  const morno = valor >= 450 && !quente;
+  // Bahia: somente via parceiro Altis, a partir de 1.000 kWh/mês (mínimo em R$ estimado pela tarifa).
+  const uf = ufInferida(cidade);
+  const contaMinima = minBillForState(uf || null);
+  const quente = valor >= contaMinima && decisor === "sim" && prazo !== "depois";
+  const morno = valor >= contaMinima && !quente;
 
   const resumo =
     `Olá! Sou ${nome || "lead do site"}, de ${cidade || "cidade não informada"}. ` +
@@ -132,7 +140,9 @@ export function ChatWidget() {
                     ? `${nome.split(" ")[0]}, você já entra no perfil de economia da PYX. Vou te passar para o WhatsApp com tudo resumido, para a simulação sair sem você repetir nada.`
                     : morno
                       ? `${nome.split(" ")[0]}, sua conta tem perfil para economizar. Quando a decisão estiver na sua mão, chama no WhatsApp que a simulação sai na hora — já deixo o resumo pronto.`
-                      : `${nome.split(" ")[0]}, hoje a PYX atende contas a partir de R$ 450/mês. Se somar outras contas da casa ou da empresa e passar disso, volta aqui que eu te passo direto para a simulação.`}
+                      : uf === "BA"
+                        ? `${nome.split(" ")[0]}, na Bahia a PYX atende somente via parceiro Altis e apenas contas a partir de 1.000 kWh/mês (cerca de ${formatCurrency(contaMinima)}/mês) — abaixo disso não há oferta. Se somar outras contas e passar disso, volta aqui que eu te passo direto para a simulação.`
+                        : `${nome.split(" ")[0]}, hoje a PYX atende contas a partir de R$ 450/mês. Se somar outras contas da casa ou da empresa e passar disso, volta aqui que eu te passo direto para a simulação.`}
                 </p>
                 {(quente || morno) && <BillUpload onChange={setBillFile} />}
                 {(quente || morno) && (

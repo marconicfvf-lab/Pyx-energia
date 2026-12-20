@@ -5,11 +5,11 @@ export interface SavingsEstimate {
 }
 
 /** Tabela de desconto pelo CONSUMO da conta (regra do Marconi, 05/12/2026, faixas em kWh/mês).
- * 20% de R$ 450 até 10.000 kWh/mês em todos os estados (Joá e Conecta: margem de 30%,
+ * 20% de R$ 450 até 10.000 kWh/mês fora da Bahia (Joá e Conecta: margem de 30%,
  * a PYX fica com 10 pontos). Só onde há Altis (PE, CE e BA): 30% de 10.000 a 20.000 kWh/mês
  * e 32% acima de 20.000 kWh/mês. Na Bahia só há Altis (a Joá não atende o estado) e a conta
  * mínima é 1.000 kWh/mês (20% ao cliente até 10.000 kWh). Contrato padrão de 1 ano, cancelável com aviso de 90 dias e sem multa. Conta mínima de R$ 450 na venda direta;
- * funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%.
+ * fora da Bahia, funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%.
  * Sem o kWh da fatura, o consumo é estimado pela tarifa do estado (conta ÷ tarifa). */
 export const KWH_DISCOUNT_TIERS = [
   { minKwh: 20000, discountPercent: 32 },
