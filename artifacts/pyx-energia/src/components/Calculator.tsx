@@ -85,7 +85,7 @@ export function Calculator() {
       return;
     }
     if (belowStateMin) {
-      setFormError(`${stateInfo.label}: a assinatura vale para contas a partir de ${BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de ${formatCurrency(stateMinBill)}).`);
+      setFormError(`${stateInfo.label}: o atendimento é somente via parceiro Altis, para contas a partir de ${BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de ${formatCurrency(stateMinBill)}). Abaixo disso não há oferta.`);
       return;
     }
     if (!consentAccepted) {
@@ -196,15 +196,15 @@ export function Calculator() {
           </div>
           <Slider
             max={SLIDER_MAX}
-            min={SLIDER_MIN}
+            min={stateMinBill}
             step={100}
-            value={[Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, Math.round((bill || SLIDER_MIN) / 100) * 100))]}
-            onValueChange={(val) => setBill(val[0] ?? SLIDER_MIN)}
+            value={[Math.min(SLIDER_MAX, Math.max(stateMinBill, Math.round((bill || stateMinBill) / 100) * 100))]}
+            onValueChange={(val) => setBill(val[0] ?? stateMinBill)}
             aria-label="Ajustar o valor médio da conta de luz"
             className="my-6"
           />
           <div className="flex justify-between text-xs text-muted-foreground mt-2">
-            <span>R$ 450</span>
+            <span>{formatCurrency(stateMinBill)}</span>
             <span>R$ 20.000+</span>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -246,7 +246,7 @@ export function Calculator() {
           </dl>
           {belowStateMin && (
             <p className="mt-3 text-xs text-muted-foreground">
-              Na Bahia, a assinatura vale para contas a partir de {BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de {formatCurrency(stateMinBill)}).
+              Na Bahia, o atendimento é somente via parceiro Altis, para contas a partir de {BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de {formatCurrency(stateMinBill)}). Abaixo disso não há oferta — não vale o mínimo de R$ 450.
             </p>
           )}
         </div>
@@ -348,7 +348,7 @@ export function Calculator() {
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% para contas a partir de R$ 450 e até 10.000 kWh/mês, em todos os estados; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês (na Bahia, só a partir de 1.000 kWh/mês; no Ceará, 25% de 5.000 a 10.000 kWh/mês) — aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+          *Estimativas para contas de baixa tensão: fora da Bahia, 20% para contas a partir de R$ 450 e até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Desconto aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Fora da Bahia, funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );

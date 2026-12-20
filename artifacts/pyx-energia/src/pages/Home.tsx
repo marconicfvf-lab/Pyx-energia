@@ -386,7 +386,7 @@ export default function Home() {
             </div>
 
             <p className="text-center text-sm text-muted-foreground mt-12">
-              Percentuais aplicados sobre a energia compensada, conforme análise da fatura. No Ceará, contas de 5.000 a 10.000 kWh/mês têm 25%. Para chegar aos 10.000 kWh/mês, vale somar as contas de filiais, negócios ou imóveis do mesmo cliente. A taxa mínima de disponibilidade e a iluminação pública continuam na conta da distribuidora.
+              Percentuais aplicados sobre a energia compensada, conforme análise da fatura. No Ceará, contas de 5.000 a 10.000 kWh/mês têm 25%. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Para chegar aos 10.000 kWh/mês, vale somar as contas de filiais, negócios ou imóveis do mesmo cliente. A taxa mínima de disponibilidade e a iluminação pública continuam na conta da distribuidora.
             </p>
           </div>
         </section>
@@ -428,7 +428,7 @@ export default function Home() {
                   Energia mais barata para <span className="text-gradient-pyx font-normal">diferentes perfis</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Se a sua fatura de energia é <strong className="text-foreground font-medium">a partir de R$ 450 mensais</strong>, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
+                  Se a sua fatura de energia é <strong className="text-foreground font-medium">a partir de R$ 450 mensais</strong> — na Bahia, somente via parceiro Altis, a partir de 1.000 kWh/mês —, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -491,7 +491,7 @@ export default function Home() {
                   Onde a PYX <span className="text-gradient-pyx font-normal">atende</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará. Confira no mapa a distribuidora de cada um.
+                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará. Na Bahia, o atendimento é somente via parceiro Altis, a partir de 1.000 kWh/mês. Confira no mapa a distribuidora de cada um.
                 </p>
                 <Button className="h-12 rounded-full px-8 gap-2 glow-button" onClick={scrollToSimulator}>
                   Simular minha economia
