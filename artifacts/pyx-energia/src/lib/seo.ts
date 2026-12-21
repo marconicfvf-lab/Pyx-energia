@@ -22,23 +22,23 @@ export const pages = {
   home: {
     path: "/",
     file: "index.html",
-    title: "PYX Energia | 20% a 32% de desconto na energia compensada",
+    title: "PYX Energia | Até 35% de desconto na energia compensada",
     description:
-      "Energia solar por assinatura no Nordeste. Desconto de 20% a 32% sobre a energia compensada, sem obras e sem investimento inicial. Simule sua economia.",
-    ogTitle: "PYX Energia | 20% a 32% de desconto na energia compensada",
+      "Energia solar por assinatura no Nordeste. Desconto de até 35% sobre a energia compensada, conforme análise da fatura e condições da proposta, sem obras e sem investimento inicial. Simule sua economia.",
+    ogTitle: "PYX Energia | Até 35% de desconto na energia compensada",
     ogDescription:
       "Marketplace de energia solar por assinatura para casas e empresas. Sem placas solares, sem obras e sem burocracia.",
-    markers: ["20% a 32%", "de desconto na energia compensada", "Absolutamente nenhuma"],
+    markers: ["Até 35%", "de desconto na energia compensada", "Absolutamente nenhuma"],
   },
   assinatura: {
     path: "/energia-solar-por-assinatura",
     file: "energia-solar-por-assinatura/index.html",
     title: "Energia solar por assinatura | PYX Energia",
     description:
-      "Como funciona a energia solar por assinatura da PYX: marketplace de baixa tensão no Nordeste, desconto de 20% a 32%, sem obras e sem investimento.",
+      "Como funciona a energia solar por assinatura da PYX: marketplace de baixa tensão no Nordeste, desconto de até 35% conforme análise da fatura e condições da proposta, sem obras e sem investimento.",
     ogTitle: "Energia solar por assinatura | PYX Energia",
     ogDescription:
-      "Marketplace de energia solar por assinatura para baixa tensão. Desconto de 20% a 32%, sem obras e sem investimento inicial.",
+      "Marketplace de energia solar por assinatura para baixa tensão. Desconto de até 35% conforme análise da fatura e condições da proposta, sem obras e sem investimento inicial.",
     markers: ["Energia solar por assinatura, sem obras", "Neoenergia Pernambuco", "20%"],
   },
   recife: {
@@ -46,10 +46,10 @@ export const pages = {
     file: "recife/index.html",
     title: "Energia solar por assinatura em Recife | PYX Energia",
     description:
-      "Energia solar por assinatura em Recife (PE), na área da Neoenergia Pernambuco. Desconto de 20% a 32% sobre a energia compensada, sem obras e sem investimento.",
+      "Energia solar por assinatura em Recife (PE), na área da Neoenergia Pernambuco. Desconto de até 35% sobre a energia compensada, conforme análise da fatura e condições da proposta, sem obras e sem investimento.",
     ogTitle: "Energia solar por assinatura em Recife | PYX Energia",
     ogDescription:
-      "Assinatura de energia solar em Recife, com a Neoenergia Pernambuco. Desconto de 20% a 32%, sem obras e sem investimento.",
+      "Assinatura de energia solar em Recife, com a Neoenergia Pernambuco. Desconto de até 35% conforme análise da fatura e condições da proposta, sem obras e sem investimento.",
     markers: ["Energia solar por assinatura em Recife", "Neoenergia Pernambuco"],
   },
   fortaleza: {
@@ -57,10 +57,10 @@ export const pages = {
     file: "fortaleza/index.html",
     title: "Energia solar por assinatura em Fortaleza | PYX Energia",
     description:
-      "Energia solar por assinatura em Fortaleza (CE), na área da Enel Ceará. Desconto de 20% a 32% sobre a energia compensada, sem obras e sem investimento.",
+      "Energia solar por assinatura em Fortaleza (CE), na área da Enel Ceará. Desconto de até 35% sobre a energia compensada, conforme análise da fatura e condições da proposta, sem obras e sem investimento.",
     ogTitle: "Energia solar por assinatura em Fortaleza | PYX Energia",
     ogDescription:
-      "Assinatura de energia solar em Fortaleza, com a Enel Ceará. Desconto de 20% a 32%, sem obras e sem investimento.",
+      "Assinatura de energia solar em Fortaleza, com a Enel Ceará. Desconto de até 35% conforme análise da fatura e condições da proposta, sem obras e sem investimento.",
     markers: ["Energia solar por assinatura em Fortaleza", "Enel Ceará"],
   },
   empresas: {

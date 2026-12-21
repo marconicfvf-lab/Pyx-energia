@@ -1,7 +1,6 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Calculator } from "@/components/Calculator";
-import { ChatWidget } from "@/components/ChatWidget";
 import { CoverageMap } from "@/components/CoverageMap";
 import { BrandLogo } from "@/components/BrandLogo";
 import { FaqList } from "@/components/FaqList";
@@ -9,7 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ArrowLeftRight, Zap, ShieldCheck, Stethoscope, Store, Utensils, Wheat, TrendingDown, House, Landmark, Smartphone, Star, Leaf, HardHat, BadgePercent, FileCheck, Handshake, Gift, Briefcase, Wallet, CalendarClock, Users } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { openWhatsApp as openWhatsAppTracked } from "@/lib/whatsapp";
+import { openPyxChat, openWhatsApp as openWhatsAppTracked } from "@/lib/whatsapp";
 import { pages, usePageMeta } from "@/lib/seo";
 import { COVERAGE, FAQS, STEPS, TIERS, faqPageJsonLd } from "@/lib/public-offer";
 
@@ -35,7 +34,7 @@ const MARQUEE_ITEMS = [
   "Sem obras",
   "Sem investimento inicial",
   "Contas de baixa tensão",
-  "Desconto de 20% a 32%",
+  "Desconto de até 35%",
   "100% digital",
   "Regulamentado pela ANEEL",
   "Lei 14.300",
@@ -54,7 +53,7 @@ const PARTNER_PLANTS: { name: string; logo?: string }[] = [
 ];
 
 const STATS = [
-  { value: "32", prefix: "até", suffix: "%", label: "de desconto na energia compensada" },
+  { value: "35", prefix: "até", suffix: "%", label: "de desconto na energia compensada, conforme análise da fatura" },
   { value: "0", prefix: "R$", suffix: "", label: "de investimento inicial" },
   { value: "0", prefix: "", suffix: "obras", label: "no seu imóvel ou empresa" },
   { value: "100", prefix: "", suffix: "%", label: "energia solar renovável" },
@@ -198,13 +197,13 @@ export default function Home() {
                 </div>
 
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-display font-light leading-[1.05] mb-7 tracking-tight">
-                  <span className="font-semibold text-primary text-glow">20% a 32%</span> de desconto
+                  <span className="font-semibold text-primary text-glow">Até 35%</span> de desconto
                   <br className="hidden sm:block" /> na energia compensada.
                 </h1>
 
                 <p className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-xl">
                   Assine energia renovável sem burocracia. Sem investimento inicial, sem obras e sem instalar placas solares.
-                  Economia todos os meses para contas de baixa tensão, na sua casa ou no seu negócio.
+                  Economia todos os meses para contas de baixa tensão, na sua casa ou no seu negócio, conforme análise da fatura e condições da proposta.
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-4">
@@ -220,7 +219,7 @@ export default function Home() {
                     variant="outline"
                     size="lg"
                     className="h-14 rounded-full px-8 text-base gap-2 border-white/15 !bg-white/[0.03] !text-foreground hover:!bg-white/10 w-full sm:w-auto"
-                    onClick={() => openWhatsApp("Olá! Gostaria de falar com um especialista sobre como reduzir minha conta de luz.")}
+                    onClick={openPyxChat}
                   >
                     Falar com especialista
                   </Button>
@@ -728,7 +727,7 @@ export default function Home() {
                 <Button
                   size="lg"
                   className="h-14 rounded-full px-8 text-base md:text-lg gap-2 w-full sm:w-auto glow-button"
-                  onClick={() => openWhatsApp("Olá! Quero saber quanto posso economizar na minha conta de luz com a PYX.")}
+                  onClick={openPyxChat}
                 >
                   Quero falar com um especialista
                   <ArrowRight className="w-5 h-5" />
@@ -740,7 +739,6 @@ export default function Home() {
       </main>
 
       <Footer />
-      <ChatWidget />
     </div>
   );
 }

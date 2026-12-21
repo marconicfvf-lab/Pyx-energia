@@ -52,7 +52,8 @@ export function Calculator() {
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [billFile, setBillFile] = useState<File | null>(null);
   const [formError, setFormError] = useState("");
-  const createLead = useCreateLead();
+  // keepalive: o registro segue mesmo quando o WhatsApp abre e o app troca de tela.
+  const createLead = useCreateLead({ request: { keepalive: true } });
 
   // Monthly and annual come from the same quote and update in the same render.
   // A deferred counter on only the monthly figure restarts on every keystroke
@@ -76,8 +77,13 @@ export function Calculator() {
 
   const handleWhatsApp = () => {
     setFormError("");
-    if (!name.trim() || !phone.trim() || !city.trim()) {
-      setFormError("Preencha seus dados para receber a simulação pelo WhatsApp.");
+    if (name.trim().length < 2 || city.trim().length < 2) {
+      setFormError("Preencha nome e cidade para receber a simulação pelo WhatsApp.");
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 11 || Number(phoneDigits.slice(0, 2)) < 11) {
+      setFormError("Confira o WhatsApp: informe DDD + número, ex.: (81) 99999-9999.");
       return;
     }
     if (!isCoveredState(state)) {
@@ -92,7 +98,7 @@ export function Calculator() {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.${billFile ? " Vou anexar aqui na conversa a foto/PDF da minha conta de luz." : ""}`;
+    const text = `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.${billFile ? " Vou anexar aqui na conversa a foto/PDF da minha conta de luz." : ""}`;
     createLead.mutate(
       {
         data: {
@@ -111,13 +117,16 @@ export function Calculator() {
         },
       },
       {
-        onSuccess: () => {
-          trackLead("calculator", bill);
-          openWhatsApp("calculator", text);
-        },
-        onError: () => setFormError("Não foi possível registrar seus dados. Tente novamente."),
+        // O registro no CRM é em segundo plano: se a API demorar ou falhar,
+        // o cliente (com os dados e a conta na mão) não fica travado — os
+        // dados vão também no texto do WhatsApp.
+        onError: (error) => console.error("Falha ao registrar lead do simulador", error),
       },
     );
+    trackLead("calculator", bill);
+    // Abrir no clique (gesto do usuário): abrir depois da resposta da API
+    // é bloqueado como pop-up no celular.
+    openWhatsApp("calculator", text);
   };
 
   return (
@@ -343,8 +352,8 @@ export function Calculator() {
           {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}
         </div>
 
-        <Button onClick={handleWhatsApp} disabled={createLead.isPending} size="lg" className="w-full gap-2 text-lg h-14 rounded-full glow-button">
-          {createLead.isPending ? "Registrando..." : "Quero economizar agora"}
+        <Button onClick={handleWhatsApp} size="lg" className="w-full gap-2 text-lg h-14 rounded-full glow-button">
+          Quero economizar agora
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">

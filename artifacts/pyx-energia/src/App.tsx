@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { ConsentBanner } from "@/components/ConsentBanner";
+import { ChatWidget } from "@/components/ChatWidget";
 import { trackPageView } from "@/lib/tracking";
 import { Route, Switch, useLocation, Router as WouterRouter } from "wouter";
 import { useBrowserLocation } from "wouter/use-browser-location";
@@ -82,12 +83,20 @@ function PageTracker() {
   return null;
 }
 
+/** Triagem do PYX em toda página pública (não no painel/login). */
+function PublicChatWidget() {
+  const [location] = useLocation();
+  if (location.startsWith("/painel") || location.startsWith("/sign-in") || location.startsWith("/sign-up")) return null;
+  return <ChatWidget />;
+}
+
 function App() {
   return (
     <WouterRouter base={basePath} hook={useCleanLocation}>
       <QueryClientProvider client={queryClient}>
         <Routes />
         <PageTracker />
+        <PublicChatWidget />
         <ConsentBanner />
         <Toaster />
       </QueryClientProvider>

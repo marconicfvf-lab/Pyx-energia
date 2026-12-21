@@ -1,7 +1,7 @@
 import { Facebook, Instagram, ShieldCheck, Zap } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { trackWhatsAppClick } from "@/lib/tracking";
-import { whatsappUrl } from "@/lib/whatsapp";
+import { openPyxChat, whatsappUrl } from "@/lib/whatsapp";
 
 export function Footer() {
   return (
@@ -72,16 +72,14 @@ export function Footer() {
             <p className="text-sm text-muted-foreground mb-6">
               Descubra o quanto você pode economizar.
             </p>
-            <a 
-              href={whatsappUrl("Olá! Gostaria de saber como reduzir minha conta de luz com a PYX.")}
-              onClick={() => trackWhatsAppClick("footer-cta")}
-              target="_blank" 
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={openPyxChat}
               className="inline-flex items-center justify-center whitespace-nowrap rounded-full text-sm font-medium transition-colors focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 gap-2 w-full"
             >
               <Zap className="h-4 w-4" />
               Falar com Especialista
-            </a>
+            </button>
           </div>
         </div>
 
