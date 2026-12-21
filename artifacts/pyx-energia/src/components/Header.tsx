@@ -135,7 +135,7 @@ export function Header() {
       {/* Mobile Nav */}
       <div
         className={`fixed inset-0 bg-background z-40 transition-transform duration-300 ease-in-out ${
-          isMobileMenuOpen ? "translate-x-0" : "translate-x-full"
+          isMobileMenuOpen ? "visible translate-x-0 pointer-events-auto" : "invisible translate-x-full pointer-events-none"
         } xl:hidden flex flex-col overflow-y-auto`}
       >
         <div className="pointer-events-none fixed inset-0 pyx-grid opacity-60" />
