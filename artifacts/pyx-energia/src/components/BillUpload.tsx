@@ -28,12 +28,12 @@ export function BillUpload({ onChange }: { onChange?: (file: File | null) => voi
   return (
     <div>
       <input ref={inputRef} type="file" accept="image/*,application/pdf" className="hidden"
-        aria-label="Anexar foto ou PDF da conta de luz" onChange={(e) => pick(e.target.files?.[0])} />
+        aria-label="Anexar última conta (opcional agora)" onChange={(e) => pick(e.target.files?.[0])} />
       {!file ? (
         <button type="button" onClick={() => inputRef.current?.click()}
           className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5 px-4 py-4 text-sm font-semibold text-foreground hover:border-primary hover:bg-primary/10">
           <Paperclip className="h-5 w-5 text-primary" />
-          Anexar foto ou PDF da conta de luz
+          Anexar última conta (opcional agora)
         </button>
       ) : (
         <div className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-3 py-2.5">
@@ -49,7 +49,7 @@ export function BillUpload({ onChange }: { onChange?: (file: File | null) => voi
           </button>
         </div>
       )}
-      <p className="mt-1.5 text-xs text-muted-foreground">Foto da conta ou PDF da distribuidora. Opcional, mas acelera sua proposta.</p>
+      <p className="mt-1.5 text-xs text-muted-foreground">Agora é opcional. Para receber a proposta, enviar a foto/PDF da última conta no WhatsApp é obrigatório.</p>
       {error && <p className="mt-1 text-xs font-medium text-destructive">{error}</p>}
     </div>
   );

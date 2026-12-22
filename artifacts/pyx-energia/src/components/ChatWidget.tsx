@@ -68,7 +68,7 @@ export function ChatWidget() {
     `${decisor === "sim" ? "sou quem decide" : "a decisão envolve outra pessoa"}, ` +
     `quero começar ${prazo === "agora" ? "o quanto antes" : prazo === "mes" ? "neste mês" : "mais para frente"}. ` +
     (uf ? `Distribuidora: ${DISTRIBUIDORA_POR_UF[uf]}. ` : "") +
-    `Pode me mandar a simulação?${billFile ? " Vou anexar aqui na conversa a foto/PDF da minha conta de luz." : ""}`;
+    `Pode me mandar a proposta? Sei que para a proposta preciso enviar aqui a foto/PDF da minha última conta de luz.`;
 
   const ordem: Step[] = ["nome", "cidade", "tipo", "conta", "decisor", "prazo", "fim"];
   const todasRespostas = [nome, cidade && uf ? `${cidade} (${uf})` : cidade, tipo, valor ? `R$ ${valor}` : "", decisor === "sim" ? "Eu decido" : decisor ? "Outra pessoa decide" : "", prazo === "agora" ? "O quanto antes" : prazo === "mes" ? "Neste mês" : prazo ? "Só pesquisando" : ""];
@@ -78,7 +78,7 @@ export function ChatWidget() {
     nome: "Oi, eu sou o PYX, da PYX Energia. Em 30 segundos eu vejo se você já entra economizando. Como é seu nome?",
     cidade: `Prazer, ${nome.split(" ")[0]}! Você está em qual cidade e estado?`,
     tipo: "É para sua casa ou para sua empresa?",
-    conta: "Quanto vem, em média, sua conta de luz por mês? Se forem várias unidades, soma tudo.",
+    conta: "Quanto você acha que paga, em média, de conta de luz por mês? Não precisa anexar nada agora. Se forem várias unidades, soma tudo.",
     decisor: "Você é quem decide sobre a conta, ou outra pessoa decide junto?",
     prazo: "Se a economia fizer sentido, quando você quer começar?",
   };
@@ -169,7 +169,7 @@ export function ChatWidget() {
               <>
                 <p className="max-w-[90%] rounded-2xl rounded-bl-sm bg-white/[0.07] px-3 py-2.5 text-sm text-white">
                   {quente
-                    ? `${nome.split(" ")[0]}, você já entra no perfil de economia da PYX. Vou te passar para o WhatsApp com tudo resumido, para a simulação sair sem você repetir nada.`
+                    ? `${nome.split(" ")[0]}, você já entra no perfil de economia da PYX. Vou te passar para o WhatsApp com tudo resumido. Para a proposta, é obrigatório enviar lá a foto/PDF da sua última conta.`
                     : morno
                       ? `${nome.split(" ")[0]}, sua conta tem perfil para economizar. Quando a decisão estiver na sua mão, chama no WhatsApp que a simulação sai na hora — já deixo o resumo pronto.`
                       : uf === "BA"
