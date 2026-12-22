@@ -57,7 +57,7 @@ export const TIERS: {
 }[] = [
   { label: "Até 10.000 kWh/mês", percent: "20%", range: "Fora da Bahia: conta a partir de R$ 450. Na Bahia: somente via Altis, a partir de 1.000 kWh/mês.", note: "Para casas, lojas, comércios e clínicas. No Ceará, 25% de 5.000 a 10.000 kWh/mês." },
   { label: "10.000 a 20.000 kWh/mês", percent: "30%", range: "Consumo de 10.000 a 20.000 kWh/mês", note: "Para redes e empresas com várias unidades, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis." },
-  { label: "Acima de 20.000 kWh/mês", percent: "32%", range: "Consumo acima de 20.000 kWh/mês", note: "A maior economia, para quem soma contas altas, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis.", highlight: true },
+  { label: "Acima de 20.000 kWh/mês", percent: "Até 35%*", range: "Consumo acima de 20.000 kWh/mês", note: "*Em condições especiais, conforme análise da fatura e condições da proposta. Faixa padrão de 32% para quem soma contas altas, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis.", highlight: true },
 ];
 
 /** Texto já publicado na home e no simulador, reunido para as páginas locais. */

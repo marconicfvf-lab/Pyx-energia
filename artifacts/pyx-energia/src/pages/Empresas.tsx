@@ -277,7 +277,7 @@ export default function Empresas() {
                   Quanto sua empresa pode economizar
                 </h2>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Desconto sobre a energia compensada; as faixas de 30% e 32% valem em Pernambuco e Ceará e, na Bahia, somente via parceiro Altis (a partir de 1.000 kWh/mês). Onde a usina parceira passa de 1 MW, o ICMS dessa energia aparece separado na fatura da distribuidora.
+                  Desconto de até 35% em condições especiais, conforme análise da fatura e condições da proposta, sobre a energia compensada; nas faixas padrão, 30% e 32% valem em Pernambuco e Ceará e, na Bahia, somente via parceiro Altis (a partir de 1.000 kWh/mês). Onde a usina parceira passa de 1 MW, o ICMS dessa energia aparece separado na fatura da distribuidora.
                 </p>
               </div>
               <div className="space-y-3 md:hidden">
@@ -339,7 +339,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3): fora da Bahia, 20% a partir de R$ 450 até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima disso. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3): fora da Bahia, 20% a partir de R$ 450 até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima disso. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>
