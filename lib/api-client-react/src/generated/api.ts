@@ -1113,7 +1113,7 @@ export const getWhatsappWebhookUrl = (params?: WhatsappWebhookParams,) => {
 }
 
 /**
- * Called by Evolution API or Meta Cloud API. Protected by the WHATSAPP_WEBHOOK_TOKEN query token.
+ * Called by Zapster API, Evolution API or Meta Cloud API. Protected by the WHATSAPP_WEBHOOK_TOKEN query token.
  * @summary Receive inbound WhatsApp messages
  */
 export const whatsappWebhook = async (whatsappWebhookPayload: WhatsappWebhookPayload,

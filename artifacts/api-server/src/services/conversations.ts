@@ -265,6 +265,25 @@ function guessDocumentKind(media: InboundMediaInput): "fatura" | "documento" | "
   return "outro";
 }
 
+/**
+ * Providers redeliver a webhook when the first attempt fails or times out
+ * (Zapster: up to 5 times, each with a new event id). The message id is the
+ * stable part, so an inbound message already stored under it is a repeat.
+ */
+export async function isInboundAlreadyRecorded(providerMessageId: string): Promise<boolean> {
+  const [known] = await db
+    .select({ id: messagesTable.id })
+    .from(messagesTable)
+    .where(
+      and(
+        eq(messagesTable.providerMessageId, providerMessageId),
+        eq(messagesTable.direction, "entrada"),
+      ),
+    )
+    .limit(1);
+  return Boolean(known);
+}
+
 export async function handleInbound(input: {
   channel: "whatsapp" | "site";
   contactKey: string;

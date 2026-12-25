@@ -63,6 +63,8 @@ export function ChatWidget() {
   const quente = valor >= contaMinima && decisor === "sim" && prazo !== "depois";
   const morno = valor >= contaMinima && !quente;
 
+  // O robô do WhatsApp lê este texto (api-server/src/services/siteSummary.ts):
+  // ao mudar as frases, mude lá também.
   const resumo =
     `Olá! Sou ${nome || "lead do site"}, de ${cidade || "cidade não informada"}. ` +
     `Falei com o PYX no site: ${tipo || "perfil não informado"}, conta média de R$ ${valor || conta}, ` +

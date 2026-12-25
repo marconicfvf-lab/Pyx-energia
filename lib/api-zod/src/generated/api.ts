@@ -424,7 +424,7 @@ export const SendChatMessageResponse = zod.object({
 
 
 /**
- * Called by Evolution API or Meta Cloud API. Protected by the WHATSAPP_WEBHOOK_TOKEN query token.
+ * Called by Zapster API, Evolution API or Meta Cloud API. Protected by the WHATSAPP_WEBHOOK_TOKEN query token.
  * @summary Receive inbound WhatsApp messages
  */
 export const WhatsappWebhookQueryParams = zod.object({
