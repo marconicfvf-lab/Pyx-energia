@@ -70,8 +70,10 @@ passo 3 de novo religa.
 No número oficial (Meta):
 
 - Texto livre só é entregue até 24 horas depois da última mensagem do cliente.
-  Fora disso a Meta exige um modelo aprovado, que o App PYX ainda não envia:
-  campanhas e retomadas por este provedor não chegam.
+  Fora disso a Meta exige um modelo aprovado, que o App PYX ainda não envia.
+  Vale também para o alerta de lead grande e para mensagens pelo painel.
+- Campanhas ficam desligadas com `WHATSAPP_PROVIDER=zapster`: nem o agendador
+  nem o painel disparam em massa. Os contatos continuam pendentes.
 - Quem oculta o telefone chega só com um código da Meta. O app não responde
   esses contatos e deixa um aviso no log.
 - Só um robô por número: antes de ligar, confira com `... run zapster instancia`

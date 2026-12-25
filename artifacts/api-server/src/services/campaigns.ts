@@ -13,6 +13,7 @@ import {
 import { getOrCreateConversation, recordMessage } from "./conversations";
 import { normalizePhone } from "./phone";
 import { sendWhatsApp } from "./whatsapp";
+import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
 const TIME_ZONE = "America/Recife";
@@ -188,6 +189,11 @@ export async function dispatchNext(campaign: Campaign): Promise<DispatchOutcome>
   const base: DispatchOutcome = { sent: 0, skipped: 0, remaining, reason: null };
 
   if (campaign.status !== "ativa") return { ...base, reason: "Campanha não está ativa" };
+  // Zapster só responde quem escreve. Sem esta trava, ligar o provedor faria o
+  // agendador disparar as campanhas ativas por conta própria.
+  if (env.whatsappProvider === "zapster") {
+    return { ...base, reason: "Campanhas desligadas no provedor Zapster: só responde quem escreve" };
+  }
   if (remaining === 0) {
     await db
       .update(campaignsTable)
