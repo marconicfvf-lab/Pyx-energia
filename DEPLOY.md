@@ -56,8 +56,9 @@ painel, o robô sai da conversa sozinho.
    pnpm --filter @workspace/scripts run zapster webhook "https://pyxenergia.com/api/webhooks/whatsapp?token=SEU_TOKEN"
    ```
 
-   O comando usa sempre o nome `integracao-agente-ia`: se o webhook já existe,
-   ele troca o endereço em vez de criar outro. Assina `message.received` e
+   O comando usa sempre o nome `app-pyx`: se o webhook já existe, ele troca o
+   endereço em vez de criar outro. Não mexa no webhook `integracao-agente-ia`:
+   ele é da mesma conta e atende também a Fogo Zero. Assina `message.received` e
    `message.sent`; o segundo mostra no painel o que se digita no celular. No
    número oficial isso depende da Coexistência da Meta estar ativa.
 4. Confira com `pnpm --filter @workspace/scripts run zapster instancia` e mande
