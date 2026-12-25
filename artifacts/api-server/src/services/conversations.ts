@@ -14,6 +14,7 @@ import {
   type Message,
 } from "@workspace/db";
 import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
+import { billDiffers, billQuestion, chosenBill, pendingBill, readBillTotal } from "./billTotal";
 import { flagHighValueLead } from "./highValue";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
@@ -225,6 +226,62 @@ async function scheduleFollowUp(leadId: number, title: string, hours: number): P
   await db.insert(followUpTasksTable).values({ leadId, title, dueAt });
   await db.update(leadsTable).set({ nextFollowUpAt: dueAt }).where(eq(leadsTable.id, leadId));
 }
+
+/** Sends the simulation PDF; approving it is what triggers the contract. */
+async function sendSimulation(lead: Lead, phone: string, conversationId: number): Promise<boolean> {
+  if (!lead.averageBill) return false;
+  try {
+    const pdf = await buildSimulationPdf({
+      leadId: lead.id,
+      name: lead.name,
+      city: lead.city,
+      averageBill: lead.averageBill,
+      customerType: lead.customerType,
+      contractYears: lead.contractYears,
+      state: lead.state,
+    });
+    const reference = simulationReference(lead.id);
+    const docSent = await sendWhatsAppDocument(phone, {
+      content: pdf,
+      mimeType: "application/pdf",
+      fileName: "simulacao-" + reference + ".pdf",
+      caption: "Sua simulação de economia · ref. " + reference,
+    });
+    if (!docSent.ok) {
+      logger.error({ phone, error: docSent.error }, "Falha ao enviar PDF da simulação");
+      return false;
+    }
+    // Record the bot's document so the provider echo is recognized as
+    // an agent message instead of a human one (which would mute PYX).
+    await recordMessage(conversationId, "saida", "[PDF] Simulação de economia · ref. " + reference, {
+      fromAgent: true,
+      ...(docSent.providerMessageId ? { providerMessageId: docSent.providerMessageId } : {}),
+    });
+    return true;
+  } catch (error) {
+    logger.error({ err: error }, "Falha ao gerar PDF da simulação");
+    return false;
+  }
+}
+
+/** Stores the bill value the simulation and the contract are based on. */
+async function setAverageBill(lead: Lead, averageBill: number): Promise<void> {
+  const savings = estimateSavings(averageBill, lead.state);
+  const [updated] = await db
+    .update(leadsTable)
+    .set({
+      averageBill,
+      estimatedMonthlySavings: savings.monthly,
+      estimatedAnnualSavings: savings.annual,
+    })
+    .where(eq(leadsTable.id, lead.id))
+    .returning();
+  lead.averageBill = averageBill;
+  await flagHighValueLead(updated ?? lead);
+}
+
+const SIMULATION_SENT_REPLY =
+  "Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, você recebe o contrato e o termo de adesão para assinar. Se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa).";
 
 /** Opens its own task even when the bot already has a generic one pending. */
 async function flagMediumVoltage(leadId: number): Promise<void> {
@@ -455,12 +512,14 @@ export async function handleInbound(input: {
     const media = input.media;
     const kind = guessDocumentKind(media);
     let stored = false;
+    const pdfText = media.content ? await readPdfText(media.content, media.mimeType) : "";
     const mediumVoltage =
       media.content !== null &&
       kind !== "documento" &&
-      isMediumVoltageBill(await readPdfText(media.content, media.mimeType));
+      isMediumVoltageBill(pdfText);
     // Once a person owns the conversation the bot sends nothing on its own.
     const botActive = conversation.botEnabled && conversation.status !== "humano";
+    let question: ReturnType<typeof billQuestion> | undefined;
     if (media.content) {
       await db.insert(leadDocumentsTable).values({
         leadId: lead.id,
@@ -482,37 +541,13 @@ export async function handleInbound(input: {
         await advanceStage(lead, "fatura");
         // With the fatura in hand the client gets the small simulation PDF:
         // approving it is the green light for the contract and the term.
-        if (input.channel === "whatsapp" && phone && lead.averageBill && botActive && !mediumVoltage) {
-          try {
-            const pdf = await buildSimulationPdf({
-              leadId: lead.id,
-              name: lead.name,
-              city: lead.city,
-              averageBill: lead.averageBill,
-              customerType: lead.customerType,
-              contractYears: lead.contractYears,
-              state: lead.state,
-            });
-            const reference = simulationReference(lead.id);
-            const docSent = await sendWhatsAppDocument(phone, {
-              content: pdf,
-              mimeType: "application/pdf",
-              fileName: "simulacao-" + reference + ".pdf",
-              caption: "Sua simulação de economia · ref. " + reference,
-            });
-            if (!docSent.ok) logger.error({ phone, error: docSent.error }, "Falha ao enviar PDF da simulação");
-            pdfSent = docSent.ok;
-            if (docSent.ok) {
-              // Record the bot's document so the provider echo is recognized as
-              // an agent message instead of a human one (which would mute PYX).
-              await recordMessage(conversation.id, "saida", "[PDF] Simulação de economia · ref. " + reference, {
-                fromAgent: true,
-                ...(docSent.providerMessageId ? { providerMessageId: docSent.providerMessageId } : {}),
-              });
-            }
-          } catch (error) {
-            logger.error({ err: error }, "Falha ao gerar PDF da simulação");
-          }
+        const total = mediumVoltage ? undefined : readBillTotal(pdfText);
+        if (botActive && total && !lead.averageBill) await setAverageBill(lead, total);
+        if (botActive && total && lead.averageBill && billDiffers(total, lead.averageBill)) {
+          // The simulation and the contract follow this value: the customer decides it.
+          question = billQuestion(total, Math.round(lead.averageBill));
+        } else if (input.channel === "whatsapp" && phone && lead.averageBill && botActive && !mediumVoltage) {
+          pdfSent = await sendSimulation(lead, phone, conversation.id);
         }
       }
       // The team needs to know a file arrived: the fatura analysis and the
@@ -540,11 +575,13 @@ export async function handleInbound(input: {
     }
     const reply = mediumVoltage
       ? MEDIUM_VOLTAGE_BILL_REPLY
+      : question
+      ? question.sent
       : !stored
       ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
       : kind === "fatura"
         ? pdfSent
-          ? "Fatura recebida! Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, você recebe o contrato e o termo de adesão para assinar. Se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
+          ? "Fatura recebida! " + SIMULATION_SENT_REPLY
           : "Fatura recebida, obrigado! Para eu montar a simulação certinha, me confirma o valor médio da sua conta de luz. E se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
         : "Documento recebido, obrigado! Se ainda não mandou, me envia também a foto da última fatura de energia para eu montar a simulação real da sua conta.";
     let mediaProviderMessageId: string | undefined;
@@ -553,7 +590,7 @@ export async function handleInbound(input: {
       if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
       mediaProviderMessageId = sent.providerMessageId;
     }
-    await recordMessage(conversation.id, "saida", reply, {
+    await recordMessage(conversation.id, "saida", question?.stored ?? reply, {
       fromAgent: true,
       ...(mediaProviderMessageId ? { providerMessageId: mediaProviderMessageId } : {}),
     });
@@ -568,6 +605,30 @@ export async function handleInbound(input: {
 
   const history = await loadHistory(conversation.id);
   history.pop();
+
+  // Before anything that reads "ok"/"sim" as an approval: here it only settles
+  // which bill value the simulation uses.
+  const pending = lead && phone && input.channel === "whatsapp" ? pendingBill(history) : undefined;
+  const chosen = pending ? chosenBill(input.text, pending) : undefined;
+  if (lead && phone && chosen) {
+    await setAverageBill(lead, chosen);
+    await db.insert(activitiesTable).values({
+      leadId: lead.id,
+      type: "whatsapp",
+      content: `Valor da conta confirmado pelo cliente para a simulação: R$ ${chosen}.`,
+    });
+    const sentPdf = await sendSimulation(lead, phone, conversation.id);
+    const reply = sentPdf
+      ? "Combinado! " + SIMULATION_SENT_REPLY
+      : "Combinado, anotei o valor! Já estou preparando a sua simulação e te mando por aqui.";
+    const sent = await sendWhatsApp(phone, reply);
+    if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
+    await recordMessage(conversation.id, "saida", reply, {
+      fromAgent: true,
+      ...(sent.providerMessageId ? { providerMessageId: sent.providerMessageId } : {}),
+    });
+    return { conversation, reply, handoff: false, leadId: lead.id };
+  }
 
 async function sendContractAndTermo(params: {
   lead: Lead;
@@ -622,6 +683,8 @@ async function sendContractAndTermo(params: {
     phone &&
     input.channel === "whatsapp" &&
     lead.averageBill &&
+    // No contract while the customer has not settled the bill value.
+    !pending &&
     history.some((m) => m.role === "agente" && (m.text.includes("[ESCOLHA-USINA]") || m.text.includes("[CONFIRMA-PLANO]"))) &&
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
   ) {
@@ -680,6 +743,7 @@ async function sendContractAndTermo(params: {
     lead.averageBill &&
     /^\s*(ok+[!.]?|aprovo[u]?[!.]?|aprovad[oa][!.]?|aceito[!.]?|concordo[!.]?|pode mandar|fechado[!.]?|autorizo|quero sim)/i.test(input.text.trim()) &&
     !/n[ãa]o|discord|recus|cancel/i.test(input.text) &&
+    !pending &&
     history.some((m) => m.role === "agente" && m.text.includes("[PDF] Simulação")) &&
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
   ) {
