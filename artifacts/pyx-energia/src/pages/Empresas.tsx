@@ -4,13 +4,11 @@ import { BrazilState, LeadSegment, useCreateLead } from "@workspace/api-client-r
 import { Footer } from "@/components/Footer";
 import { BrandLogo } from "@/components/BrandLogo";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
-import { discountPercentForBill, estimateMonthlySavings } from "@/lib/pricing";
+import { discountPercentForBill, estimateMonthlySavings, formatCurrency as formatBRL, minBillForState } from "@/lib/pricing";
 import { pages, usePageMeta } from "@/lib/seo";
 import { trackLead, trackWhatsAppClick, withAttribution } from "@/lib/tracking";
-import { whatsappUrl } from "@/lib/whatsapp";
+import { openPyxChat, whatsappUrl } from "@/lib/whatsapp";
 
-const WHATSAPP_MESSAGE =
-  "Olá! Sou gestor de uma empresa e quero uma proposta para contas de energia acima de R$ 5 mil.";
 const CONSENT_TEXT =
   "Autorizo a PYX Energia a tratar meus dados para contato comercial e simulação de economia, conforme a LGPD.";
 const SEGMENTS: Array<{ value: LeadSegment; label: string }> = [
@@ -71,7 +69,7 @@ function formatCurrency(value: number): string {
 
 export default function Empresas() {
   usePageMeta(pages.empresas);
-  const createLead = useCreateLead();
+  const createLead = useCreateLead({ request: { keepalive: true } });
   const [name, setName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [company, setCompany] = useState("");
@@ -108,8 +106,13 @@ export default function Empresas() {
 
     const averageBill = Number(bill);
     const parsedUnitCount = unitCount.trim() ? Number(unitCount) : undefined;
-    if (!Number.isFinite(averageBill) || averageBill < 500) {
-      setFormError("Informe o valor total das contas, a partir de R$ 500 por mês.");
+    const stateMinBill = minBillForState(state);
+    if (!Number.isFinite(averageBill) || averageBill < stateMinBill) {
+      setFormError(
+        state === "BA"
+          ? `Na Bahia, o atendimento é somente via parceiro Altis, para contas a partir de 1.000 kWh/mês (cerca de ${formatBRL(stateMinBill)} por mês). Abaixo disso não há oferta.`
+          : "Informe o valor total das contas, a partir de R$ 450 por mês.",
+      );
       return;
     }
     if (
@@ -128,7 +131,7 @@ export default function Empresas() {
       return;
     }
 
-    const monthlySavings = estimateMonthlySavings(averageBill);
+    const monthlySavings = estimateMonthlySavings(averageBill, undefined, state);
     const searchParams = new URLSearchParams(window.location.search);
     const campaign = searchParams.get("utm_campaign");
     const source = searchParams.get("utm_source");
@@ -171,16 +174,14 @@ export default function Empresas() {
           <a href="/" aria-label="PYX Energia — página inicial">
             <BrandLogo height={48} priority className="h-12 w-auto" />
           </a>
-          <a
-            href={whatsappUrl(WHATSAPP_MESSAGE)}
-            onClick={() => trackWhatsAppClick("empresas")}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            onClick={openPyxChat}
             className="inline-flex h-10 items-center gap-2 rounded-full border border-primary/30 px-4 text-sm font-medium text-foreground transition-colors hover:bg-primary/10"
           >
             <MessageCircle className="h-4 w-4 text-primary" />
-            Falar no WhatsApp
-          </a>
+            Falar com especialista
+          </button>
         </div>
       </header>
 
@@ -194,7 +195,7 @@ export default function Empresas() {
               </p>
               <h1 className="mb-6 font-display text-4xl font-light tracking-tight md:text-6xl">
                 Conta de luz acima de {"R$\u00a05\u00a0mil"}? Sua empresa pode economizar até{" "}
-                <span className="text-primary text-glow">32%*.</span>
+                <span className="text-primary text-glow">35%*.</span>
               </h1>
               <p className="max-w-3xl text-lg leading-relaxed text-muted-foreground md:text-xl">
                 Para redes de farmácias, clínicas, supermercados e mercadinhos com contas em baixa
@@ -202,7 +203,7 @@ export default function Empresas() {
                 direto com um especialista.
               </p>
               <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                *Desconto de até 32% para contas de baixa tensão (B3) acima de 20.000 kWh/mês (30% de 10.000 a 20.000 kWh/mês), em conta única ou
+                *Desconto de até 35% em condições especiais, conforme análise da fatura e condições da proposta. Nas faixas padrão, 32% para contas de baixa tensão (B3) acima de 20.000 kWh/mês (30% de 10.000 a 20.000 kWh/mês) em Pernambuco e Ceará; na Bahia, somente via parceiro Altis, a partir de 1.000 kWh/mês. Em conta única ou
                 somando as contas de filiais, negócios ou imóveis do mesmo cliente.
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -212,16 +213,14 @@ export default function Empresas() {
                 >
                   Quero uma proposta <ArrowRight className="h-4 w-4" />
                 </a>
-                <a
-                  href={whatsappUrl(WHATSAPP_MESSAGE)}
-            onClick={() => trackWhatsAppClick("empresas")}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={openPyxChat}
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 px-7 font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5"
                 >
                   <MessageCircle className="h-4 w-4 text-primary" />
-                  Falar no WhatsApp
-                </a>
+                  Falar com especialista
+                </button>
               </div>
               <p className="mt-5 text-sm text-muted-foreground">
                 Prefere e-mail? Envie as contas de luz para{" "}
@@ -278,7 +277,7 @@ export default function Empresas() {
                   Quanto sua empresa pode economizar
                 </h2>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Desconto sobre a energia compensada, igual em todos os estados. Onde a usina parceira passa de 1 MW, o ICMS dessa energia aparece separado na fatura da distribuidora.
+                  Desconto de até 35% em condições especiais, conforme análise da fatura e condições da proposta, sobre a energia compensada; nas faixas padrão, 30% e 32% valem em Pernambuco e Ceará e, na Bahia, somente via parceiro Altis (a partir de 1.000 kWh/mês). Onde a usina parceira passa de 1 MW, o ICMS dessa energia aparece separado na fatura da distribuidora.
                 </p>
               </div>
               <div className="space-y-3 md:hidden">
@@ -340,7 +339,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3), com desconto pelo valor da conta: 20% até 10.000 kWh/mês em todos os estados e, em Pernambuco, Ceará e Bahia, 30% até 20.000 kWh/mês e 32% acima disso (no Ceará, 25% de 5.000 a 10.000 kWh/mês), contrato de 2 anos. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3): fora da Bahia, 20% a partir de R$ 450 até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima disso. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>
@@ -506,7 +505,7 @@ export default function Empresas() {
                         <input
                           required
                           type="number"
-                          min={500}
+                          min={minBillForState(state)}
                           step="any"
                           value={bill}
                           onChange={(event) => setBill(event.target.value)}
@@ -555,16 +554,6 @@ export default function Empresas() {
       </main>
 
       <Footer />
-      <a
-        href={whatsappUrl(WHATSAPP_MESSAGE)}
-            onClick={() => trackWhatsAppClick("empresas")}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Falar com a PYX pelo WhatsApp"
-        className="fixed bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-105"
-      >
-        <Zap className="h-5 w-5" />
-      </a>
     </div>
   );
 }

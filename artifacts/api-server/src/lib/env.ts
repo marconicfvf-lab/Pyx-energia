@@ -2,7 +2,8 @@ function str(name: string, fallback = ""): string {
   return process.env[name]?.trim() || fallback;
 }
 
-const salesWhatsapp = str("PYX_SALES_WHATSAPP", "5581988358272");
+// Número oficial da PYX; ignora variável antiga apontando para a Fogo Zero.
+const salesWhatsapp = "5581994080326";
 
 export const env = {
   /** "evolution" | "cloud" | "log" (log only records, never sends). */

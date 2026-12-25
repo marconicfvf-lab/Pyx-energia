@@ -14,7 +14,7 @@ export function ConsentBanner() {
     <div
       role="dialog"
       aria-label="Aviso de cookies"
-      className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-3xl rounded-2xl border border-white/10 bg-black/90 p-4 text-sm text-muted-foreground shadow-2xl backdrop-blur md:flex md:items-center md:gap-4"
+      className="fixed inset-x-3 bottom-24 z-[60] xl:bottom-3 mx-auto max-w-3xl rounded-2xl border border-white/10 bg-black/90 p-4 text-sm text-muted-foreground shadow-2xl backdrop-blur md:flex md:items-center md:gap-4"
     >
       <p className="mb-3 md:mb-0 md:flex-1">
         Usamos cookies para medir a audiência e melhorar nossos anúncios. Veja a{" "}

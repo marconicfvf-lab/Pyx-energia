@@ -13,11 +13,9 @@ import { Footer } from "@/components/Footer";
 import { BrandLogo } from "@/components/BrandLogo";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
 import { pages, usePageMeta } from "@/lib/seo";
-import { trackPartnerSignup, trackWhatsAppClick, withAttribution } from "@/lib/tracking";
-import { whatsappUrl } from "@/lib/whatsapp";
+import { trackPartnerSignup, withAttribution } from "@/lib/tracking";
 import { PARTNER_PROGRAMS, PARTNER_RULES, type PartnerProgram } from "@/lib/partners";
 
-const WHATSAPP_MESSAGE = "Olá! Quero saber mais sobre o Programa de Parceiros da PYX.";
 const CONSENT_TEXT =
   "Autorizo a PYX Energia a tratar meus dados para contato sobre o Programa de Parceiros, conforme a LGPD.";
 const AGENT_ROLES = [
@@ -46,7 +44,7 @@ function getInitialProgram(): PartnerProgram {
 
 export default function Parceiros() {
   usePageMeta(pages.parceiros);
-  const createLead = useCreateLead();
+  const createLead = useCreateLead({ request: { keepalive: true } });
   const [program, setProgram] = useState<PartnerProgram>(getInitialProgram);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -134,14 +132,11 @@ export default function Parceiros() {
             <BrandLogo height={48} priority className="h-12 w-auto" />
           </a>
           <a
-            href={whatsappUrl(WHATSAPP_MESSAGE)}
-            onClick={() => trackWhatsAppClick("parceiros")}
-            target="_blank"
-            rel="noreferrer"
+            href="#cadastro"
             className="inline-flex h-10 items-center gap-2 rounded-full border border-primary/30 px-4 text-sm font-medium text-foreground transition-colors hover:bg-primary/10"
           >
             <MessageCircle className="h-4 w-4 text-primary" />
-            Falar no WhatsApp
+            Quero me cadastrar
           </a>
         </div>
       </header>
@@ -437,16 +432,6 @@ export default function Parceiros() {
       </main>
 
       <Footer />
-      <a
-        href={whatsappUrl(WHATSAPP_MESSAGE)}
-        onClick={() => trackWhatsAppClick("parceiros")}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Falar com a PYX pelo WhatsApp"
-        className="fixed bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-105"
-      >
-        <Zap className="h-5 w-5" />
-      </a>
     </div>
   );
 }

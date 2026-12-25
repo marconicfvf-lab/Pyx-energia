@@ -18,11 +18,11 @@ export function isCoveredState(value: string): value is CoveredState {
 }
 
 export const COVERAGE_SUMMARY =
-  "Alagoas, Bahia, Ceará, Pará, Pernambuco, Piauí e Rio Grande do Norte";
+  "Alagoas, Bahia (somente via parceiro Altis, a partir de 1.000 kWh/mês), Ceará, Pará, Pernambuco, Piauí e Rio Grande do Norte";
 
 export const COVERAGE = [
   { uf: "AL", state: "Alagoas", distributor: "Equatorial Alagoas" },
-  { uf: "BA", state: "Bahia", distributor: "Neoenergia Coelba" },
+  { uf: "BA", state: "Bahia", distributor: "Neoenergia Coelba — somente via parceiro Altis, a partir de 1.000 kWh/mês" },
   { uf: "CE", state: "Ceará", distributor: "Enel Ceará" },
   { uf: "PA", state: "Pará", distributor: "Equatorial Pará" },
   { uf: "PE", state: "Pernambuco", distributor: "Neoenergia Pernambuco" },
@@ -34,7 +34,7 @@ export const STEPS = [
   {
     step: "01",
     title: "Assinatura digital",
-    desc: "Analisamos sua conta atual (a partir de R$ 450) e criamos uma proposta personalizada. Quanto maior a conta, maior o desconto. A assinatura é feita online, com as nossas usinas parceiras.",
+    desc: "Analisamos sua conta atual (a partir de R$ 450; na Bahia, somente via parceiro Altis, a partir de 1.000 kWh/mês) e criamos uma proposta personalizada. Quanto maior a conta, maior o desconto. A assinatura é feita online, com as nossas usinas parceiras.",
   },
   {
     step: "02",
@@ -44,7 +44,7 @@ export const STEPS = [
   {
     step: "03",
     title: "Economia no caixa",
-    desc: "Você passa a receber duas faturas unificadas na mesma plataforma, e o desconto vai de 20% a 32%, conforme o valor da conta, e incide sobre a energia compensada.",
+    desc: "Você passa a receber duas faturas unificadas na mesma plataforma, e o desconto pode chegar a até 35% em condições especiais, conforme análise da fatura, e incide sobre a energia compensada.",
   },
 ];
 
@@ -55,14 +55,14 @@ export const TIERS: {
   note: string;
   highlight?: boolean;
 }[] = [
-  { label: "R$ 450 até 10.000 kWh/mês", percent: "20%", range: "Conta a partir de R$ 450, até 10.000 kWh/mês", note: "Para casas, lojas, comércios e clínicas, em todos os estados." },
-  { label: "10.000 a 20.000 kWh/mês", percent: "30%", range: "Consumo de 10.000 a 20.000 kWh/mês", note: "Para redes e empresas com várias unidades, em Pernambuco, Ceará e Bahia." },
-  { label: "Acima de 20.000 kWh/mês", percent: "32%", range: "Consumo acima de 20.000 kWh/mês", note: "A maior economia, para quem soma contas altas, em Pernambuco, Ceará e Bahia.", highlight: true },
+  { label: "Até 10.000 kWh/mês", percent: "20%", range: "Fora da Bahia: conta a partir de R$ 450. Na Bahia: somente via Altis, a partir de 1.000 kWh/mês.", note: "Para casas, lojas, comércios e clínicas. No Ceará, 25% de 5.000 a 10.000 kWh/mês." },
+  { label: "10.000 a 20.000 kWh/mês", percent: "30%", range: "Consumo de 10.000 a 20.000 kWh/mês", note: "Para redes e empresas com várias unidades, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis." },
+  { label: "Acima de 20.000 kWh/mês", percent: "Até 35%*", range: "Consumo acima de 20.000 kWh/mês", note: "*Em condições especiais, conforme análise da fatura e condições da proposta. Faixa padrão de 32% para quem soma contas altas, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis.", highlight: true },
 ];
 
 /** Texto já publicado na home e no simulador, reunido para as páginas locais. */
 export const DISCOUNT_RULES =
-  "O desconto depende do valor da conta: 20% para contas a partir de R$ 450 e até 10.000 kWh/mês, em todos os estados; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês (na Bahia, só contas a partir de 1.000 kWh/mês), com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.";
+  "O desconto depende do consumo: fora da Bahia, 20% para contas a partir de R$ 450 e até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Fora da Bahia, funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. O percentual final é confirmado após a análise da fatura.";
 
 export const FAQS = [
   {
@@ -75,7 +75,7 @@ export const FAQS = [
   },
   {
     q: "Em quais estados a PYX atende?",
-    a: "Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará, na área da Equatorial Pará.",
+    a: "Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará, na área da Equatorial Pará. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês.",
   },
   {
     q: "Preciso avisar a distribuidora?",
@@ -103,15 +103,15 @@ export const FAQS = [
   },
   {
     q: "Posso cancelar quando quiser?",
-    a: "Sim. A assinatura possui condições flexíveis e pode ser cancelada mediante aviso prévio, sem as multas pesadas de financiamentos solares tradicionais.",
+    a: "Sim. O contrato é de 1 ano e pode ser cancelado com aviso de 90 dias de antecedência, sem multa.",
   },
   {
     q: "Qual desconto eu recebo?",
-    a: "O desconto depende do valor da conta: 20% para contas a partir de R$ 450 e até 10.000 kWh/mês, em todos os estados; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês (na Bahia, só contas a partir de 1.000 kWh/mês), com contrato de 2 anos. Funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. O percentual final é confirmado após a análise da fatura.",
+    a: "O desconto depende do consumo: fora da Bahia, 20% para contas a partir de R$ 450 e até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Fora da Bahia, funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. O percentual final é confirmado após a análise da fatura.",
   },
   {
-    q: "Minha conta é menor que R$ 500. Posso participar?",
-    a: "Nossa equipe analisa cada unidade consumidora para confirmar a elegibilidade e o benefício. Envie sua conta para comercial@pyxenergia.com ou pelo WhatsApp para receber uma avaliação sem compromisso.",
+    q: "Minha conta é menor que R$ 450. Posso participar?",
+    a: "Fora da Bahia, nossa equipe analisa cada unidade consumidora para confirmar a elegibilidade e o benefício. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Envie sua conta para comercial@pyxenergia.com ou pelo WhatsApp para receber uma avaliação sem compromisso.",
   },
 ];
 

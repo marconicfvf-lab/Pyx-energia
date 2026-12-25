@@ -64,7 +64,7 @@ router.post("/leads", async (req, res): Promise<void> => {
   }
   const fields = {
     name: parsed.data.name,
-    customerType: parsed.data.customerType,
+    ...(parsed.data.customerType !== undefined ? { customerType: parsed.data.customerType } : {}),
     ...(parsed.data.cpfCnpj !== undefined ? { cpfCnpj: parsed.data.cpfCnpj } : {}),
     ...(parsed.data.company !== undefined ? { company: parsed.data.company } : {}),
     ...(parsed.data.jobTitle !== undefined ? { jobTitle: parsed.data.jobTitle } : {}),

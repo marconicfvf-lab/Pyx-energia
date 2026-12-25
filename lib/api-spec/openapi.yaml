@@ -573,7 +573,7 @@ components:
         notes: { type: ["string", "null"] }
     LeadInput:
       type: object
-      required: [name, phone, customerType, state, city, averageBill, estimatedMonthlySavings, estimatedAnnualSavings, source, consentAccepted, consentText]
+      required: [name, phone, state, city, averageBill, estimatedMonthlySavings, estimatedAnnualSavings, source, consentAccepted, consentText]
       properties:
         name: { type: string, minLength: 2 }
         phone: { type: string, minLength: 8 }

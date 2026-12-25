@@ -14,23 +14,23 @@ import { Pause, Play, Send, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DEFAULT_TEMPLATE =
-  "Oi {{nome}}, aqui é a Sofia da PYX Energia. Em {{cidade}} já reduzimos a conta de luz de vários clientes sem obra e sem investimento. Quer que eu simule quanto {{negocio}} economizaria?";
+  "Oi {{nome}}, aqui é o PYX do PYX Energia. Em {{cidade}} já reduzimos a conta de luz de vários clientes sem obra e sem investimento. Quer que eu simule quanto {{negocio}} economizaria?";
 
 const READY_TEMPLATES = [
   {
     name: "Farmácias",
     message:
-      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Redes de farmácia em {{cidade}} estão reduzindo até 32% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
+      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Redes de farmácia em {{cidade}} estão reduzindo até 35% na energia compensada, conforme análise da fatura, com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
   },
   {
     name: "Clínicas",
     message:
-      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Clínicas em {{cidade}} estão reduzindo até 32% da conta de luz com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
+      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Clínicas em {{cidade}} estão reduzindo até 35% na energia compensada, conforme análise da fatura, com energia solar por assinatura, sem obra e sem investimento. Posso fazer uma simulação para {{negocio}}? Responda SIM.",
   },
   {
     name: "Mercadinhos",
     message:
-      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Supermercados e mercadinhos em {{cidade}} estão reduzindo até 32% da conta de luz — freezer e câmara fria ligados 24h pesam muito. Sem obra e sem investimento. Posso simular para {{negocio}}? Responda SIM.",
+      "Oi {{nome}}, tudo bem? Aqui é da PYX Energia. Supermercados e mercadinhos em {{cidade}} estão reduzindo até 35% na energia compensada, conforme análise da fatura — freezer e câmara fria ligados 24h pesam muito. Sem obra e sem investimento. Posso simular para {{negocio}}? Responda SIM.",
   },
 ];
 

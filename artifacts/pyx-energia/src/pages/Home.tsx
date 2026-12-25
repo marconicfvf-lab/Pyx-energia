@@ -1,7 +1,6 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Calculator } from "@/components/Calculator";
-import { ChatWidget } from "@/components/ChatWidget";
 import { CoverageMap } from "@/components/CoverageMap";
 import { BrandLogo } from "@/components/BrandLogo";
 import { FaqList } from "@/components/FaqList";
@@ -9,7 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ArrowLeftRight, Zap, ShieldCheck, Stethoscope, Store, Utensils, Wheat, TrendingDown, House, Landmark, Smartphone, Star, Leaf, HardHat, BadgePercent, FileCheck, Handshake, Gift, Briefcase, Wallet, CalendarClock, Users } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { openWhatsApp as openWhatsAppTracked } from "@/lib/whatsapp";
+import { openPyxChat, openWhatsApp as openWhatsAppTracked } from "@/lib/whatsapp";
 import { pages, usePageMeta } from "@/lib/seo";
 import { COVERAGE, FAQS, STEPS, TIERS, faqPageJsonLd } from "@/lib/public-offer";
 
@@ -35,7 +34,7 @@ const MARQUEE_ITEMS = [
   "Sem obras",
   "Sem investimento inicial",
   "Contas de baixa tensão",
-  "Desconto de 20% a 32%",
+  "Desconto de até 35%",
   "100% digital",
   "Regulamentado pela ANEEL",
   "Lei 14.300",
@@ -54,7 +53,7 @@ const PARTNER_PLANTS: { name: string; logo?: string }[] = [
 ];
 
 const STATS = [
-  { value: "32", prefix: "até", suffix: "%", label: "de desconto na conta de luz" },
+  { value: "35", prefix: "até", suffix: "%", label: "de desconto na energia compensada, conforme análise da fatura" },
   { value: "0", prefix: "R$", suffix: "", label: "de investimento inicial" },
   { value: "0", prefix: "", suffix: "obras", label: "no seu imóvel ou empresa" },
   { value: "100", prefix: "", suffix: "%", label: "energia solar renovável" },
@@ -187,7 +186,7 @@ export default function Home() {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-background" />
 
           <div className="container mx-auto px-4 md:px-6 relative z-10">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-14 lg:gap-10 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.02fr_0.98fr] gap-14 lg:gap-12 items-center">
               <div className="max-w-2xl animate-in fade-in slide-in-from-bottom-8 duration-1000">
                 <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-muted-foreground">
                   <span className="relative flex h-2 w-2">
@@ -198,13 +197,13 @@ export default function Home() {
                 </div>
 
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-display font-light leading-[1.05] mb-7 tracking-tight">
-                  Reduza de <span className="font-semibold text-primary text-glow">20% a 32%</span>
-                  <br className="hidden sm:block" /> na sua conta de luz.
+                  <span className="font-semibold text-primary text-glow">Até 35%</span> de desconto
+                  <br className="hidden sm:block" /> na energia compensada.
                 </h1>
 
                 <p className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-xl">
                   Assine energia renovável sem burocracia. Sem investimento inicial, sem obras e sem instalar placas solares.
-                  Economia todos os meses para contas de baixa tensão, na sua casa ou no seu negócio.
+                  Economia todos os meses para contas de baixa tensão, na sua casa ou no seu negócio, conforme análise da fatura e condições da proposta.
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-4">
@@ -220,7 +219,7 @@ export default function Home() {
                     variant="outline"
                     size="lg"
                     className="h-14 rounded-full px-8 text-base gap-2 border-white/15 !bg-white/[0.03] !text-foreground hover:!bg-white/10 w-full sm:w-auto"
-                    onClick={() => openWhatsApp("Olá! Gostaria de falar com um especialista sobre como reduzir minha conta de luz.")}
+                    onClick={openPyxChat}
                   >
                     Falar com especialista
                   </Button>
@@ -238,7 +237,7 @@ export default function Home() {
                 </div>
               </div>
 
-              <div id="simulador" className="scroll-mt-28 lg:pl-6 animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-150">
+              <div id="simulador" className="scroll-mt-28 w-full animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-150">
                 <Calculator />
               </div>
             </div>
@@ -386,7 +385,7 @@ export default function Home() {
             </div>
 
             <p className="text-center text-sm text-muted-foreground mt-12">
-              Percentuais aplicados sobre a energia compensada, conforme análise da fatura. No Ceará, contas de 5.000 a 10.000 kWh/mês têm 25%. Para chegar aos 10.000 kWh/mês, vale somar as contas de filiais, negócios ou imóveis do mesmo cliente. A taxa mínima de disponibilidade e a iluminação pública continuam na conta da distribuidora.
+              Percentuais aplicados sobre a energia compensada, conforme análise da fatura. No Ceará, contas de 5.000 a 10.000 kWh/mês têm 25%. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Para chegar aos 10.000 kWh/mês, vale somar as contas de filiais, negócios ou imóveis do mesmo cliente. A taxa mínima de disponibilidade e a iluminação pública continuam na conta da distribuidora.
             </p>
           </div>
         </section>
@@ -428,7 +427,7 @@ export default function Home() {
                   Energia mais barata para <span className="text-gradient-pyx font-normal">diferentes perfis</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Se a sua fatura de energia é <strong className="text-foreground font-medium">acima de R$ 500 mensais</strong>, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
+                  Se a sua fatura de energia é <strong className="text-foreground font-medium">a partir de R$ 450 mensais</strong> — na Bahia, somente via parceiro Altis, a partir de 1.000 kWh/mês —, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -491,7 +490,7 @@ export default function Home() {
                   Onde a PYX <span className="text-gradient-pyx font-normal">atende</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará. Confira no mapa a distribuidora de cada um.
+                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará. Na Bahia, o atendimento é somente via parceiro Altis, a partir de 1.000 kWh/mês. Confira no mapa a distribuidora de cada um.
                 </p>
                 <Button className="h-12 rounded-full px-8 gap-2 glow-button" onClick={scrollToSimulator}>
                   Simular minha economia
@@ -728,7 +727,7 @@ export default function Home() {
                 <Button
                   size="lg"
                   className="h-14 rounded-full px-8 text-base md:text-lg gap-2 w-full sm:w-auto glow-button"
-                  onClick={() => openWhatsApp("Olá! Quero saber quanto posso economizar na minha conta de luz com a PYX.")}
+                  onClick={openPyxChat}
                 >
                   Quero falar com um especialista
                   <ArrowRight className="w-5 h-5" />
@@ -740,7 +739,6 @@ export default function Home() {
       </main>
 
       <Footer />
-      <ChatWidget />
     </div>
   );
 }

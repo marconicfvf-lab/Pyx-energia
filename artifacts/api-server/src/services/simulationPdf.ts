@@ -41,7 +41,7 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
     doc.fontSize(11).fillColor("#333333").text("Cliente: " + data.name);
     if (data.city) doc.text("Cidade: " + data.city);
     doc.text("Conta média informada: " + formatBRL(data.averageBill) + " por mês");
-    doc.text("Contrato de 2 anos, com desconto pelo valor da conta.");
+    doc.text("Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa, com desconto pelo valor da conta.");
     doc.moveDown(1);
 
     doc.fontSize(12).fillColor("#0b5c37").text("Sua economia estimada");

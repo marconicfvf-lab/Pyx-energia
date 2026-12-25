@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BillUpload } from "@/components/BillUpload";
 import { Slider } from "@/components/ui/slider";
 import { ArrowRight, Info, CheckCircle2 } from "lucide-react";
 import { trackLead, withAttribution } from "@/lib/tracking";
@@ -20,14 +21,16 @@ import {
 
 const SLIDER_MIN = MIN_BILL;
 
-const STATE_INFO: Record<string, { label: string; distributors: string[] }> = {
-  PE: { label: "Pernambuco", distributors: ["Neoenergia Pernambuco (CELPE)"] },
-  AL: { label: "Alagoas", distributors: ["Equatorial Alagoas"] },
-  BA: { label: "Bahia", distributors: ["Neoenergia Coelba"] },
-  CE: { label: "Ceará", distributors: ["Enel Ceará"] },
-  RN: { label: "Rio Grande do Norte", distributors: ["Neoenergia Cosern"] },
-  PI: { label: "Piauí", distributors: ["Equatorial Piauí"] },
-  PA: { label: "Pará", distributors: ["Equatorial Pará"] },
+// Cada estado atendido tem uma única distribuidora: ela é inferida do estado
+// escolhido e enviada no lead, sem perguntar ao cliente.
+const STATE_INFO: Record<string, { label: string; distributor: string }> = {
+  PE: { label: "Pernambuco", distributor: "Neoenergia Pernambuco (CELPE)" },
+  AL: { label: "Alagoas", distributor: "Equatorial Alagoas" },
+  BA: { label: "Bahia", distributor: "Neoenergia Coelba" },
+  CE: { label: "Ceará", distributor: "Enel Ceará" },
+  RN: { label: "Rio Grande do Norte", distributor: "Neoenergia Cosern" },
+  PI: { label: "Piauí", distributor: "Equatorial Piauí" },
+  PA: { label: "Pará", distributor: "Equatorial Pará" },
 };
 
 const SLIDER_MAX = 20000;
@@ -44,15 +47,13 @@ export function Calculator() {
   const [connection, setConnection] = useState<ConnectionType>(DEFAULT_CONNECTION);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [customerType, setCustomerType] = useState<"CPF" | "CNPJ">("CPF");
-  const [cpfCnpj, setCpfCnpj] = useState("");
   const [state, setState] = useState<BrazilState>("PE");
   const [city, setCity] = useState("");
-  const [distributor, setDistributor] = useState(STATE_INFO.PE.distributors[0]);
-  const [customDistributor, setCustomDistributor] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const [billFile, setBillFile] = useState<File | null>(null);
   const [formError, setFormError] = useState("");
-  const createLead = useCreateLead();
+  // keepalive: o registro segue mesmo quando o WhatsApp abre e o app troca de tela.
+  const createLead = useCreateLead({ request: { keepalive: true } });
 
   // Monthly and annual come from the same quote and update in the same render.
   // A deferred counter on only the monthly figure restarts on every keystroke
@@ -61,8 +62,6 @@ export function Calculator() {
   const selectState = (uf: BrazilState) => {
     if (uf === state) return;
     setState(uf);
-    const dists = STATE_INFO[uf]?.distributors ?? [];
-    if (!dists.includes(distributor)) setDistributor(dists[0] ?? "");
   };
   const quote = quoteSavings(bill, connection, state);
   const discountPercent = quote.discountPercent;
@@ -78,12 +77,13 @@ export function Calculator() {
 
   const handleWhatsApp = () => {
     setFormError("");
-    if (!name.trim() || !phone.trim() || !cpfCnpj.trim() || !city.trim()) {
-      setFormError("Preencha seus dados para receber a simulação pelo WhatsApp.");
+    if (name.trim().length < 2 || city.trim().length < 2) {
+      setFormError("Preencha nome e cidade para receber a simulação pelo WhatsApp.");
       return;
     }
-    if (distributor === "__outra__" && !customDistributor.trim()) {
-      setFormError("Digite o nome da sua distribuidora.");
+    const phoneDigits = phone.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 11 || Number(phoneDigits.slice(0, 2)) < 11) {
+      setFormError("Confira o WhatsApp: informe DDD + número, ex.: (81) 99999-9999.");
       return;
     }
     if (!isCoveredState(state)) {
@@ -91,24 +91,22 @@ export function Calculator() {
       return;
     }
     if (belowStateMin) {
-      setFormError(`${stateInfo.label}: a assinatura vale para contas a partir de ${BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de ${formatCurrency(stateMinBill)}).`);
+      setFormError(`${stateInfo.label}: o atendimento é somente via parceiro Altis, para contas a partir de ${BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de ${formatCurrency(stateMinBill)}). Abaixo disso não há oferta.`);
       return;
     }
     if (!consentAccepted) {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const text = `Olá! Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais.`;
+    const text = `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais. Sei que para a proposta preciso enviar aqui a foto/PDF da minha última conta de luz.`;
     createLead.mutate(
       {
         data: {
           name: name.trim(),
           phone: phone.trim(),
-          customerType,
-          cpfCnpj: cpfCnpj.trim(),
           state,
           city: city.trim(),
-          distributor: distributor === "__outra__" ? customDistributor.trim() || "Outra" : distributor,
+          distributor: stateInfo.distributor,
           averageBill: bill,
           estimatedMonthlySavings: estimatedSavings,
           estimatedAnnualSavings: yearlySavings,
@@ -119,17 +117,20 @@ export function Calculator() {
         },
       },
       {
-        onSuccess: () => {
-          trackLead("calculator", bill);
-          openWhatsApp("calculator", text);
-        },
-        onError: () => setFormError("Não foi possível registrar seus dados. Tente novamente."),
+        // O registro no CRM é em segundo plano: se a API demorar ou falhar,
+        // o cliente (com os dados e a conta na mão) não fica travado — os
+        // dados vão também no texto do WhatsApp.
+        onError: (error) => console.error("Falha ao registrar lead do simulador", error),
       },
     );
+    trackLead("calculator", bill);
+    // Abrir no clique (gesto do usuário): abrir depois da resposta da API
+    // é bloqueado como pop-up no celular.
+    openWhatsApp("calculator", text);
   };
 
   return (
-    <div className="glass glow-ring rounded-[2rem] p-6 md:p-10 max-w-2xl mx-auto relative overflow-hidden">
+    <div className="glass glow-ring rounded-[2rem] p-6 md:p-10 w-full relative overflow-hidden">
       {/* Decorative background element */}
       <div className="absolute top-0 right-0 w-64 h-64 bg-primary/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
 
@@ -204,15 +205,15 @@ export function Calculator() {
           </div>
           <Slider
             max={SLIDER_MAX}
-            min={SLIDER_MIN}
+            min={stateMinBill}
             step={100}
-            value={[Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, Math.round((bill || SLIDER_MIN) / 100) * 100))]}
-            onValueChange={(val) => setBill(val[0] ?? SLIDER_MIN)}
+            value={[Math.min(SLIDER_MAX, Math.max(stateMinBill, Math.round((bill || stateMinBill) / 100) * 100))]}
+            onValueChange={(val) => setBill(val[0] ?? stateMinBill)}
             aria-label="Ajustar o valor médio da conta de luz"
             className="my-6"
           />
           <div className="flex justify-between text-xs text-muted-foreground mt-2">
-            <span>R$ 500</span>
+            <span>{formatCurrency(stateMinBill)}</span>
             <span>R$ 20.000+</span>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -254,7 +255,7 @@ export function Calculator() {
           </dl>
           {belowStateMin && (
             <p className="mt-3 text-xs text-muted-foreground">
-              Na Bahia, a assinatura vale para contas a partir de {BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de {formatCurrency(stateMinBill)}).
+              Na Bahia, o atendimento é somente via parceiro Altis, para contas a partir de {BA_MIN_KWH.toLocaleString("pt-BR")} kWh por mês (cerca de {formatCurrency(stateMinBill)}). Abaixo disso não há oferta — não vale o mínimo de R$ 450.
             </p>
           )}
         </div>
@@ -323,24 +324,6 @@ export function Calculator() {
               className="h-11 rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
             />
             <div className="flex gap-2">
-              <select
-                value={customerType}
-                onChange={(event) => setCustomerType(event.target.value as "CPF" | "CNPJ")}
-                aria-label="Tipo de cliente"
-                className="h-11 rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-2 text-sm text-foreground"
-              >
-                <option value="CPF">CPF</option>
-                <option value="CNPJ">CNPJ</option>
-              </select>
-              <input
-                value={cpfCnpj}
-                onChange={(event) => setCpfCnpj(event.target.value)}
-                placeholder={customerType}
-                aria-label={customerType}
-                className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
-              />
-            </div>
-            <div className="flex gap-2">
               <input
                 value={city}
                 onChange={(event) => setCity(event.target.value)}
@@ -353,34 +336,7 @@ export function Calculator() {
               {`Cobertura atual: ${COVERAGE_SUMMARY}.`}
             </p>
           </div>
-          <div>
-            <label htmlFor="calculator-distributor" className="mb-1 block text-xs text-muted-foreground">
-              Distribuidora do seu estado{stateInfo.distributors.length === 1 ? " (única atendida)" : ""}
-            </label>
-            <select
-              id="calculator-distributor"
-              value={distributor}
-              onChange={(event) => setDistributor(event.target.value)}
-              aria-label="Distribuidora"
-              className="h-11 w-full rounded-xl border border-white/10 bg-background/60 px-3 text-sm text-foreground"
-            >
-              {stateInfo.distributors.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-              <option value="__outra__">Outra distribuidora</option>
-            </select>
-            {distributor === "__outra__" ? (
-              <input
-                value={customDistributor}
-                onChange={(event) => setCustomDistributor(event.target.value)}
-                placeholder="Qual distribuidora?"
-                aria-label="Outra distribuidora"
-                className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-background/60 placeholder:text-muted-foreground px-3 text-sm text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/30"
-              />
-            ) : null}
-          </div>
+          <BillUpload onChange={setBillFile} />
           <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <input
               type="checkbox"
@@ -396,12 +352,12 @@ export function Calculator() {
           {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}
         </div>
 
-        <Button onClick={handleWhatsApp} disabled={createLead.isPending} size="lg" className="w-full gap-2 text-lg h-14 rounded-full glow-button">
-          {createLead.isPending ? "Registrando..." : "Quero economizar agora"}
+        <Button onClick={handleWhatsApp} size="lg" className="w-full gap-2 text-lg h-14 rounded-full glow-button">
+          Quero economizar agora
           <ArrowRight className="w-5 h-5" />
         </Button>
         <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: o desconto depende do valor da conta — 20% para contas a partir de R$ 450 e até 10.000 kWh/mês, em todos os estados; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês (na Bahia, só a partir de 1.000 kWh/mês; no Ceará, 25% de 5.000 a 10.000 kWh/mês) — aplicado sobre a tarifa compensável, com contrato de 2 anos. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+          *Estimativas para contas de baixa tensão: fora da Bahia, 20% para contas a partir de R$ 450 e até 10.000 kWh/mês (no Ceará, 25% de 5.000 a 10.000 kWh/mês); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Desconto aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Fora da Bahia, funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
       </div>
     </div>
   );

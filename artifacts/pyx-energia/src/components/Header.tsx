@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
-import { Menu, X, Zap } from "lucide-react";
+import { Facebook, Instagram, Menu, X, Zap } from "lucide-react";
 
 const navLinks = [
   { label: "Como Funciona", href: "#como-funciona" },
@@ -71,10 +71,12 @@ export function Header() {
                 : "border-transparent bg-transparent"
             }`}
           >
-            <a href="/" className="flex items-center gap-3 z-50" aria-label="PYX Energia — página inicial">
-              <BrandLogo height={40} priority className="h-10 w-auto" />
-              <span className="hidden sm:block text-[11px] font-medium uppercase tracking-[0.3em] text-muted-foreground">
-                Energia
+            <a href="/" className="relative flex items-center z-50" aria-label="PYX Energia — página inicial">
+              <span aria-hidden className="absolute left-6 top-[34%] h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.6),transparent_70%)] blur-[2px]" />
+              <BrandLogo height={64} priority className="relative h-16 w-auto drop-shadow-[0_0_14px_hsl(var(--primary)/0.35)]" />
+              <span className="ml-3 flex flex-col leading-none">
+                <span className="font-display text-2xl font-bold tracking-[0.18em] text-foreground">PYX</span>
+                <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.34em] text-primary">Energia</span>
               </span>
             </a>
 
@@ -101,6 +103,15 @@ export function Header() {
               })}
             </nav>
 
+            <div className="flex items-center gap-2">
+              <a href="https://instagram.com/pyxenergia" target="_blank" rel="noreferrer" aria-label="PYX Energia no Instagram" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-foreground transition hover:border-primary hover:text-primary">
+                <Instagram className="h-5 w-5" />
+              </a>
+              <a href="https://www.facebook.com/1543273058863268" target="_blank" rel="noreferrer" aria-label="PYX Energia no Facebook" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-foreground transition hover:border-primary hover:text-primary">
+                <Facebook className="h-5 w-5" />
+              </a>
+            </div>
+
             <Button
               onClick={scrollToSimulator}
               className="hidden xl:inline-flex h-11 gap-2 rounded-full px-5 glow-button"
@@ -124,7 +135,7 @@ export function Header() {
       {/* Mobile Nav */}
       <div
         className={`fixed inset-0 bg-background z-40 transition-transform duration-300 ease-in-out ${
-          isMobileMenuOpen ? "translate-x-0" : "translate-x-full"
+          isMobileMenuOpen ? "visible translate-x-0 pointer-events-auto" : "invisible translate-x-full pointer-events-none"
         } xl:hidden flex flex-col overflow-y-auto`}
       >
         <div className="pointer-events-none fixed inset-0 pyx-grid opacity-60" />

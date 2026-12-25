@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { DISCOUNT_RULES, STEPS, TIERS } from "@/lib/public-offer";
-import { trackWhatsAppClick } from "@/lib/tracking";
-import { whatsappUrl } from "@/lib/whatsapp";
+import { openPyxChat } from "@/lib/whatsapp";
 
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (
@@ -65,7 +64,7 @@ export function TiersSection() {
         <div className="mx-auto mb-12 max-w-3xl text-center">
           <Eyebrow>Faixas de desconto</Eyebrow>
           <h2 id="faixas-desconto" className="text-4xl font-display font-light tracking-tight md:text-5xl">
-            De 20% a 32% sobre a energia compensada
+            Até 35% sobre a energia compensada, conforme análise da fatura
           </h2>
         </div>
         <div className="mx-auto grid max-w-5xl grid-cols-1 items-stretch gap-6 sm:grid-cols-3">
@@ -110,16 +109,14 @@ export function WhatsAppCta({
               {title}
             </h2>
             <p className="mx-auto mb-10 max-w-2xl text-lg text-muted-foreground">{text}</p>
-            <a
-              href={whatsappUrl(message)}
-              onClick={() => trackWhatsAppClick(origin)}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={openPyxChat}
               className="glow-button inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-8 text-base font-medium text-primary-foreground sm:w-auto"
             >
-              Falar no WhatsApp
+              Falar com especialista
               <ArrowRight className="h-5 w-5" />
-            </a>
+            </button>
           </div>
         </div>
       </div>

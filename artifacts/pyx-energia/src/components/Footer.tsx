@@ -1,7 +1,7 @@
-import { ShieldCheck, Zap } from "lucide-react";
+import { Facebook, Instagram, ShieldCheck, Zap } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { trackWhatsAppClick } from "@/lib/tracking";
-import { whatsappUrl } from "@/lib/whatsapp";
+import { openPyxChat, whatsappUrl } from "@/lib/whatsapp";
 
 export function Footer() {
   return (
@@ -15,6 +15,14 @@ export function Footer() {
             <p className="text-muted-foreground text-sm leading-relaxed">
               Energia renovável por assinatura para casas e empresas. Reduza sua conta sem investir nada, sem obras e sem burocracia.
             </p>
+            <div className="mt-5 flex items-center gap-3">
+              <a href="https://instagram.com/pyxenergia" target="_blank" rel="noreferrer" aria-label="PYX Energia no Instagram" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-muted-foreground transition hover:border-primary hover:text-primary">
+                <Instagram className="h-5 w-5" />
+              </a>
+              <a href="https://www.facebook.com/1543273058863268" target="_blank" rel="noreferrer" aria-label="PYX Energia no Facebook" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-muted-foreground transition hover:border-primary hover:text-primary">
+                <Facebook className="h-5 w-5" />
+              </a>
+            </div>
           </div>
           
           <div>
@@ -40,7 +48,7 @@ export function Footer() {
               <li>
                 <a href={whatsappUrl()} onClick={() => trackWhatsAppClick("footer")} target="_blank" rel="noreferrer" className="hover:text-primary transition-colors flex items-center gap-2">
                   <span className="w-5 h-5 flex items-center justify-center bg-primary rounded-full text-primary-foreground text-[10px] shrink-0">W</span>
-                  WhatsApp
+                  WhatsApp (81) 99408-0326
                 </a>
               </li>
               <li>
@@ -54,6 +62,7 @@ export function Footer() {
                   comercial@pyxenergia.com
                 </a>
               </li>
+              <li><a href="https://instagram.com/pyxenergia" target="_blank" rel="noreferrer" className="hover:text-primary transition-colors">Instagram @pyxenergia</a></li>
               <li>AL, BA, CE, PA, PE, PI e RN</li>
             </ul>
           </div>
@@ -63,16 +72,14 @@ export function Footer() {
             <p className="text-sm text-muted-foreground mb-6">
               Descubra o quanto você pode economizar.
             </p>
-            <a 
-              href={whatsappUrl("Olá! Gostaria de saber como reduzir minha conta de luz com a PYX.")}
-              onClick={() => trackWhatsAppClick("footer-cta")}
-              target="_blank" 
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={openPyxChat}
               className="inline-flex items-center justify-center whitespace-nowrap rounded-full text-sm font-medium transition-colors focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 gap-2 w-full"
             >
               <Zap className="h-4 w-4" />
               Falar com Especialista
-            </a>
+            </button>
           </div>
         </div>
 

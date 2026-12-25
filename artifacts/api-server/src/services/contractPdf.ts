@@ -20,7 +20,7 @@ function brl(v: number): string {
 }
 
 export function planLabel(_contractYears?: number | null, _state?: string | null): string {
-  return "Contrato de " + DEFAULT_CONTRACT_YEARS + " anos";
+  return "Contrato de " + DEFAULT_CONTRACT_YEARS + (DEFAULT_CONTRACT_YEARS === 1 ? " ano" : " anos");
 }
 
 function finalize(d: PDFKit.PDFDocument): Promise<Buffer> {
@@ -53,7 +53,7 @@ function partyLines(data: ContractData): string {
   return "ADERENTE: " + (data.name ?? "(a informar)") + ", " + tipo + ", " + (data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF") + " nº " + docNum + ", domiciliado em " + cidade + ", titular da unidade consumidora de baixa tensão informada na fatura anexada.";
 }
 
-/** Todo contrato é de 2 anos (regra do Marconi, 04/12/2026). */
+/** Todo contrato é de 1 ano, cancelável com aviso de 90 dias e sem multa (regra do Marconi, 15/12/2026). */
 function contractYearsFor(_data: ContractData): number {
   return DEFAULT_CONTRACT_YEARS;
 }
@@ -66,14 +66,12 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill);
   const pctTxt = String(pct).replace(".", ",");
   const plano = planLabel(years, data.state);
-  const prazo = years < 1
-    ? "4.1. O presente contrato vigora por prazo indeterminado, sem fidelidade, podendo ser rescindido por qualquer das partes com aviso prévio de 60 (sessenta) dias, respeitados os ciclos de faturamento em curso."
-    : "4.1. O presente contrato vigora pelo prazo mínimo de fidelidade indicado na CLÁUSULA 3, contado do início da compensação de créditos, renovando-se automaticamente por igual período salvo manifestação contrária com 60 (sessenta) dias de antecedência.\n\n4.2. A rescisão antecipada por iniciativa do ADERENTE antes do término do prazo de fidelidade sujeita-se a multa compensatória correspondente a 20% (vinte por cento) do valor estimado das mensalidades vincendas, limitada a 3 (três) mensalidades médias.";
+  const prazo = "4.1. O presente contrato vigora pelo prazo de 1 (um) ano, contado do início da compensação de créditos.\n\n4.2. O ADERENTE pode cancelar o contrato com aviso prévio de 90 (noventa) dias, sem multa, respeitados os ciclos de faturamento em curso.";
   const clauses: [string, string][] = [
     ["1. DAS PARTES", partyLines(data) + "\\n\\nCONTRATADA: " + generatorName(data) + ", consórcio ou cooperativa detentora de usina de geração distribuída compartilhada, na forma da Lei nº 14.300/2022 e da Resolução Normativa ANEEL nº 1.059/2023, doravante GERADOR.\\n\\nINTERMEDIADORA: PYX ENERGIA, que promove a aproximação das partes e a adesão do ADERENTE ao GERADOR, sem assumir obrigações de fornecimento de energia."],
     ["2. DO OBJETO", "2.1. O GERADOR alocará ao ADERENTE quota-parte de créditos de energia elétrica gerada pelo EMPREENDIMENTO, compensada na fatura da unidade consumidora do ADERENTE pela distribuidora local, no sistema de compensação de energia elétrica.\n\n2.2. Em contrapartida, o ADERENTE pagará mensalmente ao GERADOR o valor da energia compensada com o desconto contratado na CLÁUSULA 3, conforme apuração da fatura da distribuidora."],
     ["3. DO DESCONTO E DO PLANO", "3.1. Plano contratado: " + plano + ", com desconto de " + pctTxt + "% sobre a energia compensada (parcela do consumo excedente à taxa mínima de disponibilidade).\n\n3.2. Ficam fora do desconto a taxa mínima de disponibilidade da distribuidora e a contribuição de iluminação pública, que seguem faturadas integralmente pela distribuidora.\n\n3.3. Nos estados em que o empreendimento supera 1 MW de potência, os tributos incidentes sobre a energia compensada não são objeto de isenção e permanecem devidos à distribuidora, e aparecem separados na fatura da distribuidora, fora do desconto contratado.\n\n3.4. A economia estimada na simulação tem caráter informativo, calculada sobre a conta média de " + brl(data.averageBill) + " informada pelo ADERENTE, podendo variar conforme consumo efetivo, tarifa da distribuidora e geração do EMPREENDIMENTO."],
-    ["4. DO PRAZO E DA FIDELIDADE", prazo],
+    ["4. DO PRAZO E DO CANCELAMENTO", prazo],
     ["5. DO PAGAMENTO", "5.1. O ADERENTE continuará recebendo a fatura da distribuidora, com os créditos compensados, e pagará mensalmente ao GERADOR o valor da energia compensada com o desconto contratado, por boleto, PIX ou meio eletrônico indicado.\n\n5.2. O atraso sujeita-se a multa de 2%, juros de 1% ao mês e correção monetária, podendo o GERADOR suspender a alocação de créditos após 15 (quinze) dias de inadimplemento, sem prejuízo da cobrança."],
     ["6. DAS OBRIGAÇÕES DO ADERENTE", "6.1. Manter a unidade consumidora ativa e em baixa tensão, informando qualquer alteração de titularidade, endereço ou enquadramento tarifário.\n\n6.2. Fornecer e manter atualizados os documentos necessários à adesão: fatura de energia e documento de identidade com foto (pessoa física) ou fatura de energia, contrato social, cartão CNPJ e documento de identidade do sócio administrador (pessoa jurídica).\n\n6.3. Não transferir ou ceder os créditos a terceiros."],
     ["7. DAS OBRIGAÇÕES DA CONTRATADA", "7.1. Promover a adesão do ADERENTE ao EMPREENDIMENTO e a alocação de créditos junto à distribuidora, conforme os procedimentos e prazos operacionais da própria distribuidora, sobre os quais a CONTRATADA não tem controle.\n\n7.2. Prestar informações claras sobre a compensação e acompanhar a correta aplicação dos créditos."],
