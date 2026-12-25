@@ -24,10 +24,10 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(15000, "PE", 20000), 32);
   });
 
-  it("30% e 32% só onde há Altis (PE, CE e BA); estados só com Joá ficam em 20%", () => {
+  it("30% e 32% só onde há Altis (PE, CE e BA); estados só com Joá ficam em 15%", () => {
     for (const uf of ["PE", "CE", "BA"]) assert.equal(discountPercentForBill(25000, uf), 32);
     for (const uf of ["AL", "PA", "PI", "RN"]) {
-      assert.equal(discountPercentForBill(25000, uf), 20);
+      assert.equal(discountPercentForBill(25000, uf), 15);
       assert.equal(discountPercentForBill(400, uf), 0);
     }
   });
@@ -78,6 +78,9 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(12000, "CE", 10000), 30);
     assert.equal(discountPercentForBill(7000, "PE", 7000), 20);
     assert.equal(discountPercentForBill(7000, "BA", 7000), 20);
-    assert.equal(discountPercentForBill(7000, "RN", 7000), 20);
+    assert.equal(discountPercentForBill(7000, "RN", 7000), 15);
+    // abaixo de 1.000 kWh/mês o Ceará fica com a Joá
+    assert.equal(discountPercentForBill(900, "CE", 999), 15);
+    assert.equal(discountPercentForBill(950, "CE", 1000), 20);
   });
 });

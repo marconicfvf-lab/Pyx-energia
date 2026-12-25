@@ -3,14 +3,15 @@ import { describe, it } from "node:test";
 import { partnersForState } from "./partners.ts";
 
 describe("usina por estado e valor da conta", () => {
-  it("PE e CE: Altis a partir de 10.000 kWh/mês, Conecta ou Joa abaixo", () => {
+  it("PE: Altis a partir de 10.000 kWh/mês; CE: a partir de 1.000; Conecta ou Joa abaixo", () => {
     assert.deepEqual(partnersForState("PE", 15000), ["Altis Energia"]);
     assert.deepEqual(partnersForState("PE", 3000), ["Conecta Energia"]);
     assert.deepEqual(partnersForState("CE", 25000), ["Altis Energia"]);
-    assert.deepEqual(partnersForState("CE", 2000), ["Joa Energia"]);
-    // Ceará: a Altis pega a partir de 5.000 kWh/mês (07/12/2026); PE continua em 10.000
+    assert.deepEqual(partnersForState("CE", 2000), ["Altis Energia"]);
+    // Ceará: a Altis pega a partir de 1.000 kWh/mês (25/12/2026); PE continua em 10.000
     assert.deepEqual(partnersForState("CE", 7000, 7000), ["Altis Energia"]);
-    assert.deepEqual(partnersForState("CE", 5000, 4999), ["Joa Energia"]);
+    assert.deepEqual(partnersForState("CE", 950, 1000), ["Altis Energia"]);
+    assert.deepEqual(partnersForState("CE", 900, 999), ["Joa Energia"]);
     assert.deepEqual(partnersForState("PE", 7000, 7000), ["Conecta Energia"]);
   });
   it("PE com kWh informado decide pelo kWh", () => {

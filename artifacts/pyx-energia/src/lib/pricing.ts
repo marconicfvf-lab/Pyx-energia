@@ -10,8 +10,9 @@
  * A BANDEIRA TARIFÁRIA PERMANECE na base — ela é energia, não tributo.
  */
 /** Tabela de desconto pelo CONSUMO da conta (regra do Marconi, 05/12/2026, faixas em kWh/mês).
- * 20% de R$ 450 até 10.000 kWh/mês fora da Bahia (Conecta: margem de 30%,
- * a PYX fica com 10 pontos; Joá: margem de 25%, a PYX fica com 5). Só onde há Altis (PE, CE e BA): 30% de 10.000 a 20.000 kWh/mês
+ * 20% de R$ 450 até 10.000 kWh/mês onde há Conecta ou Altis (Conecta: margem de 30%,
+ * a PYX fica com 10 pontos). Onde só a Joá atende, 15% em qualquer conta (margem de 25%, a PYX
+ * fica com 10 pontos; regra do Marconi, 25/12/2026): AL, PA, PI, RN e o Ceará abaixo de 1.000 kWh/mês. Só onde há Altis (PE, CE e BA): 30% de 10.000 a 20.000 kWh/mês
  * e 32% acima de 20.000 kWh/mês. Na Bahia só há Altis (a Joá não atende o estado) e a conta
  * mínima é 1.000 kWh/mês (20% ao cliente até 10.000 kWh). Contrato padrão de 1 ano, cancelável com aviso de 90 dias e sem multa. Conta mínima de R$ 450 na venda direta;
  * fora da Bahia, funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%.
@@ -21,6 +22,9 @@ export const KWH_DISCOUNT_TIERS = [
   { minKwh: 10000, discountPercent: 30 },
 ] as const;
 export const BASE_DISCOUNT_PERCENT = 20;
+/** Teto da Joá, a única usina em AL, PA, PI e RN e a do Ceará abaixo de CE_ALTIS_MIN_KWH. */
+export const JOA_DISCOUNT_PERCENT = 15;
+export const CE_ALTIS_MIN_KWH = 1000;
 /** Ceará (regra do Marconi, 07/12/2026): de 5.000 a 10.000 kWh/mês a conta também vai para a Altis,
  * com 25% ao cliente (a PYX fica com 15 pontos). Só no Ceará, onde sobra energia da Altis. */
 export const CE_MID_MIN_KWH = 5000;
@@ -30,13 +34,12 @@ export const BA_MIN_KWH = 1000;
 
 /** Estados com usina da Altis, os únicos com 30% e 32%. */
 export const ALTIS_STATES = ["PE", "CE", "BA"] as const;
-export const JOA_CONECTA_MAX_DISCOUNT = 20;
 
 export const MIN_BILL = 450;
 export const PARTNER_MIN_BILL = 350;
 export const PARTNER_DISCOUNT_PERCENT = 15;
 export const MAX_DISCOUNT_PERCENT = 32;
-export const MIN_DISCOUNT_PERCENT = 20;
+export const MIN_DISCOUNT_PERCENT = 15;
 
 /** Conta mínima em reais no estado: na Bahia, 1.000 kWh/mês pela tarifa da Coelba; nos demais, R$ 450. */
 export function minBillForState(state?: string | null): number {
@@ -56,12 +59,13 @@ export function estimatedKwh(averageBill: number, state?: string | null): number
  * Usa o kWh/mês informado; sem ele, estima pela tarifa. Sem estado, vale a tabela cheia. */
 export function discountPercentForBill(averageBill: number, state?: string | null, kwhPerMonth?: number | null): number {
   if (averageBill < MIN_BILL) return 0;
-  if (!hasAltis(state)) return BASE_DISCOUNT_PERCENT;
+  if (!hasAltis(state)) return JOA_DISCOUNT_PERCENT;
   const kwh = kwhPerMonth ?? estimatedKwh(averageBill, state);
   if (state === "BA" && kwh < BA_MIN_KWH) return 0;
   const tier = KWH_DISCOUNT_TIERS.find((item) => kwh >= item.minKwh);
   if (tier) return tier.discountPercent;
   if (state === "CE" && kwh >= CE_MID_MIN_KWH) return CE_MID_DISCOUNT_PERCENT;
+  if (state === "CE" && kwh < CE_ALTIS_MIN_KWH) return JOA_DISCOUNT_PERCENT;
   return BASE_DISCOUNT_PERCENT;
 }
 
