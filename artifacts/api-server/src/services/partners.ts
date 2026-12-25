@@ -1,7 +1,7 @@
 import { ALTIS_MIN_KWH, estimatedKwh, isOnHold } from "./pricing.ts";
 
 /** Usinas parceiras por estado e por consumo (regra do Marconi, 05/12/2026, em kWh/mês):
- * PE: a partir de 1.000 kWh na Altis (20% até 10.000 kWh), as demais na Conecta (regra de 25/12/2026);
+ * PE: a partir de 1.000 kWh na Altis (20% até 10.000 kWh), as demais na Conecta, com 15% (regra de 25/12/2026);
  * CE: a partir de 1.000 kWh na Altis (20%; 25% de 5.000 a 10.000 kWh), as demais na Joa, com 15% (regra de 25/12/2026);
  * BA: só Altis, a partir de 1.000 kWh (a Joa não atende a Bahia; abaixo de 1.000 kWh não há oferta);
  * AL, PA e RN: só Joa, 15% abaixo de 10.000 kWh/mês e 20% a partir daí;
@@ -28,7 +28,7 @@ export function partnersForState(
 
 /** Resumo das condições da usina pro PYX apresentar na hora da escolha. */
 export function partnerOfferSummary(partner: string, icmsNote: string): string {
-  if (partner === "Conecta Energia") return "Conecta Energia: 20% de desconto, contrato de 1 ano, cancelável com aviso de 90 dias e sem multa — sem ICMS na sua conta, desconto cheio";
+  if (partner === "Conecta Energia") return "Conecta Energia: 15% de desconto, contrato de 1 ano, cancelável com aviso de 90 dias e sem multa — sem ICMS na sua conta, desconto cheio";
   if (partner === "Joa Energia") return "Joa Energia: 15% de desconto abaixo de 10.000 kWh/mês e 20% a partir daí, contrato de 1 ano, cancelável com aviso de 90 dias e sem multa, com " + icmsNote;
   return "Altis Energia: 30% para contas de 10.000 a 20.000 kWh/mês e 32% acima disso (em Pernambuco e na Bahia, 20% de 1.000 a 10.000 kWh/mês; no Ceará, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês), contrato de 1 ano, cancelável com aviso de 90 dias e sem multa, com " + icmsNote;
 }

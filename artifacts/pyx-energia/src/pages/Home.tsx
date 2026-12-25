@@ -439,7 +439,7 @@ export default function Home() {
                   Energia mais barata para <span className="text-gradient-pyx font-normal">diferentes perfis</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Se a sua fatura de energia é <strong className="text-foreground font-medium">a partir de R$ 450 mensais</strong> — na Bahia, somente via parceiro Altis, a partir de 1.000 kWh/mês —, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
+                  Se a sua fatura de energia é <strong className="text-foreground font-medium">a partir de 1.000 kWh por mês</strong> — na Bahia, somente via parceiro Altis —, a PYX analisa sua unidade e mostra quanto você pode economizar, em casa ou no seu negócio.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

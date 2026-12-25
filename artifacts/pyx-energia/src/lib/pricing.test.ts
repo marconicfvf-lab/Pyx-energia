@@ -11,7 +11,7 @@ import {
 describe("tabela de desconto pelo valor da conta", () => {
   it("20% até 10.000 kWh/mês, 30% até 20.000 kWh/mês e 32% acima (faixas em kWh)", () => {
     assert.equal(discountPercentForBill(449), 0);
-    assert.equal(discountPercentForBill(MIN_BILL), 20);
+    assert.equal(discountPercentForBill(MIN_BILL), 15);
     assert.equal(discountPercentForBill(3000), 20);
     // sem kWh informado, estima pela tarifa (R$ 1,0821/kWh): 10.000 kWh ≈ R$ 10.821
     assert.equal(discountPercentForBill(10000), 20);
@@ -54,7 +54,7 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(quote.monthly, (quote.compensatedEnergy - quote.retainedIcms) * 0.3);
     // Conecta: PE abaixo de 1.000 kWh/mês
     assert.equal(quoteSavings(636, undefined, "PE").retainedIcms, 0);
-    assert.equal(quoteSavings(636, undefined, "PE").monthly.toFixed(2), "95.64");
+    assert.equal(quoteSavings(636, undefined, "PE").monthly.toFixed(2), "71.73");
     // Altis em PE; Joa em todos os outros estados, inclusive no Ceará
     for (const bill of [1069, 3000, 15000]) assert.ok(quoteSavings(bill, undefined, "PE").retainedIcms > 0);
     assert.equal(quoteSavings(1068, undefined, "PE").retainedIcms, 0);
@@ -91,7 +91,8 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(9999, "PA", 9999), 15);
     assert.equal(discountPercentForBill(9999, "PA", 10000), 20);
     // abaixo de 1.000 kWh/mês o Ceará fica com a Joá
-    assert.equal(discountPercentForBill(900, "CE", 999), 15);
+    for (const uf of ["PE", "CE", null]) assert.equal(discountPercentForBill(900, uf, 999), 15);
+    assert.equal(discountPercentForBill(1000, "PE", 1000), 20);
     assert.equal(discountPercentForBill(950, "CE", 1000), 20);
   });
 });
