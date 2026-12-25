@@ -244,12 +244,18 @@ export function Calculator() {
               <dt className="text-muted-foreground">Iluminação pública (não compensável)</dt>
               <dd className="text-foreground">{formatCurrency(bill * 0.08)}</dd>
             </div>
+            {quote.retainedIcms > 0 && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">ICMS da energia compensada (fica na fatura)</dt>
+                <dd className="text-foreground">{formatCurrency(quote.retainedIcms)}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Energia compensada estimada</dt>
-              <dd className="text-foreground">{formatCurrency(compensatedEnergy)}</dd>
+              <dt className="text-muted-foreground">Energia compensável estimada</dt>
+              <dd className="text-foreground">{formatCurrency(compensatedEnergy - quote.retainedIcms)}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-foreground">Desconto sobre a energia compensada</dt>
+              <dt className="text-foreground">Desconto sobre a energia compensável</dt>
               <dd className="font-semibold text-primary">{discountPercent}%</dd>
             </div>
           </dl>

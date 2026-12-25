@@ -5,7 +5,7 @@ import { estimatedKwh } from "./pricing.ts";
  * CE: a partir de 5.000 kWh na Altis (25% de 5.000 a 10.000 kWh; regra de 07/12/2026), as demais na Joa;
  * BA: só Altis, a partir de 1.000 kWh (a Joa não atende a Bahia; abaixo de 1.000 kWh não há oferta);
  * AL, PA, PI e RN: só Joa, 20% em qualquer conta.
- * Altis paga 1 conta de comissão na assinatura; Joa e Conecta, 10 pontos ao mês. */
+ * Altis paga 1 conta de comissão na assinatura; Conecta, 10 pontos ao mês; Joa, 5 (margem de 25%). */
 export const PLANT_PARTNERS: Record<string, string[]> = {
   PE: ["Altis Energia", "Conecta Energia"],
   CE: ["Altis Energia", "Joa Energia"],
