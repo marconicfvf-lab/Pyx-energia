@@ -15,6 +15,15 @@ import {
 } from "@workspace/db";
 import { extractCity, extractName, ON_HOLD_REPLY, runAgent, type AgentTurn } from "./agent";
 import { billDiffers, billQuestion, chosenBill, latestBill, pendingBill, readBill, type BillFacts } from "./billTotal";
+import {
+  approvalReply,
+  approvalState,
+  documentReceivedReply,
+  DOCUMENTS_DONE_REPLY,
+  requiredDocuments,
+  saysDocumentsAreDone,
+  sentDocuments,
+} from "./documents";
 import { flagHighValueLead } from "./highValue";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
@@ -339,7 +348,7 @@ async function setAverageBill(lead: Lead, averageBill: number): Promise<void> {
 }
 
 const SIMULATION_SENT_REPLY =
-  "Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, você recebe o contrato e o termo de adesão para assinar. Se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa).";
+  "Acabei de te mandar um PDF com a simulação da sua economia — dá uma olhada e me diz se aprova. Aprovando, eu te peço os documentos e depois você recebe o contrato e o termo de adesão para assinar.";
 
 /** Opens its own task even when the bot already has a generic one pending. */
 async function flagMediumVoltage(leadId: number): Promise<void> {
@@ -390,10 +399,14 @@ export interface InboundMediaInput {
   content: Buffer | null;
 }
 
+function hintsBill(media: InboundMediaInput): boolean {
+  return /(fatura|conta)/i.test(`${media.fileName ?? ""} ${media.caption ?? ""}`);
+}
+
 function guessDocumentKind(media: InboundMediaInput): "fatura" | "documento" | "outro" {
   const hint = `${media.fileName ?? ""} ${media.caption ?? ""}`.toLowerCase();
   if (/(\brg\b|\bcnh\b|documento|cpf|cnpj|contrato social)/i.test(hint)) return "documento";
-  if (/(fatura|conta)/i.test(hint)) return "fatura";
+  if (hintsBill(media)) return "fatura";
   // In this funnel an uncaptioned photo or PDF is almost always the bill.
   if (/^(image\/|application\/pdf)/.test(media.mimeType)) return "fatura";
   return "outro";
@@ -568,9 +581,16 @@ export async function handleInbound(input: {
   if (input.media && lead) {
     let pdfSent = false;
     const media = input.media;
-    const kind = guessDocumentKind(media);
     let stored = false;
     const pdfText = media.content ? await readPdfText(media.content, media.mimeType) : "";
+    // After the approval the files are the adhesion documents, so an uncaptioned
+    // photo is no longer assumed to be the bill.
+    const collecting = approvalState(historyForContext) === "approved";
+    const guessed = guessDocumentKind(media);
+    const kind =
+      collecting && guessed === "fatura" && readBill(pdfText).total === undefined && !hintsBill(media)
+        ? "documento"
+        : guessed;
     const mediumVoltage =
       media.content !== null &&
       kind !== "documento" &&
@@ -611,7 +631,15 @@ export async function handleInbound(input: {
         if (botActive && mustAsk) {
           // The simulation and the contract follow this value: the customer decides it.
           question = billQuestion(total, informed);
-        } else if (input.channel === "whatsapp" && phone && lead.averageBill && botActive && !mediumVoltage) {
+        } else if (
+          input.channel === "whatsapp" &&
+          phone &&
+          lead.averageBill &&
+          botActive &&
+          !mediumVoltage &&
+          // The approved simulation stands unless the bill changed its value.
+          !(collecting && Math.round(lead.averageBill) === informed)
+        ) {
           pdfSent = await sendSimulation(lead, phone, conversation.id);
         }
       }
@@ -646,10 +674,12 @@ export async function handleInbound(input: {
       ? ON_HOLD_REPLY
       : !stored
       ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
+      : collecting && !pdfSent
+      ? documentReceivedReply(lead.customerType)
       : kind === "fatura"
         ? pdfSent
           ? "Fatura recebida! " + SIMULATION_SENT_REPLY
-          : "Fatura recebida, obrigado! Para eu montar a simulação certinha, me confirma o valor médio da sua conta de luz. E se ainda não enviou, me manda também os documentos: CNH (pessoa física) ou contrato social, cartão CNPJ e CNH do sócio administrador (empresa)."
+          : "Fatura recebida, obrigado! Para eu montar a simulação certinha, me confirma o valor médio da sua conta de luz."
         : "Documento recebido, obrigado! Se ainda não mandou, me envia também a foto da última fatura de energia para eu montar a simulação real da sua conta.";
     let mediaProviderMessageId: string | undefined;
     if (input.channel === "whatsapp" && phone) {
@@ -696,6 +726,24 @@ export async function handleInbound(input: {
     });
     return { conversation, reply, handoff: false, leadId: lead.id };
   }
+
+function isApproval(text: string): boolean {
+  return (
+    /^\s*(ok+[!.]?|aprovo[u]?[!.]?|aprovad[oa][!.]?|aceito[!.]?|concordo[!.]?|pode mandar|fechado[!.]?|autorizo|quero sim)/i.test(text.trim()) &&
+    !/n[ãa]o|discord|recus|cancel/i.test(text)
+  );
+}
+
+/** Sends a scripted answer and records it; `stored` keeps a marker the customer does not see. */
+async function replyOnWhatsApp(conversation: Conversation, lead: Lead, phone: string, reply: string, stored = reply) {
+  const sent = await sendWhatsApp(phone, reply);
+  if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
+  await recordMessage(conversation.id, "saida", stored, {
+    fromAgent: true,
+    ...(sent.providerMessageId ? { providerMessageId: sent.providerMessageId } : {}),
+  });
+  return { conversation, reply, handoff: false, leadId: lead.id };
+}
 
 async function sendContractAndTermo(params: {
   lead: Lead;
@@ -748,6 +796,7 @@ async function sendContractAndTermo(params: {
   // quando a frase é inequívoca — qualquer ambiguidade vira pergunta de
   // confirmação, porque contrato com o plano errado é o erro mais caro do funil.
   if (
+    env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
     phone &&
@@ -793,7 +842,7 @@ async function sendContractAndTermo(params: {
           const reply =
             "Anotado: usina " + generator + "! Acabei de te enviar o contrato e o termo de adesão, ambos com a referência " +
             reference +
-            " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social, cartão CNPJ e CNH do sócio administrador), já aproveita pra mandar.";
+            " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social e CNH do sócio administrador), já aproveita pra mandar.";
           await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
           return { conversation, reply, handoff: false, leadId: lead.id };
         }
@@ -805,15 +854,49 @@ async function sendContractAndTermo(params: {
     }
   }
 
+  const approval = approvalState(history);
+  if (lead && phone && input.channel === "whatsapp" && approval === "approved" && saysDocumentsAreDone(input.text)) {
+    const reply = sentDocuments(history)
+      ? DOCUMENTS_DONE_REPLY
+      : `Ainda não recebi nenhum documento por aqui. Para a adesão eu preciso de: ${requiredDocuments(lead.customerType)}.`;
+    return replyOnWhatsApp(conversation, lead, phone, reply);
+  }
+
+  // Approval of the simulation: first the documents, then contract and term.
+  if (
+    !env.autoContract &&
+    lead &&
+    !isOnHold(lead.state) &&
+    phone &&
+    input.channel === "whatsapp" &&
+    approval === "simulated" &&
+    !pending &&
+    isApproval(input.text)
+  ) {
+    const [reference] = await sentSimulations(lead.id);
+    const [generator, ...others] = partnersForState(lead.state, lead.averageBill);
+    if (generator && others.length === 0 && !lead.generatorName) {
+      await db.update(leadsTable).set({ generatorName: generator }).where(eq(leadsTable.id, lead.id));
+    }
+    await db.insert(activitiesTable).values({
+      leadId: lead.id,
+      type: "whatsapp",
+      content: `Simulação ${reference} aprovada pelo cliente.`,
+    });
+    await advanceStage(lead, "documentos");
+    const reply = approvalReply(reference, lead.customerType);
+    return replyOnWhatsApp(conversation, lead, phone, reply.sent, reply.stored);
+  }
+
   // Approval of the simulation PDF triggers contract + adhesion term delivery.
   if (
+    env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
     phone &&
     input.channel === "whatsapp" &&
     lead.averageBill &&
-    /^\s*(ok+[!.]?|aprovo[u]?[!.]?|aprovad[oa][!.]?|aceito[!.]?|concordo[!.]?|pode mandar|fechado[!.]?|autorizo|quero sim)/i.test(input.text.trim()) &&
-    !/n[ãa]o|discord|recus|cancel/i.test(input.text) &&
+    isApproval(input.text) &&
     !pending &&
     history.some((m) => m.role === "agente" && m.text.includes("[PDF] Simulação")) &&
     !history.some((m) => m.role === "agente" && m.text.includes("[PDF] Seu contrato"))
@@ -854,7 +937,7 @@ async function sendContractAndTermo(params: {
         const reply =
           "Perfeito! Acabei de te enviar dois documentos: o contrato de adesão e o termo de adesão, ambos com a referência " +
           reference +
-          " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social, cartão CNPJ e CNH do sócio administrador), já aproveita pra mandar.";
+          " da sua simulação. Confere os dados e me responde aqui confirmando o aceite. Se faltar algum documento (CNH ou, para empresa, contrato social e CNH do sócio administrador), já aproveita pra mandar.";
         await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
         return { conversation, reply, handoff: false, leadId: lead.id };
       }

@@ -108,8 +108,8 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
-    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça os documentos, uma coisa de cada vez. Para CPF: (1) foto ou PDF da última fatura de energia e (2) a CNH. Para CNPJ: (1) foto ou PDF da última fatura de energia, (2) contrato social, (3) cartão CNPJ e (4) CNH do sócio administrador. Se a pessoa não tiver CNH, o RG serve no lugar.",
-    "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta e envia um PDF pequeno com essa simulação; o cliente aprovando a simulação, recebe o contrato e o termo de adesão para assinar; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois da aprovação da simulação.",
+    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça só a foto ou o PDF da última fatura de energia. Os outros documentos vêm depois que o cliente aprova a simulação. Para CPF: a CNH do titular da conta. Para CNPJ: o contrato social, a conta de luz em nome da empresa e a CNH do sócio administrador. Se a pessoa não tiver CNH, o RG serve no lugar.",
+    "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta e envia um PDF pequeno com essa simulação; o cliente aprovando a simulação, envia os documentos; depois recebe para assinar o contrato, que é com a PYX, e o termo de adesão, que é da usina parceira; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois dos documentos.",
     "As faturas e documentos podem ser enviados por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
     "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor, ou se a unidade for de média ou alta tensão; nesses casos avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
@@ -437,7 +437,7 @@ function scriptedReply(
     };
   }
   return {
-    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia ${customerType === "CNPJ" ? "uma foto ou PDF da última fatura de energia, o contrato social, o cartão CNPJ e a CNH do sócio administrador" : "uma foto ou PDF da última fatura de energia e a sua CNH (ou RG)"}. Com a fatura eu monto a simulação real e te mando um PDF com ela; você aprovando, recebe o contrato e o termo de adesão para assinar.`,    extracted,
+    reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano), com ${savings.discountPercent}% de desconto. Para fechar a proposta, me envia uma foto ou PDF da última fatura de energia. Com ela eu monto a simulação real e te mando em PDF; você aprovando, eu peço os documentos e depois você recebe o contrato e o termo de adesão para assinar.`,    extracted,
     handoff: false,
     qualified: true,
   };

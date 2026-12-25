@@ -50,7 +50,7 @@ const GREEN = "#7fd39a";
 const GOLD = "#e8bd55";
 
 const STEPS: Array<[string, string]> = [
-  ["Você aprova a simulação", "Responda aqui mesmo no WhatsApp. Depois disso, enviamos o contrato e o termo de adesão para assinar."],
+  ["Você aprova a simulação", "Responda no WhatsApp e envie os documentos. Depois você recebe o contrato e o termo de adesão para assinar."],
   ["Injeção de créditos", "As usinas solares parceiras da PYX injetam a energia na rede e os créditos caem na sua unidade."],
   ["Economia todo mês", "Você paga menos pela mesma energia. Nada muda na sua instalação."],
 ];
