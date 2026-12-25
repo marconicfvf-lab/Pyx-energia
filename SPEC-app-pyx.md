@@ -101,7 +101,7 @@ Economia do cliente; relatório dos sócios (carteira, receita, lucro, inadimpl�
 - Padrão: GD I (sem Fio B). GD II é exceção marcada na usina.
 
 ### 5.2 Margem, desconto e spread
-- Cada gerador libera uma margem máxima, configurável por gerador e usina: Conecta e Joa até 30%; Altis até 40%.
+- Cada gerador libera uma margem máxima, configurável por gerador e usina: Conecta até 30%; Joa até 25%; Altis até 40%.
 - `desconto_cliente` ≤ `margem_gerador` − `piso_spread`.
 - `spread_pontos = margem_gerador − desconto_cliente`.
 - Exemplo de teste: energia compensada R$ 10.000, margem 40%, desconto 25%. Cliente paga R$ 7.500; gerador recebe R$ 6.000; PYX fica com R$ 1.500.
