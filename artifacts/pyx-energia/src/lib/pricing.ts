@@ -72,6 +72,11 @@ export const ICMS_BY_STATE: Record<string, number> = {
   AL: 20.5, BA: 20.5, CE: 20, PA: 19, PE: 20.5, PI: 22.5, RN: 20,
 };
 
+/** Sem estado conhecido, vale a alíquota mais comum da região. */
+const DEFAULT_ICMS_PERCENT = 20.5;
+/** Em Pernambuco, a partir deste consumo a conta vai para a Altis; abaixo, para a Conecta. */
+const ALTIS_MIN_KWH = 10000;
+
 /**
  * Tarifa de referência quando não há fatura para ler.
  * Calibrada em R$ 1,0821/kWh — média real medida em 9 faturas Neoenergia (out/2026).
@@ -127,13 +132,26 @@ export function compensatedEnergyValue(
   return Math.max(0, averageBill - availabilityCost(connection, state) - naoEnergia);
 }
 
+/** ICMS da energia compensada que continua na fatura, por conta do cliente: integral na
+ * Altis e na Joa em qualquer estado, nenhum na Conecta, que só atende Pernambuco abaixo
+ * de 10.000 kWh/mês (regra do Marconi, 25/12/2026). Não recebe desconto. */
+export function retainedIcms(
+  averageBill: number,
+  connection: ConnectionType = DEFAULT_CONNECTION,
+  state?: string | null,
+): number {
+  if (state === "PE" && estimatedKwh(averageBill, state) < ALTIS_MIN_KWH) return 0;
+  const rate = (state && ICMS_BY_STATE[state]) || DEFAULT_ICMS_PERCENT;
+  return compensatedEnergyValue(averageBill, connection, state) * (rate / 100);
+}
+
 export function estimateMonthlySavings(
   averageBill: number,
   connection: ConnectionType = DEFAULT_CONNECTION,
   state?: string | null,
 ): number {
   return (
-    compensatedEnergyValue(averageBill, connection, state) *
+    (compensatedEnergyValue(averageBill, connection, state) - retainedIcms(averageBill, connection, state)) *
     (discountPercentForBill(averageBill, state) / 100)
   );
 }
@@ -169,6 +187,7 @@ export function quoteSavings(
   return {
     discountPercent: discountPercentForBill(averageBill, state),
     compensatedEnergy: compensatedEnergyValue(averageBill, connection, state),
+    retainedIcms: retainedIcms(averageBill, connection, state),
     minimumCharge: availabilityCost(connection, state),
     tariff: tariffForState(state),
     monthly,

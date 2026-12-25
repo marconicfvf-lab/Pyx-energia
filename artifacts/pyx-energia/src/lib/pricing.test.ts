@@ -2,14 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   discountPercentForBill,
-  formatCurrency,
   MIN_BILL,
   minBillForState,
   parseBillInput,
   quoteSavings,
 } from "./pricing.ts";
-
-const brl = (value: number) => formatCurrency(value).replace(/ /g, " ");
 
 describe("tabela de desconto pelo valor da conta", () => {
   it("20% até 10.000 kWh/mês, 30% até 20.000 kWh/mês e 32% acima (faixas em kWh)", () => {
@@ -42,11 +39,17 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.ok(pa.minimumCharge > ce.minimumCharge);
   });
 
-  it("mantém os impostos na base e o anual igual a 12 vezes o mensal", () => {
-    const quote = quoteSavings(parseBillInput("14000"));
+  it("deixa o ICMS fora do desconto na Altis e na Joa, não na Conecta, e o anual igual a 12 vezes o mensal", () => {
+    const quote = quoteSavings(parseBillInput("14000"), undefined, "CE");
     assert.equal(quote.discountPercent, 30);
-    assert.equal(brl(quote.compensatedEnergy), "R$ 12.772");
-    assert.equal(quote.monthly, quote.compensatedEnergy * 0.3);
+    assert.equal(quote.retainedIcms, quote.compensatedEnergy * 0.2);
+    assert.equal(quote.monthly, (quote.compensatedEnergy - quote.retainedIcms) * 0.3);
+    // Conecta: PE abaixo de 10.000 kWh/mês
+    assert.equal(quoteSavings(636, undefined, "PE").retainedIcms, 0);
+    assert.equal(quoteSavings(636, undefined, "PE").monthly.toFixed(2), "95.64");
+    // Altis em PE; Joa em todos os outros estados, inclusive no Ceará
+    assert.ok(quoteSavings(15000, undefined, "PE").retainedIcms > 0);
+    for (const uf of ["AL", "CE", "PA", "PI", "RN"]) assert.ok(quoteSavings(1000, undefined, uf).retainedIcms > 0);
     for (const bill of [500, 2500, 5000, 14000, 20000]) {
       const q = quoteSavings(bill);
       assert.equal(q.annual, q.monthly * 12);

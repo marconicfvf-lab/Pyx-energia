@@ -63,7 +63,7 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const ref = simulationReference(data.leadId);
   head(d, "CONTRATO DE ADESÃO À GERAÇÃO COMPARTILHADA DE ENERGIA", ref);
   const years = contractYearsFor(data);
-  const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill);
+  const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill, data.state);
   const pctTxt = String(pct).replace(".", ",");
   const plano = planLabel(years, data.state);
   const prazo = "4.1. O presente contrato vigora pelo prazo de 1 (um) ano, contado do início da compensação de créditos.\n\n4.2. O ADERENTE pode cancelar o contrato com aviso prévio de 90 (noventa) dias, sem multa, respeitados os ciclos de faturamento em curso.";
@@ -93,7 +93,7 @@ export async function buildTermoPdf(data: ContractData): Promise<Buffer> {
   const ref = simulationReference(data.leadId);
   head(d, "TERMO DE ADESÃO E RESUMO DO PLANO", ref);
   const years = contractYearsFor(data);
-  const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill);
+  const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill, data.state);
   const rows: [string, string][] = [
     ["Aderente", data.name ?? "(a informar)"],
     [data.customerType?.toLowerCase() === "cnpj" ? "CNPJ" : "CPF", data.cpfCnpj ?? "(a informar)"],
