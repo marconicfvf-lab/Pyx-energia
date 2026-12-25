@@ -16,6 +16,9 @@ export const env = {
   /** Zapster API: server-side only, never shipped to the browser. */
   zapsterToken: str("ZAPSTER_API_TOKEN"),
   zapsterInstanceId: str("ZAPSTER_INSTANCE_ID"),
+  /** Garimpa (prospecting app): both empty means it is not told about replies. */
+  garimpaUrl: str("GARIMPA_URL"),
+  garimpaSecret: str("GARIMPA_SEGREDO"),
   webhookToken: str("WHATSAPP_WEBHOOK_TOKEN"),
   geminiApiKey: str("GEMINI_API_KEY"),
   geminiModel: str("GEMINI_MODEL", "gemini-3.6-flash"),

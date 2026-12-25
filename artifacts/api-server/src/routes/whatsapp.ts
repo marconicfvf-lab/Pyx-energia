@@ -7,6 +7,7 @@ import {
   isInboundAlreadyRecorded,
   recordOutboundEcho,
 } from "../services/conversations";
+import { notifyGarimpa } from "../services/garimpa";
 import { normalizePhone } from "../services/phone";
 import { downloadInboundMedia, parseInbound } from "../services/whatsapp";
 import { sniffMimeType } from "../services/zapsterWebhook";
@@ -104,7 +105,7 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
         inbound.media?.url && mediaContent
           ? (sniffMimeType(mediaContent) ?? inbound.media.mimeType)
           : inbound.media?.mimeType;
-      await handleInbound({
+      const result = await handleInbound({
         channel: "whatsapp",
         contactKey: phone,
         phone,
@@ -122,6 +123,7 @@ router.post("/webhooks/whatsapp", async (req, res): Promise<void> => {
             }
           : {}),
       });
+      await notifyGarimpa(result.optedOut ? "sair" : "respondeu", phone);
     } catch (error) {
       logger.error({ err: error }, "Falha ao processar mensagem do WhatsApp");
     }

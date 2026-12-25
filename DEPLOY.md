@@ -29,6 +29,7 @@ STATIC_DIR=artifacts/pyx-energia/dist/public PORT=8080 node artifacts/api-server
 | `VITE_CLERK_PUBLISHABLE_KEY` | sim (build) | Mesma publishable key. No domínio pyxenergia.com use a chave de produção (`pk_live_...`), não `pk_test_...`. As páginas públicas não carregam o Clerk; `/sign-in`, `/sign-up` e `/painel` dependem dessa chave. |
 | `WHATSAPP_PROVIDER` | não | `zapster`, `evolution`, `cloud` ou `log` (padrão) |
 | `ZAPSTER_API_TOKEN` / `ZAPSTER_INSTANCE_ID` | se `zapster` | Zapster API. O token fica só no servidor. |
+| `GARIMPA_URL` / `GARIMPA_SEGREDO` | não | Avisa a Garimpa quando alguém responde ou pede "SAIR" no WhatsApp. O segredo é igual a `APP_PYX_SEGREDO` lá. Só o telefone e o tipo do aviso são enviados. |
 | `EVOLUTION_API_URL` / `EVOLUTION_API_KEY` / `EVOLUTION_INSTANCE` | se `evolution` | Evolution API |
 | `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_ACCESS_TOKEN` | se `cloud` | Meta Cloud API |
 | `WHATSAPP_WEBHOOK_TOKEN` | recomendada | Valida `/api/webhooks/whatsapp` |

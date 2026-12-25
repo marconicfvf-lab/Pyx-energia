@@ -92,6 +92,8 @@ export interface InboundResult {
   reply: string | null;
   handoff: boolean;
   leadId: number | null;
+  /** True when this message was a request to stop receiving messages. */
+  optedOut?: boolean;
 }
 
 export async function getOrCreateConversation(
@@ -318,7 +320,7 @@ export async function handleInbound(input: {
       .where(eq(conversationsTable.id, conversation.id));
     await recordMessage(conversation.id, "saida", reply, { fromAgent: true });
     if (input.channel === "whatsapp") await sendWhatsApp(phone, reply);
-    return { conversation, reply, handoff: false, leadId: conversation.leadId };
+    return { conversation, reply, handoff: false, leadId: conversation.leadId, optedOut: true };
   }
 
   const lead = await ensureLead(
