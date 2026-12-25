@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseZapsterInbound, sniffMimeType } from "./zapsterWebhook.ts";
+import { hasHiddenPhone, parseZapsterInbound, sniffMimeType } from "./zapsterWebhook.ts";
 
 // Formato dos exemplos em developer.zapsterapi.com/pt-BR/v1/webhooks/available-events
 function evento(data: Record<string, unknown>): Record<string, unknown> {
@@ -60,6 +60,22 @@ describe("webhook da Zapster", () => {
       null,
     );
     assert.equal(parseZapsterInbound(evento({ type: "location", content: { location: {} } })), null);
+  });
+
+  it("no número oficial, telefone oculto (BSUID) nunca é lido como telefone", () => {
+    const oculto = evento({
+      content: { text: "Oi" },
+      sender: { name: "Maria Teste", id: "BR.81999990000", phone_number: null, bsuid: "BR.81999990000" },
+    });
+    assert.equal(parseZapsterInbound(oculto), null);
+    assert.equal(hasHiddenPhone(oculto), true);
+
+    const visivel = evento({
+      content: { text: "Oi" },
+      sender: { id: "5581999990000", phone_number: "5581999990000", bsuid: "BR.13491208655302741918" },
+    });
+    assert.equal(parseZapsterInbound(visivel)?.phone, "5581999990000");
+    assert.equal(hasHiddenPhone(visivel), false);
   });
 
   it("reconhece o tipo do arquivo pelos primeiros bytes", () => {

@@ -41,6 +41,17 @@ export function sniffMimeType(content: Buffer): string | null {
 }
 
 /**
+ * On an official (Meta) number the customer can hide the phone. sender.id is
+ * then a BSUID such as "BR.1349..." instead of a phone, and its digits must
+ * never be taken for one, or the reply could reach a stranger.
+ * Contract: https://developer.zapsterapi.com/pt-BR/v1/guides/send-to-bsuid
+ */
+export function hasHiddenPhone(payload: Record<string, unknown>): boolean {
+  const id = readString(asRecord(asRecord(payload["data"])["sender"]), "id");
+  return id !== undefined && /^[A-Z]{2}\./i.test(id);
+}
+
+/**
  * Zapster event envelope: { id, type, created_at, data }. Only message.received
  * is handled; data.id is the WhatsApp message id (the event id changes on every
  * redelivery, so it is useless for deduplication).
@@ -52,7 +63,7 @@ export function parseZapsterInbound(payload: Record<string, unknown>): ZapsterIn
   const recipient = asRecord(data["recipient"]);
   if (readString(recipient, "type") === "group") return null;
   const phone = readString(sender, "id");
-  if (!phone) return null;
+  if (!phone || hasHiddenPhone(payload)) return null;
   const content = asRecord(data["content"]);
   const text = readString(content, "text");
   const mediaUrl = readString(asRecord(content["media"]), "url");

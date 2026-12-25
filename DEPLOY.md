@@ -67,6 +67,16 @@ mensagem repetida é descartada pelo id da mensagem. Depois de muitas horas de
 falhas seguidas ela desliga o webhook e avisa por e-mail; rodar o comando do
 passo 3 de novo religa.
 
+No número oficial (Meta):
+
+- Texto livre só é entregue até 24 horas depois da última mensagem do cliente.
+  Fora disso a Meta exige um modelo aprovado, que o App PYX ainda não envia:
+  campanhas e retomadas por este provedor não chegam.
+- Quem oculta o telefone chega só com um código da Meta. O app não responde
+  esses contatos e deixa um aviso no log.
+- Só um robô por número: antes de ligar, confira com `... run zapster instancia`
+  se não há outro webhook respondendo na mesma instância.
+
 **Evolution API** (lê QR code, o celular continua funcionando)
 
 1. Na Vercel: `WHATSAPP_PROVIDER=evolution`, `EVOLUTION_API_URL`,

@@ -1,6 +1,6 @@
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
-import { parseZapsterInbound } from "./zapsterWebhook";
+import { hasHiddenPhone, parseZapsterInbound } from "./zapsterWebhook";
 
 export interface SendResult {
   ok: boolean;
@@ -190,7 +190,11 @@ export function parseInbound(payload: Record<string, unknown>): InboundMessage |
   // top-level "type"; Meta sends "object"/"entry".
   const zapsterEvent = readString(payload, "type");
   if (zapsterEvent && !asRecord(payload["data"])["key"]) {
-    return zapsterEvent === "message.received" ? parseZapsterInbound(payload) : null;
+    if (zapsterEvent !== "message.received") return null;
+    if (hasHiddenPhone(payload)) {
+      logger.warn("Mensagem da Zapster sem telefone (cliente ocultou o número): não respondida");
+    }
+    return parseZapsterInbound(payload);
   }
   const evolutionData = asRecord(payload["data"]);
   const evolutionKey = asRecord(evolutionData["key"]);
