@@ -7,7 +7,7 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(400), 0);
     assert.equal(discountPercentForBill(450), 20);
     assert.equal(discountPercentForBill(3000), 20);
-    assert.equal(discountPercentForBill(25000, "PA"), 15);
+    assert.equal(discountPercentForBill(25000, "PA"), 20);
     assert.equal(discountPercentForBill(25000, "CE"), 32);
     // sem kWh, estima pela tarifa (R$ 1,0821/kWh): 10.000 kWh ≈ R$ 10.821; 20.000 kWh ≈ R$ 21.642
     assert.equal(discountPercentForBill(10000), 20);
@@ -22,9 +22,10 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(1300, "BA", 1000), 20);
   });
 
-  it("limita a Conecta a 20%, a Joa a 15% e deixa a Altis cobrir a tabela inteira", () => {
+  it("limita a Conecta a 20%, a Joa a 15% (20% a partir de 10.000 kWh) e deixa a Altis cobrir a tabela inteira", () => {
     assert.equal(partnerNominalDiscount("Conecta Energia", 25000), 20);
     assert.equal(partnerNominalDiscount("Joa Energia", 2000), 15);
+    assert.equal(partnerNominalDiscount("Joa Energia", 25000, "AL"), 20);
     assert.equal(partnerNominalDiscount("Altis Energia", 25000), 32);
   });
 
@@ -54,6 +55,8 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(7000, "PE", 7000), 20);
     assert.equal(discountPercentForBill(7000, "BA", 7000), 20);
     assert.equal(discountPercentForBill(7000, "RN", 7000), 15);
+    assert.equal(discountPercentForBill(9999, "PA", 9999), 15);
+    assert.equal(discountPercentForBill(9999, "PA", 10000), 20);
     assert.equal(discountPercentForBill(900, "CE", 999), 15);
     assert.equal(discountPercentForBill(950, "CE", 1000), 20);
   });
