@@ -2,6 +2,7 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { stripPhones } from "./phone";
 import { estimateSavings, formatBRL, parseBillAmount } from "./pricing";
+import { parseSiteSummary } from "./siteSummary";
 
 /** Bills below this are typos or the model echoing something else, not a bill. */
 const MIN_PLAUSIBLE_BILL = 30;
@@ -300,6 +301,15 @@ function extractFields(
     extracted.customerType = "CNPJ";
   } else if (/cpf|residencia|residência|casa|apartamento/i.test(message)) {
     extracted.customerType = "CPF";
+  }
+  // The site triage already asked everything; its summary beats the guesses above.
+  const summary = parseSiteSummary(message);
+  if (summary) {
+    if (summary.name && !known.name) extracted.name = summary.name;
+    if (summary.city && !known.city) extracted.city = summary.city;
+    if (summary.state && !known.state) extracted.state = summary.state;
+    if (summary.customerType) extracted.customerType = summary.customerType;
+    if (summary.distributor) extracted.distributor = summary.distributor;
   }
   return extracted;
 }

@@ -7,7 +7,8 @@ export interface ZapsterInbound {
   displayName?: string;
   providerMessageId?: string;
   media?: { mimeType: string; caption?: string; url: string };
-  fromMe: false;
+  /** True when the PYX team typed the message on the phone. */
+  fromMe: boolean;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -40,6 +41,12 @@ export function sniffMimeType(content: Buffer): string | null {
   return null;
 }
 
+/** The customer: whoever sent a received message, or received one PYX sent. */
+function contactOf(payload: Record<string, unknown>): Record<string, unknown> {
+  const data = asRecord(payload["data"]);
+  return asRecord(data[payload["type"] === "message.sent" ? "recipient" : "sender"]);
+}
+
 /**
  * On an official (Meta) number the customer can hide the phone. sender.id is
  * then a BSUID such as "BR.1349..." instead of a phone, and its digits must
@@ -47,27 +54,33 @@ export function sniffMimeType(content: Buffer): string | null {
  * Contract: https://developer.zapsterapi.com/pt-BR/v1/guides/send-to-bsuid
  */
 export function hasHiddenPhone(payload: Record<string, unknown>): boolean {
-  const id = readString(asRecord(asRecord(payload["data"])["sender"]), "id");
+  const id = readString(contactOf(payload), "id");
   return id !== undefined && /^[A-Z]{2}\./i.test(id);
 }
 
 /**
- * Zapster event envelope: { id, type, created_at, data }. Only message.received
- * is handled; data.id is the WhatsApp message id (the event id changes on every
- * redelivery, so it is useless for deduplication).
+ * Zapster event envelope: { id, type, created_at, data }. data.id is the
+ * WhatsApp message id (the event id changes on every redelivery, so it is
+ * useless for deduplication). Handles message.received and, from message.sent,
+ * only what the team typed on the phone (origin "whatsapp"): what this app
+ * sends comes back with origin "zapsterapi" and is already recorded.
  * Contract: https://developer.zapsterapi.com/pt-BR/v1/webhooks/available-events
  */
 export function parseZapsterInbound(payload: Record<string, unknown>): ZapsterInbound | null {
   const data = asRecord(payload["data"]);
-  const sender = asRecord(data["sender"]);
+  const fromMe = payload["type"] === "message.sent";
+  if (!fromMe && payload["type"] !== "message.received") return null;
+  if (fromMe && data["origin"] !== "whatsapp") return null;
+  const contact = contactOf(payload);
   const recipient = asRecord(data["recipient"]);
-  if (readString(recipient, "type") === "group") return null;
-  const phone = readString(sender, "id");
+  const chatType = readString(recipient, "type");
+  if (chatType === "group" || chatType === "channel") return null;
+  const phone = readString(contact, "id");
   if (!phone || hasHiddenPhone(payload)) return null;
   const content = asRecord(data["content"]);
   const text = readString(content, "text");
   const mediaUrl = readString(asRecord(content["media"]), "url");
-  const displayName = readString(sender, "name");
+  const displayName = readString(contact, "name");
   const providerMessageId = readString(data, "id");
   if (mediaUrl) {
     return {
@@ -80,7 +93,7 @@ export function parseZapsterInbound(payload: Record<string, unknown>): ZapsterIn
         ...(text ? { caption: text } : {}),
         url: mediaUrl,
       },
-      fromMe: false,
+      fromMe,
     };
   }
   if (!text) return null;
@@ -89,6 +102,6 @@ export function parseZapsterInbound(payload: Record<string, unknown>): ZapsterIn
     text,
     ...(displayName ? { displayName } : {}),
     ...(providerMessageId ? { providerMessageId } : {}),
-    fromMe: false,
+    fromMe,
   };
 }

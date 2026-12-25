@@ -11,7 +11,7 @@
 const API_URL = "https://api.zapsterapi.com/v1";
 /** Nome fixo: o cadastro é sempre atualizado, nunca duplicado. */
 const WEBHOOK_NAME = "integracao-agente-ia";
-const WEBHOOK_EVENTS = ["message.received"];
+const WEBHOOK_EVENTS = ["message.received", "message.sent"];
 
 interface AccountWebhook {
   id: string;

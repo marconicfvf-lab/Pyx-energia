@@ -190,8 +190,7 @@ export function parseInbound(payload: Record<string, unknown>): InboundMessage |
   // top-level "type"; Meta sends "object"/"entry".
   const zapsterEvent = readString(payload, "type");
   if (zapsterEvent && !asRecord(payload["data"])["key"]) {
-    if (zapsterEvent !== "message.received") return null;
-    if (hasHiddenPhone(payload)) {
+    if (zapsterEvent === "message.received" && hasHiddenPhone(payload)) {
       logger.warn("Mensagem da Zapster sem telefone (cliente ocultou o número): não respondida");
     }
     return parseZapsterInbound(payload);

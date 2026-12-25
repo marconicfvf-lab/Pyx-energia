@@ -57,8 +57,9 @@ painel, o robô sai da conversa sozinho.
    ```
 
    O comando usa sempre o nome `integracao-agente-ia`: se o webhook já existe,
-   ele troca o endereço em vez de criar outro. Só o evento `message.received`
-   é assinado, então o que se digita no celular não aparece no painel.
+   ele troca o endereço em vez de criar outro. Assina `message.received` e
+   `message.sent`; o segundo mostra no painel o que se digita no celular. No
+   número oficial isso depende da Coexistência da Meta estar ativa.
 4. Confira com `pnpm --filter @workspace/scripts run zapster instancia` e mande
    um texto de teste com `... run zapster enviar 5581999990000 "teste"`.
 
@@ -66,6 +67,13 @@ A Zapster reenvia um evento até 5 vezes quando não recebe resposta 2xx; a
 mensagem repetida é descartada pelo id da mensagem. Depois de muitas horas de
 falhas seguidas ela desliga o webhook e avisa por e-mail; rodar o comando do
 passo 3 de novo religa.
+
+Equipe e robô na mesma conversa: mensagem enviada pelo painel não desliga o
+robô (para isso, "Assumir conversa"); mensagem digitada no celular desliga o
+robô naquela conversa, até alguém clicar em "Devolver ao robô".
+
+Quem passa pela triagem do site chega com um resumo pronto; o robô lê nome,
+cidade, estado, tipo e conta e segue dali, sem perguntar de novo.
 
 No número oficial (Meta):
 

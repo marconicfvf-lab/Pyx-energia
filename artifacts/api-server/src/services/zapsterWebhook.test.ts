@@ -62,6 +62,25 @@ describe("webhook da Zapster", () => {
     assert.equal(parseZapsterInbound(evento({ type: "location", content: { location: {} } })), null);
   });
 
+  it("o que a equipe digita no celular entra como mensagem da PYX para o cliente", () => {
+    const doCelular = {
+      ...evento({
+        origin: "whatsapp",
+        content: { text: "Oi, aqui é da PYX" },
+        sender: { name: "PYX", id: "5581900000000" },
+        recipient: { name: "Maria Teste", id: "5581999990000", type: "chat" },
+      }),
+      type: "message.sent",
+    };
+    const lida = parseZapsterInbound(doCelular);
+    assert.equal(lida?.fromMe, true);
+    assert.equal(lida?.phone, "5581999990000");
+
+    const doApp = { ...doCelular, data: { ...(doCelular as { data: object }).data, origin: "zapsterapi" } };
+    assert.equal(parseZapsterInbound(doApp), null);
+    assert.equal(parseZapsterInbound({ ...doCelular, type: "message.read" }), null);
+  });
+
   it("no número oficial, telefone oculto (BSUID) nunca é lido como telefone", () => {
     const oculto = evento({
       content: { text: "Oi" },
