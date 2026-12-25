@@ -24,6 +24,9 @@ export const env = {
   geminiModel: str("GEMINI_MODEL", "gemini-3.6-flash"),
   salesWhatsapp,
   alertWhatsapp: str("PYX_ALERT_WHATSAPP", salesWhatsapp),
+  /** "1" makes the bot send the contract and the term on approval. Off until the
+   * contract with PYX and each plant's own term are ready. */
+  autoContract: str("CONTRATO_AUTOMATICO") === "1",
   appUrl: str("APP_URL", "https://pyxenergia.com"),
   /** Shared secret for the scheduled dispatch endpoint; empty disables it. */
   cronSecret: str("CRON_SECRET"),
