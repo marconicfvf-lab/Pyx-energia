@@ -34,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AgentsPanel } from "@/components/AgentsPanel";
 import { CampaignsPanel } from "@/components/CampaignsPanel";
 import { ConversationsPanel } from "@/components/ConversationsPanel";
 
@@ -335,7 +336,7 @@ export default function Dashboard() {
   const [state, setState] = useState<BrazilState | "">("");
   const [minBill, setMinBill] = useState<5000 | 10000 | undefined>(undefined);
   const [selectedLeadId, setSelectedLeadId] = useState<number | null>(null);
-  const [tab, setTab] = useState<"leads" | "conversas" | "campanhas">("leads");
+  const [tab, setTab] = useState<"leads" | "conversas" | "campanhas" | "agentes">("leads");
   const { data: kpis, isLoading: loadingKpis } = useGetDashboardKpis();
   const { data: leads = [], isLoading: loadingLeads } = useListLeads({
     search: search || undefined,
@@ -367,7 +368,7 @@ export default function Dashboard() {
         </div>
 
         <nav className="flex gap-2">
-          {(["leads", "conversas", "campanhas"] as const).map((item) => (
+          {(["leads", "conversas", "campanhas", "agentes"] as const).map((item) => (
             <button
               key={item}
               onClick={() => setTab(item)}
@@ -391,6 +392,7 @@ export default function Dashboard() {
 
         {tab === "conversas" && <ConversationsPanel />}
         {tab === "campanhas" && <CampaignsPanel />}
+        {tab === "agentes" && <AgentsPanel />}
 
         {tab === "leads" && (
         <section className="rounded-2xl border border-border/70 bg-white shadow-sm">

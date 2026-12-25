@@ -4,6 +4,7 @@ import { BillUpload } from "@/components/BillUpload";
 import { Slider } from "@/components/ui/slider";
 import { ArrowRight, Info, CheckCircle2 } from "lucide-react";
 import { trackLead, withAttribution } from "@/lib/tracking";
+import { getAgentCode, withAgentCode } from "@/lib/agent";
 import { openWhatsApp } from "@/lib/whatsapp";
 import { BrazilState, useCreateLead } from "@workspace/api-client-react";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
@@ -111,6 +112,7 @@ export function Calculator() {
           estimatedMonthlySavings: estimatedSavings,
           estimatedAnnualSavings: yearlySavings,
           source: withAttribution("calculator"),
+          agentCode: getAgentCode() ?? undefined,
           consentAccepted: true,
           consentText:
             "Autorizo a PYX Energia a tratar meus dados para contato comercial e simulação de economia, conforme a LGPD.",
@@ -126,7 +128,7 @@ export function Calculator() {
     trackLead("calculator", bill);
     // Abrir no clique (gesto do usuário): abrir depois da resposta da API
     // é bloqueado como pop-up no celular.
-    openWhatsApp("calculator", text);
+    openWhatsApp("calculator", withAgentCode(text));
   };
 
   return (

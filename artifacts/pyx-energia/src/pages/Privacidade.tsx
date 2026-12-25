@@ -49,6 +49,7 @@ export default function Privacidade() {
               <li>Dados que você informa nos formulários: nome, telefone/WhatsApp, CPF ou CNPJ, empresa e cargo, cidade e estado, valor médio da conta de luz e segmento.</li>
               <li>Documentos que você nos enviar para a adesão (por exemplo, conta de energia e documento de identificação do responsável).</li>
               <li>Dados de navegação e de origem do anúncio (como UTMs e identificadores de clique do Google e do Meta), quando você aceita os cookies.</li>
+              <li>O código do Agente PYX, quando você chega ao site pelo link de um agente. Ele fica guardado no seu navegador por até 90 dias e segue com o seu cadastro.</li>
               <li>Mensagens trocadas com a gente por WhatsApp, e-mail ou pelo chat do site.</li>
             </ul>
           </section>
@@ -69,6 +70,11 @@ export default function Privacidade() {
               Para concretizar a sua adesão, compartilhamos os dados necessários com a usina parceira responsável pelo
               contrato, e usamos fornecedores de tecnologia (hospedagem, banco de dados, WhatsApp, e-mail). Se você aceitar os
               cookies, o Google e o Meta recebem dados de navegação e de conversão para medir anúncios. Não vendemos seus dados.
+            </p>
+            <p className="mt-3">
+              Se você veio por um Agente PYX, ele vê no extrato de comissão apenas o seu primeiro nome, a inicial do
+              sobrenome, a data do cadastro e os meses em que a sua fatura foi paga. Não mostramos a ele seu telefone, seus
+              documentos nem o valor da sua conta.
             </p>
           </section>
 

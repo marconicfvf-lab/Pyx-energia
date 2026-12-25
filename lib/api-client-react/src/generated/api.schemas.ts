@@ -156,6 +156,8 @@ export interface LeadInput {
   consentAccepted: true;
   /** @minLength 10 */
   consentText: string;
+  /** Código do Agente PYX que trouxe o cliente. Código desconhecido é ignorado. */
+  agentCode?: string;
 }
 
 export interface LeadUpdate {
@@ -228,6 +230,132 @@ export interface DashboardKpis {
   lostLeads: number;
   monthlySavings: number;
   dueFollowUps: number;
+}
+
+export interface Agent {
+  id: number;
+  code: string;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  city: string | null;
+  /** @nullable */
+  state: string | null;
+  active: boolean;
+  statementToken: string;
+  createdAt: string;
+  clientCount: number;
+  pendingCents: number;
+  paidCents: number;
+}
+
+export interface AgentInput {
+  /** @minLength 2 */
+  name: string;
+  /** @minLength 8 */
+  phone: string;
+  email?: string;
+  city?: string;
+  state?: string;
+}
+
+export interface AgentUpdate {
+  active?: boolean;
+  replaceStatementLink?: boolean;
+}
+
+export type AgentClientOrigin = typeof AgentClientOrigin[keyof typeof AgentClientOrigin];
+
+
+export const AgentClientOrigin = {
+  link: 'link',
+  painel: 'painel',
+} as const;
+
+export interface AgentClient {
+  id: number;
+  leadId: number;
+  name: string;
+  phone: string;
+  stage: LeadStage;
+  origin: AgentClientOrigin;
+  linkedAt: string;
+  months: number;
+  maxMonths: number;
+}
+
+export interface AgentClientInput {
+  /** @minLength 8 */
+  phone: string;
+}
+
+export interface AgentCommission {
+  id: number;
+  agentClientId: number;
+  clientName: string;
+  referenceMonth: string;
+  receivedCents: number;
+  commissionCents: number;
+  clientPaidOn: string;
+  payBy: string;
+  /** @nullable */
+  paidOn: string | null;
+}
+
+export interface AgentCommissionInput {
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])$ */
+  referenceMonth: string;
+  /**
+     * @minimum 1
+     * @maximum 1000000000
+     */
+  receivedCents: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  clientPaidOn: string;
+}
+
+export interface AgentCommissionUpdate {
+  paid: boolean;
+}
+
+export type AgentDetail = Agent & {
+  clients: AgentClient[];
+  commissions: AgentCommission[];
+};
+
+export interface AgentStatementInput {
+  /**
+     * @minLength 20
+     * @maxLength 100
+     */
+  token: string;
+}
+
+export type AgentStatementClientsItem = {
+  name: string;
+  linkedAt: string;
+  months: number;
+  maxMonths: number;
+};
+
+export type AgentStatementEntriesItem = {
+  client: string;
+  referenceMonth: string;
+  commissionCents: number;
+  payBy: string;
+  /** @nullable */
+  paidOn: string | null;
+};
+
+export interface AgentStatement {
+  agentName: string;
+  code: string;
+  paidCents: number;
+  pendingCents: number;
+  clients: AgentStatementClientsItem[];
+  entries: AgentStatementEntriesItem[];
 }
 
 export type ConversationChannel = typeof ConversationChannel[keyof typeof ConversationChannel];
@@ -476,6 +604,11 @@ export type UnauthorizedResponse = Error;
  * Resource not found
  */
 export type NotFoundResponse = Error;
+
+/**
+ * Conflicts with an existing record
+ */
+export type ConflictResponse = Error;
 
 /**
  * Invalid request

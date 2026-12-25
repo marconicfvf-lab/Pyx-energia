@@ -27,6 +27,7 @@ import {
   UpdateLeadResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
+import { linkLeadToAgent } from "../services/agents";
 import { flagHighValueLead } from "../services/highValue";
 import { normalizePhone } from "../services/phone";
 import { publicLeadResponse } from "../services/publicLead";
@@ -92,6 +93,7 @@ router.post("/leads", async (req, res): Promise<void> => {
       ? undefined
       : fields[key];
   let lead: typeof leadsTable.$inferSelect | undefined;
+  let isNewLead = false;
   if (existing) {
     const updates: Record<string, unknown> = {
       consentAt: fields.consentAt,
@@ -125,11 +127,13 @@ router.post("/leads", async (req, res): Promise<void> => {
       .values({ ...fields, phone, source: parsed.data.source })
       .onConflictDoNothing()
       .returning();
+    isNewLead = Boolean(lead);
     if (!lead) {
       [lead] = await db.select().from(leadsTable).where(eq(leadsTable.phone, phone)).limit(1);
     }
   }
   if (!lead) throw new Error("Lead do site não foi gravado");
+  await linkLeadToAgent({ lead, isNewLead, rawCode: parsed.data.agentCode, source: parsed.data.source });
   await flagHighValueLead(lead);
   res.status(201).json(CreateLeadResponse.parse(publicLeadResponse(lead.id, phone, parsed.data, new Date())));
 });

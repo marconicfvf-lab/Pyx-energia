@@ -4,6 +4,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { ChatWidget } from "@/components/ChatWidget";
+import { isStatementPath } from "@/lib/agent";
 import { trackPageView } from "@/lib/tracking";
 import { Route, Switch, useLocation, Router as WouterRouter } from "wouter";
 import { useBrowserLocation } from "wouter/use-browser-location";
@@ -17,6 +18,7 @@ import Fortaleza from "@/pages/Fortaleza";
 import NotFound from "@/pages/not-found";
 
 const AuthShell = lazy(() => import("@/auth-shell"));
+const Extrato = lazy(() => import("@/pages/Extrato"));
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -59,6 +61,7 @@ function Routes() {
           <Route path="/energia-solar-por-assinatura" component={EnergiaSolarPorAssinatura} />
           <Route path="/recife" component={Recife} />
           <Route path="/fortaleza" component={Fortaleza} />
+          <Route path="/extrato" component={Extrato} />
           <Route path="/painel" component={AuthShell} />
           <Route path="/sign-in/*?" component={AuthShell} />
           <Route path="/sign-up/*?" component={AuthShell} />
@@ -83,11 +86,17 @@ function PageTracker() {
   return null;
 }
 
-/** Triagem do PYX em toda página pública (não no painel/login). */
+/** Triagem do PYX em toda página pública (não no painel/login nem no extrato do agente). */
 function PublicChatWidget() {
   const [location] = useLocation();
-  if (location.startsWith("/painel") || location.startsWith("/sign-in") || location.startsWith("/sign-up")) return null;
+  if (location.startsWith("/painel") || location.startsWith("/sign-in") || location.startsWith("/sign-up") || isStatementPath(location)) return null;
   return <ChatWidget />;
+}
+
+/** O extrato do agente não tem rastreadores, então não há o que consentir. */
+function PublicConsentBanner() {
+  const [location] = useLocation();
+  return isStatementPath(location) ? null : <ConsentBanner />;
 }
 
 function App() {
@@ -97,7 +106,7 @@ function App() {
         <Routes />
         <PageTracker />
         <PublicChatWidget />
-        <ConsentBanner />
+        <PublicConsentBanner />
         <Toaster />
       </QueryClientProvider>
     </WouterRouter>

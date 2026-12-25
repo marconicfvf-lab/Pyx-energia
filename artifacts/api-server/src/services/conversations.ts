@@ -13,6 +13,8 @@ import {
   type Lead,
   type Message,
 } from "@workspace/db";
+import { agentCodeFromText } from "./agentRules";
+import { linkLeadToAgent } from "./agents";
 import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
 import { flagHighValueLead } from "./highValue";
 import { extractPhone, stripPhones } from "./phone";
@@ -175,6 +177,7 @@ async function ensureLead(
   fallbackName: string,
   phone: string,
   source: string,
+  text: string,
 ): Promise<Lead | null> {
   if (conversation.leadId) {
     const [lead] = await db.select().from(leadsTable).where(eq(leadsTable.id, conversation.leadId));
@@ -192,6 +195,7 @@ async function ensureLead(
         .returning()
     )[0];
   if (!lead) return null;
+  await linkLeadToAgent({ lead, isNewLead: !existing, rawCode: agentCodeFromText(text), source });
   await db
     .update(conversationsTable)
     .set({ leadId: lead.id })
@@ -326,6 +330,7 @@ export async function handleInbound(input: {
     input.displayName?.trim() || "Contato sem nome",
     phone || pendingPhone(conversation.id),
     input.channel === "whatsapp" ? "whatsapp" : "chat-site",
+    input.text,
   );
 
   // Referral and representative intake: when the last thing the bot did was

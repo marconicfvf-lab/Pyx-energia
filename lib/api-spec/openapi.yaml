@@ -14,6 +14,7 @@ tags:
   - name: dashboard
   - name: conversations
   - name: campaigns
+  - name: agents
   - name: chat
   - name: webhooks
 paths:
@@ -452,6 +453,183 @@ paths:
               schema: { $ref: "#/components/schemas/DispatchResult" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /agents:
+    get:
+      operationId: listAgents
+      tags: [agents]
+      summary: List PYX agents
+      security: [{ clerkSession: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Agent" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      operationId: createAgent
+      tags: [agents]
+      summary: Create a PYX agent with its own code
+      security: [{ clerkSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agent" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /agents/{id}:
+    get:
+      operationId: getAgent
+      tags: [agents]
+      summary: Agent with clients and commissions
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateAgent
+      tags: [agents]
+      summary: Update an agent or replace the statement link
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agent" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /agents/{id}/clients:
+    post:
+      operationId: linkAgentClient
+      tags: [agents]
+      summary: Link an existing client to the agent by phone
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentClientInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentClient" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /agent-clients/{id}:
+    delete:
+      operationId: unlinkAgentClient
+      tags: [agents]
+      summary: Undo a link that has no commission yet
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204":
+          description: OK
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /agent-clients/{id}/commissions:
+    post:
+      operationId: createAgentCommission
+      tags: [agents]
+      summary: Record a month the client paid
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentCommissionInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentCommission" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /agent-commissions/{id}:
+    patch:
+      operationId: updateAgentCommission
+      tags: [agents]
+      summary: Mark a commission as paid or unpaid
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentCommissionUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentCommission" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteAgentCommission
+      tags: [agents]
+      summary: Remove a commission recorded by mistake and not paid
+      security: [{ clerkSession: [] }]
+      parameters: [{ $ref: "#/components/parameters/ResourceId" }]
+      responses:
+        "204":
+          description: OK
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /agent-statement:
+    post:
+      operationId: getAgentStatement
+      tags: [agents]
+      summary: Agent's own commission statement (public, by secret token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentStatementInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentStatement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     clerkSession:
@@ -477,6 +655,11 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Conflicts with an existing record
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -592,6 +775,9 @@ components:
         source: { type: string, minLength: 1, default: calculator }
         consentAccepted: { type: boolean, const: true }
         consentText: { type: string, minLength: 10 }
+        agentCode:
+          type: string
+          description: Código do Agente PYX que trouxe o cliente. Código desconhecido é ignorado.
     LeadUpdate:
       type: object
       properties:
@@ -666,6 +852,126 @@ components:
         lostLeads: { type: integer }
         monthlySavings: { type: number }
         dueFollowUps: { type: integer }
+    Agent:
+      type: object
+      required: [id, code, name, phone, email, city, state, active, statementToken, createdAt, clientCount, pendingCents, paidCents]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        state: { type: ["string", "null"] }
+        active: { type: boolean }
+        statementToken: { type: string }
+        createdAt: { type: string, format: date-time }
+        clientCount: { type: integer }
+        pendingCents: { type: integer }
+        paidCents: { type: integer }
+    AgentInput:
+      type: object
+      required: [name, phone]
+      properties:
+        name: { type: string, minLength: 2 }
+        phone: { type: string, minLength: 8 }
+        email: { type: string }
+        city: { type: string }
+        state: { type: string }
+    AgentUpdate:
+      type: object
+      properties:
+        active: { type: boolean }
+        replaceStatementLink: { type: boolean }
+    AgentClient:
+      type: object
+      required: [id, leadId, name, phone, stage, origin, linkedAt, months, maxMonths]
+      properties:
+        id: { type: integer }
+        leadId: { type: integer }
+        name: { type: string }
+        phone: { type: string }
+        stage: { $ref: "#/components/schemas/LeadStage" }
+        origin: { type: string, enum: [link, painel] }
+        linkedAt: { type: string, format: date-time }
+        months: { type: integer }
+        maxMonths: { type: integer }
+    AgentClientInput:
+      type: object
+      required: [phone]
+      properties:
+        phone: { type: string, minLength: 8 }
+    AgentCommission:
+      type: object
+      required: [id, agentClientId, clientName, referenceMonth, receivedCents, commissionCents, clientPaidOn, payBy, paidOn]
+      properties:
+        id: { type: integer }
+        agentClientId: { type: integer }
+        clientName: { type: string }
+        referenceMonth: { type: string }
+        receivedCents: { type: integer }
+        commissionCents: { type: integer }
+        clientPaidOn: { type: string }
+        payBy: { type: string }
+        paidOn: { type: ["string", "null"] }
+    AgentCommissionInput:
+      type: object
+      required: [referenceMonth, receivedCents, clientPaidOn]
+      properties:
+        referenceMonth: { type: string, pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }
+        receivedCents: { type: integer, minimum: 1, maximum: 1000000000 }
+        clientPaidOn: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+    AgentCommissionUpdate:
+      type: object
+      required: [paid]
+      properties:
+        paid: { type: boolean }
+    AgentDetail:
+      allOf:
+        - $ref: "#/components/schemas/Agent"
+        - type: object
+          required: [clients, commissions]
+          properties:
+            clients:
+              type: array
+              items: { $ref: "#/components/schemas/AgentClient" }
+            commissions:
+              type: array
+              items: { $ref: "#/components/schemas/AgentCommission" }
+    AgentStatementInput:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 20, maxLength: 100 }
+    AgentStatement:
+      type: object
+      required: [agentName, code, paidCents, pendingCents, clients, entries]
+      properties:
+        agentName: { type: string }
+        code: { type: string }
+        paidCents: { type: integer }
+        pendingCents: { type: integer }
+        clients:
+          type: array
+          items:
+            type: object
+            required: [name, linkedAt, months, maxMonths]
+            properties:
+              name: { type: string }
+              linkedAt: { type: string, format: date-time }
+              months: { type: integer }
+              maxMonths: { type: integer }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [client, referenceMonth, commissionCents, payBy, paidOn]
+            properties:
+              client: { type: string }
+              referenceMonth: { type: string }
+              commissionCents: { type: integer }
+              payBy: { type: string }
+              paidOn: { type: ["string", "null"] }
     ConversationChannel:
       type: string
       enum: [whatsapp, site]

@@ -1,6 +1,7 @@
 import { Facebook, Instagram, ShieldCheck, Zap } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { trackWhatsAppClick } from "@/lib/tracking";
+import { withAgentCode } from "@/lib/agent";
 import { openPyxChat, whatsappUrl } from "@/lib/whatsapp";
 
 export function Footer() {
@@ -46,7 +47,7 @@ export function Footer() {
             <h4 className="font-display font-normal text-sm uppercase tracking-[0.25em] mb-6">Contato</h4>
             <ul className="space-y-4 text-sm text-muted-foreground">
               <li>
-                <a href={whatsappUrl()} onClick={() => trackWhatsAppClick("footer")} target="_blank" rel="noreferrer" className="hover:text-primary transition-colors flex items-center gap-2">
+                <a href={whatsappUrl(withAgentCode())} onClick={() => trackWhatsAppClick("footer")} target="_blank" rel="noreferrer" className="hover:text-primary transition-colors flex items-center gap-2">
                   <span className="w-5 h-5 flex items-center justify-center bg-primary rounded-full text-primary-foreground text-[10px] shrink-0">W</span>
                   WhatsApp (81) 99408-0326
                 </a>

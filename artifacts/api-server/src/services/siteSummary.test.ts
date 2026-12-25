@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { agentCodeFromText } from "./agentRules.ts";
 import { parseSiteSummary } from "./siteSummary.ts";
 
 const triagem = (nome: string, cidade: string, tipo: string, distribuidora: string) =>
@@ -33,6 +34,13 @@ describe("resumo da triagem do site", () => {
       ),
       { name: "Ana", city: "Natal", state: "RN" },
     );
+  });
+
+  it("o código do agente no fim não atrapalha a leitura", () => {
+    const texto = triagem("Maria Teste", "Recife", "Casa", "Neoenergia Pernambuco");
+    const comCodigo = `${texto} Código do agente: TWTYHZ.`;
+    assert.deepEqual(parseSiteSummary(comCodigo), parseSiteSummary(texto));
+    assert.equal(agentCodeFromText(comCodigo), "TWTYHZ");
   });
 
   it("mensagem comum não é resumo", () => {
