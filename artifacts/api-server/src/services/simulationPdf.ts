@@ -1,5 +1,11 @@
 import PDFDocument from "pdfkit";
-import { estimateSavings } from "./pricing";
+import {
+  compensatedEnergyValue,
+  DEFAULT_MINIMUM_KWH,
+  estimateSavings,
+  tariffForState,
+} from "./pricing";
+import { PYX_LOGO_PNG } from "./pyxLogo";
 
 export interface SimulationData {
   leadId: number;
@@ -19,51 +25,158 @@ function formatBRL(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-/** Small one-page PDF with the client's savings simulation. The reference
- * number is later cited in the contract so every contract traces back to the
- * simulation the client approved. */
+function formatDate(date: Date): string {
+  return date.toLocaleDateString("pt-BR", { timeZone: "America/Recife" });
+}
+
+const VALID_DAYS = 30;
+const LEFT = 51;
+const WIDTH = 493;
+const RIGHT = LEFT + WIDTH;
+const DARK = "#0a1210";
+const INK = "#1b2420";
+const MUTED = "#66736c";
+const GREEN = "#1e6e3a";
+const MINT = "#e9f2ec";
+const GOLD = "#e8bd55";
+
+const STEPS: Array<[string, string]> = [
+  ["Você aprova a simulação", "Responda aqui mesmo no WhatsApp. Depois disso, enviamos o contrato e o termo de adesão para assinar."],
+  ["Injeção de créditos", "As usinas solares parceiras da PYX injetam a energia na rede e os créditos caem na sua unidade."],
+  ["Economia todo mês", "Você paga menos pela mesma energia. Nada muda na sua instalação."],
+];
+
+const CONDITIONS = [
+  "Sem investimento inicial, sem obra e sem placas no imóvel.",
+  "A distribuidora continua a mesma: muda a origem da energia e o preço.",
+  "Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa.",
+  "Taxa mínima e iluminação pública seguem na conta da distribuidora, sem desconto.",
+  "Regulamentado pela ANEEL, Lei nº 14.300/2022.",
+];
+
+/** One-page PDF in PYX's proposal layout with the client's savings simulation.
+ * The reference number is later cited in the contract so every contract traces
+ * back to the simulation the client approved. */
 export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
   const savings = estimateSavings(data.averageBill, data.state);
-  const reference = simulationReference(data.leadId);
+  const discounted = compensatedEnergyValue(data.averageBill, data.state);
+  const minimumFee = Math.min(
+    data.averageBill - discounted,
+    DEFAULT_MINIMUM_KWH * tariffForState(data.state),
+  );
+  const others = data.averageBill - discounted - minimumFee;
+  const issuedAt = new Date();
+  const validUntil = new Date(issuedAt.getTime() + VALID_DAYS * 24 * 60 * 60 * 1000);
+
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 56 });
+    const doc = new PDFDocument({ size: "A4", margin: 0 });
     const chunks: Buffer[] = [];
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
-    doc.fontSize(20).fillColor("#0b5c37").text("PYX Energia", { continued: false });
-    doc.fontSize(13).fillColor("#333333").text("Simulação de economia na conta de luz");
-    doc.moveDown(0.4);
-    doc.fontSize(9).fillColor("#777777").text("Referência: " + reference + "  ·  Emitida em " + new Date().toLocaleDateString("pt-BR"));
-    doc.moveDown(1.2);
+    const text = (
+      value: string,
+      x: number,
+      y: number,
+      size: number,
+      color: string,
+      options: { bold?: boolean; align?: "left" | "right"; width?: number; oneLine?: boolean } = {},
+    ) => {
+      doc
+        .font(options.bold ? "Helvetica-Bold" : "Helvetica")
+        .fontSize(size)
+        .fillColor(color)
+        .text(value, x, y, {
+          width: options.width ?? RIGHT - x,
+          align: options.align ?? "left",
+          ...(options.oneLine ? { height: size * 1.1, ellipsis: true } : {}),
+        });
+    };
+    const heading = (value: string, y: number) => {
+      doc.rect(LEFT, y + 3, 12, 5).fill(GOLD);
+      text(value, LEFT + 19, y, 11, INK, { bold: true });
+    };
 
-    doc.fontSize(11).fillColor("#333333").text("Cliente: " + data.name);
-    if (data.city) doc.text("Cidade: " + data.city);
-    doc.text("Conta média informada: " + formatBRL(data.averageBill) + " por mês");
-    doc.text("Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa, com desconto pelo valor da conta.");
-    doc.moveDown(1);
+    // Header
+    doc.rect(0, 0, doc.page.width, 114).fill(DARK);
+    doc.image(PYX_LOGO_PNG, LEFT, 20, { height: 74 });
+    text("SIMULAÇÃO DE ECONOMIA", LEFT, 30, 10, GOLD, { bold: true, align: "right" });
+    text("Assinatura de energia renovável", LEFT, 44, 8.5, "#9aa8a1", { align: "right" });
+    text(simulationReference(data.leadId), LEFT, 62, 9, "#f3dfa8", { bold: true, align: "right" });
+    text(formatDate(issuedAt), LEFT, 75, 8.5, "#9aa8a1", { align: "right" });
 
-    doc.fontSize(12).fillColor("#0b5c37").text("Sua economia estimada");
-    doc.moveDown(0.4);
-    doc.fontSize(11).fillColor("#333333");
-    doc.text("Desconto sobre a energia compensada: " + savings.discountPercent + "%");
-    doc.fontSize(14).fillColor("#0b5c37").text("Economia de " + formatBRL(savings.monthly) + " por mês");
-    doc.fontSize(12).text("Economia de " + formatBRL(savings.annual) + " por ano");
-    doc.moveDown(1.2);
+    // Client
+    const name = data.name === "Contato sem nome" ? "Sua simulação" : data.name;
+    text(name, LEFT, 134, 18, INK, { bold: true, oneLine: true });
+    const place = [data.city, data.state].filter(Boolean).join("/");
+    text([place, "Conta de " + formatBRL(data.averageBill) + " por mês"].filter(Boolean).join("  ·  "), LEFT, 158, 9.5, MUTED);
 
-    doc.fontSize(9.5).fillColor("#555555");
-    doc.text(
-      "Como funciona: sem obra, sem placas e sem investimento. Você passa a receber energia limpa das usinas parceiras da PYX e o desconto aparece na sua própria conta de luz. A taxa mínima de disponibilidade e a iluminação pública continuam sendo cobradas pela distribuidora, sem desconto.",
-      { align: "left" },
+    // Savings
+    doc.roundedRect(LEFT, 184, WIDTH, 98, 9).fill(GREEN);
+    text("ECONOMIA ESTIMADA", LEFT + 20, 198, 8.5, "#cfe5d6");
+    text(formatBRL(savings.monthly), LEFT + 20, 211, 27, "#ffffff", { bold: true });
+    text("por mês", LEFT + 20, 241, 8.5, "#cfe5d6");
+    text(formatBRL(savings.annual) + " em 12 meses", LEFT + 20, 256, 10, "#ffffff", { bold: true });
+    const box = { align: "right" as const, width: WIDTH - 40 };
+    text(savings.discountPercent + "%", LEFT + 20, 206, 27, GOLD, { bold: true, ...box });
+    text("de desconto na energia compensável", LEFT + 20, 236, 8.5, "#cfe5d6", box);
+    text("Nova conta: cerca de " + formatBRL(data.averageBill - savings.monthly), LEFT + 20, 256, 10, "#ffffff", { bold: true, ...box });
+
+    // Where the savings come from
+    heading("DE ONDE VEM A SUA ECONOMIA", 304);
+    doc.rect(LEFT, 324, WIDTH, 19).fill("#f5f7f6");
+    text("PARTE DA CONTA (ESTIMATIVA)", LEFT + 9, 330, 7.5, MUTED, { bold: true });
+    text("VALOR", LEFT, 330, 7.5, MUTED, { bold: true, align: "right", width: 400 });
+    text("DESCONTO", LEFT + 425, 330, 7.5, MUTED, { bold: true });
+    const rows: Array<[string, number, boolean]> = [
+      ["Energia compensável", discounted, true],
+      ["Taxa mínima da distribuidora", minimumFee, false],
+      ["Iluminação pública e outros itens", others, false],
+    ];
+    let y = 350;
+    for (const [label, value, included] of rows) {
+      text(label, LEFT + 9, y, 9, included ? INK : MUTED);
+      text(formatBRL(value), LEFT, y, 9, included ? INK : MUTED, { bold: included, align: "right", width: 400 });
+      if (included) doc.circle(LEFT + 429, y + 4, 2.6).fill(GREEN);
+      else doc.circle(LEFT + 429, y + 4, 2.2).lineWidth(1).stroke(MUTED);
+      text(included ? savings.discountPercent + "%" : "fora", LEFT + 437, y, 8.5, included ? GREEN : MUTED, { bold: included });
+      y += 17;
+    }
+    doc.rect(LEFT, y + 1, WIDTH, 24).fill(MINT);
+    text("Total da conta", LEFT + 9, y + 8, 10, GREEN, { bold: true });
+    text(formatBRL(data.averageBill), LEFT, y + 8, 10, GREEN, { bold: true, align: "right", width: 400 });
+
+    heading("COMO FUNCIONA", 448);
+    y = 470;
+    STEPS.forEach(([title, body], index) => {
+      doc.roundedRect(LEFT, y, 24, 24, 5).fill(MINT);
+      text("0" + (index + 1), LEFT, y + 8, 9, GREEN, { bold: true, align: "right", width: 17 });
+      text(title, LEFT + 34, y, 10, INK, { bold: true });
+      text(body, LEFT + 34, y + 13, 8.5, MUTED);
+      y += 37;
+    });
+
+    heading("CONDIÇÕES", 594);
+    y = 615;
+    for (const condition of CONDITIONS) {
+      doc.circle(LEFT + 4, y + 4, 2.6).fill(GOLD);
+      text(condition, LEFT + 14, y, 9, INK);
+      y += 15;
+    }
+    text(
+      "Valores estimados a partir da conta média informada; o valor definitivo é confirmado na análise da sua fatura. Esta simulação não é um contrato.",
+      LEFT, y + 6, 8, MUTED,
     );
-    doc.moveDown(0.8);
-    doc.text(
-      "Valores estimados a partir da conta média informada. A simulação definitiva é confirmada pela análise da sua fatura. Esta simulação não é um contrato: após a sua aprovação, você recebe o contrato e o termo de adesão para assinatura.",
-      { align: "left" },
-    );
-    doc.moveDown(1.4);
-    doc.fontSize(9).fillColor("#777777").text("PYX Energia · pyxenergia.com · comercial@pyxenergia.com");
+    text("Simulação válida até " + formatDate(validUntil) + " (" + VALID_DAYS + " dias).", LEFT, y + 34, 9, INK, { bold: true });
+
+    // Footer
+    const footer = doc.page.height - 52;
+    doc.rect(0, footer, doc.page.width, 52).fill(DARK);
+    text("PYX Energia", LEFT, footer + 14, 9.5, GOLD, { bold: true });
+    text("Energia renovável por assinatura", LEFT, footer + 27, 8, "#9aa8a1");
+    text("WhatsApp (81) 99408-0326", LEFT, footer + 14, 9.5, "#f3dfa8", { bold: true, align: "right" });
+    text("pyxenergia.com", LEFT, footer + 27, 8, "#9aa8a1", { align: "right" });
     doc.end();
   });
 }
