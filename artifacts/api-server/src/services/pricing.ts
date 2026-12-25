@@ -19,11 +19,13 @@ export const KWH_DISCOUNT_TIERS = [
   { minKwh: 10000, discountPercent: 30 },
 ] as const;
 export const BASE_DISCOUNT_PERCENT = 20;
-/** Joá, a única usina em AL, PA e RN e a do Ceará abaixo de CE_ALTIS_MIN_KWH: 15%, e 20% a partir de JOA_LARGE_MIN_KWH. */
+/** Joá, a única usina em AL, PA e RN e a do Ceará abaixo de ALTIS_MIN_KWH: 15%, e 20% a partir de JOA_LARGE_MIN_KWH. */
 export const JOA_DISCOUNT_PERCENT = 15;
 export const JOA_LARGE_MIN_KWH = 10000;
 export const JOA_LARGE_DISCOUNT_PERCENT = 20;
-export const CE_ALTIS_MIN_KWH = 1000;
+/** A Altis só recebe contas a partir deste consumo, em qualquer estado. Abaixo: Conecta em PE, Joá no CE
+ * (PE desde 25/12/2026; antes, a partir de 10.000). */
+export const ALTIS_MIN_KWH = 1000;
 /** Ceará (regra do Marconi, 07/12/2026): de 5.000 a 10.000 kWh/mês a conta também vai para a Altis,
  * com 25% ao cliente (a PYX fica com 15 pontos). Só no Ceará, onde sobra energia da Altis. */
 export const CE_MID_MIN_KWH = 5000;
@@ -68,7 +70,7 @@ export function discountPercentForBill(averageBill: number, state?: string | nul
   const tier = KWH_DISCOUNT_TIERS.find((item) => kwh >= item.minKwh);
   if (tier) return tier.discountPercent;
   if (state === "CE" && kwh >= CE_MID_MIN_KWH) return CE_MID_DISCOUNT_PERCENT;
-  if (state === "CE" && kwh < CE_ALTIS_MIN_KWH) return JOA_DISCOUNT_PERCENT;
+  if (state === "CE" && kwh < ALTIS_MIN_KWH) return JOA_DISCOUNT_PERCENT;
   return BASE_DISCOUNT_PERCENT;
 }
 

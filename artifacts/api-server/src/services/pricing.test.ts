@@ -38,11 +38,11 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(s.annual, Math.round(s.monthly * 12 * 100) / 100);
   });
   it("ICMS da energia compensada fica com o cliente na Altis e na Joa, não na Conecta", () => {
-    // Conecta (PE até 10.000 kWh): desconto cheio
+    // Conecta (PE abaixo de 1.000 kWh): desconto cheio
     assert.equal(retainedIcms(636, "PE"), 0);
     assert.equal(estimateSavings(636, "PE").monthly, 95.64);
-    // Joa (AL) e Altis (PE acima de 10.000 kWh): 20,5% ficam fora da base do desconto
-    for (const [bill, state, percent] of [[1000, "AL", 15], [15000, "PE", 30]] as const) {
+    // Joa (AL) e Altis (PE a partir de 1.000 kWh): 20,5% ficam fora da base do desconto
+    for (const [bill, state, percent] of [[1000, "AL", 15], [3000, "PE", 20], [15000, "PE", 30]] as const) {
       const energy = compensatedEnergyValue(bill, state);
       assert.ok(Math.abs(retainedIcms(bill, state) - energy * 0.205) < 1e-9);
       const expected = Math.round(energy * 0.795 * (percent / 100) * 100) / 100;
