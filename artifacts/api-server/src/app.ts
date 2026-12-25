@@ -92,14 +92,15 @@ if (env.staticDir) {
   app.use(express.static(staticDir));
   app.get(/^(?!\/api\/).*/, (req, res) => {
     const pathname = req.path.replace(/\/+$/, "") || "/";
-    const isAuth =
+    const isSpa =
+      pathname === "/extrato" ||
       pathname === "/painel" ||
       pathname.startsWith("/painel/") ||
       pathname === "/sign-in" ||
       pathname.startsWith("/sign-in/") ||
       pathname === "/sign-up" ||
       pathname.startsWith("/sign-up/");
-    if (isAuth) {
+    if (isSpa) {
       res.sendFile(path.join(staticDir, "spa.html"));
       return;
     }

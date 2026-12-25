@@ -7,6 +7,7 @@ import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-o
 import { discountPercentForBill, estimateMonthlySavings, formatCurrency as formatBRL, minBillForState } from "@/lib/pricing";
 import { pages, usePageMeta } from "@/lib/seo";
 import { trackLead, trackWhatsAppClick, withAttribution } from "@/lib/tracking";
+import { getAgentCode, withAgentCode } from "@/lib/agent";
 import { openPyxChat, whatsappUrl } from "@/lib/whatsapp";
 
 const CONSENT_TEXT =
@@ -153,6 +154,7 @@ export default function Empresas() {
           estimatedMonthlySavings: monthlySavings,
           estimatedAnnualSavings: monthlySavings * 12,
           source: withAttribution(leadSource),
+          agentCode: getAgentCode() ?? undefined,
           consentAccepted: true,
           consentText: CONSENT_TEXT,
         },
@@ -395,7 +397,7 @@ export default function Empresas() {
                       .
                     </p>
                     <a
-                      href={whatsappUrl("Olá! Enviei meus dados no site e gostaria de conversar sobre uma proposta empresarial.")}
+                      href={whatsappUrl(withAgentCode("Olá! Enviei meus dados no site e gostaria de conversar sobre uma proposta empresarial."))}
                       onClick={() => trackWhatsAppClick("empresas-pos-envio")}
                       target="_blank"
                       rel="noreferrer"

@@ -64,7 +64,8 @@ export const CreateLeadBody = zod.object({
   "estimatedAnnualSavings": zod.number().min(createLeadBodyEstimatedAnnualSavingsMin),
   "source": zod.string().min(1).default(createLeadBodySourceDefault),
   "consentAccepted": zod.literal(true),
-  "consentText": zod.string().min(createLeadBodyConsentTextMin)
+  "consentText": zod.string().min(createLeadBodyConsentTextMin),
+  "agentCode": zod.string().optional().describe('Código do Agente PYX que trouxe o cliente. Código desconhecido é ignorado.')
 })
 
 export const CreateLeadResponse = zod.object({
@@ -744,6 +745,295 @@ export const DispatchCampaignResponse = zod.object({
   "skipped": zod.number().int(),
   "remaining": zod.number().int(),
   "reason": zod.string().nullish()
+})
+
+
+/**
+ * @summary List PYX agents
+ */
+export const ListAgentsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "active": zod.boolean(),
+  "statementToken": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "clientCount": zod.number().int(),
+  "pendingCents": zod.number().int(),
+  "paidCents": zod.number().int()
+})
+export const ListAgentsResponse = zod.array(ListAgentsResponseItem)
+
+
+/**
+ * @summary Create a PYX agent with its own code
+ */
+export const createAgentBodyNameMin = 2;
+
+export const createAgentBodyPhoneMin = 8;
+
+
+
+export const CreateAgentBody = zod.object({
+  "name": zod.string().min(createAgentBodyNameMin),
+  "phone": zod.string().min(createAgentBodyPhoneMin),
+  "email": zod.string().optional(),
+  "city": zod.string().optional(),
+  "state": zod.string().optional()
+})
+
+export const CreateAgentResponse = zod.object({
+  "id": zod.number().int(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "active": zod.boolean(),
+  "statementToken": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "clientCount": zod.number().int(),
+  "pendingCents": zod.number().int(),
+  "paidCents": zod.number().int()
+})
+
+
+/**
+ * @summary Agent with clients and commissions
+ */
+
+
+
+export const GetAgentParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const GetAgentResponse = zod.object({
+  "id": zod.number().int(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "active": zod.boolean(),
+  "statementToken": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "clientCount": zod.number().int(),
+  "pendingCents": zod.number().int(),
+  "paidCents": zod.number().int()
+}).and(zod.object({
+  "clients": zod.array(zod.object({
+  "id": zod.number().int(),
+  "leadId": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']),
+  "origin": zod.enum(['link', 'painel']),
+  "linkedAt": zod.coerce.date(),
+  "months": zod.number().int(),
+  "maxMonths": zod.number().int()
+})),
+  "commissions": zod.array(zod.object({
+  "id": zod.number().int(),
+  "agentClientId": zod.number().int(),
+  "clientName": zod.string(),
+  "referenceMonth": zod.string(),
+  "receivedCents": zod.number().int(),
+  "commissionCents": zod.number().int(),
+  "clientPaidOn": zod.string(),
+  "payBy": zod.string(),
+  "paidOn": zod.string().nullable()
+}))
+}))
+
+
+/**
+ * @summary Update an agent or replace the statement link
+ */
+
+
+
+export const UpdateAgentParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const UpdateAgentBody = zod.object({
+  "active": zod.boolean().optional(),
+  "replaceStatementLink": zod.boolean().optional()
+})
+
+export const UpdateAgentResponse = zod.object({
+  "id": zod.number().int(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "active": zod.boolean(),
+  "statementToken": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "clientCount": zod.number().int(),
+  "pendingCents": zod.number().int(),
+  "paidCents": zod.number().int()
+})
+
+
+/**
+ * @summary Link an existing client to the agent by phone
+ */
+
+
+
+export const LinkAgentClientParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const linkAgentClientBodyPhoneMin = 8;
+
+
+
+export const LinkAgentClientBody = zod.object({
+  "phone": zod.string().min(linkAgentClientBodyPhoneMin)
+})
+
+export const LinkAgentClientResponse = zod.object({
+  "id": zod.number().int(),
+  "leadId": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "stage": zod.enum(['novo', 'qualificacao', 'fatura', 'proposta', 'documentos', 'assinatura', 'ativacao', 'ganho', 'perdido']),
+  "origin": zod.enum(['link', 'painel']),
+  "linkedAt": zod.coerce.date(),
+  "months": zod.number().int(),
+  "maxMonths": zod.number().int()
+})
+
+
+/**
+ * @summary Undo a link that has no commission yet
+ */
+
+
+
+export const UnlinkAgentClientParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const UnlinkAgentClientResponse = zod.void()
+
+
+/**
+ * @summary Record a month the client paid
+ */
+
+
+
+export const CreateAgentCommissionParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const createAgentCommissionBodyReferenceMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
+export const createAgentCommissionBodyReceivedCentsMax = 1000000000;
+
+export const createAgentCommissionBodyClientPaidOnRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreateAgentCommissionBody = zod.object({
+  "referenceMonth": zod.string().regex(createAgentCommissionBodyReferenceMonthRegExp),
+  "receivedCents": zod.number().int().min(1).max(createAgentCommissionBodyReceivedCentsMax),
+  "clientPaidOn": zod.string().regex(createAgentCommissionBodyClientPaidOnRegExp)
+})
+
+export const CreateAgentCommissionResponse = zod.object({
+  "id": zod.number().int(),
+  "agentClientId": zod.number().int(),
+  "clientName": zod.string(),
+  "referenceMonth": zod.string(),
+  "receivedCents": zod.number().int(),
+  "commissionCents": zod.number().int(),
+  "clientPaidOn": zod.string(),
+  "payBy": zod.string(),
+  "paidOn": zod.string().nullable()
+})
+
+
+/**
+ * @summary Mark a commission as paid or unpaid
+ */
+
+
+
+export const UpdateAgentCommissionParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const UpdateAgentCommissionBody = zod.object({
+  "paid": zod.boolean()
+})
+
+export const UpdateAgentCommissionResponse = zod.object({
+  "id": zod.number().int(),
+  "agentClientId": zod.number().int(),
+  "clientName": zod.string(),
+  "referenceMonth": zod.string(),
+  "receivedCents": zod.number().int(),
+  "commissionCents": zod.number().int(),
+  "clientPaidOn": zod.string(),
+  "payBy": zod.string(),
+  "paidOn": zod.string().nullable()
+})
+
+
+/**
+ * @summary Remove a commission recorded by mistake and not paid
+ */
+
+
+
+export const DeleteAgentCommissionParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const DeleteAgentCommissionResponse = zod.void()
+
+
+/**
+ * @summary Agent's own commission statement (public, by secret token)
+ */
+export const getAgentStatementBodyTokenMin = 20;
+export const getAgentStatementBodyTokenMax = 100;
+
+
+
+export const GetAgentStatementBody = zod.object({
+  "token": zod.string().min(getAgentStatementBodyTokenMin).max(getAgentStatementBodyTokenMax)
+})
+
+export const GetAgentStatementResponse = zod.object({
+  "agentName": zod.string(),
+  "code": zod.string(),
+  "paidCents": zod.number().int(),
+  "pendingCents": zod.number().int(),
+  "clients": zod.array(zod.object({
+  "name": zod.string(),
+  "linkedAt": zod.coerce.date(),
+  "months": zod.number().int(),
+  "maxMonths": zod.number().int()
+})),
+  "entries": zod.array(zod.object({
+  "client": zod.string(),
+  "referenceMonth": zod.string(),
+  "commissionCents": zod.number().int(),
+  "payBy": zod.string(),
+  "paidOn": zod.string().nullable()
+}))
 })
 
 

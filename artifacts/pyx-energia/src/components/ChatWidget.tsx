@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { MessageCircle, X, Zap } from "lucide-react";
+import { withAgentCode } from "@/lib/agent";
 import { PYX_CHAT_EVENT, whatsappUrl } from "@/lib/whatsapp";
 import { BillUpload } from "@/components/BillUpload";
 import { trackWhatsAppClick } from "@/lib/tracking";
@@ -179,7 +180,7 @@ export function ChatWidget() {
                 {(quente || morno) && <BillUpload onChange={setBillFile} />}
                 {(quente || morno) && (
                   <a
-                    href={whatsappUrl(resumo)}
+                    href={whatsappUrl(withAgentCode(resumo))}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => trackWhatsAppClick(quente ? "pyx-quente" : "pyx-morno")}

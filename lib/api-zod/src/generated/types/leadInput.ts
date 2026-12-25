@@ -40,4 +40,6 @@ export interface LeadInput {
   consentAccepted: true;
   /** @minLength 10 */
   consentText: string;
+  /** Código do Agente PYX que trouxe o cliente. Código desconhecido é ignorado. */
+  agentCode?: string;
 }

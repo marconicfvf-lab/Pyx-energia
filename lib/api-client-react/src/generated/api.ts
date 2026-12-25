@@ -22,12 +22,24 @@ import type {
 import type {
   Activity,
   ActivityInput,
+  Agent,
+  AgentClient,
+  AgentClientInput,
+  AgentCommission,
+  AgentCommissionInput,
+  AgentCommissionUpdate,
+  AgentDetail,
+  AgentInput,
+  AgentStatement,
+  AgentStatementInput,
+  AgentUpdate,
   BadRequestResponse,
   Campaign,
   CampaignInput,
   CampaignUpdate,
   ChatMessageInput,
   ChatMessageResponse,
+  ConflictResponse,
   Contact,
   ContactImportInput,
   ContactImportResult,
@@ -2014,5 +2026,839 @@ export const useDispatchCampaign = <TError = ErrorType<UnauthorizedResponse | No
         TContext
       > => {
       return useMutation(getDispatchCampaignMutationOptions(options));
+    }
+
+export const getListAgentsUrl = () => {
+
+
+
+
+  return `/api/agents`
+}
+
+/**
+ * @summary List PYX agents
+ */
+export const listAgents = async ( options?: Parameters<typeof customFetch>[1]): Promise<Agent[]> => {
+
+  return customFetch<Agent[]>(getListAgentsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAgentsQueryKey = () => {
+    return [
+    `/api/agents`
+    ] as const;
+    }
+
+
+export const getListAgentsQueryOptions = <TData = Awaited<ReturnType<typeof listAgents>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAgents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAgentsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAgents>>> = ({ signal }) => listAgents({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAgents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAgentsQueryResult = NonNullable<Awaited<ReturnType<typeof listAgents>>>
+export type ListAgentsQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * @summary List PYX agents
+ */
+
+export function useListAgents<TData = Awaited<ReturnType<typeof listAgents>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAgents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAgentsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAgentUrl = () => {
+
+
+
+
+  return `/api/agents`
+}
+
+/**
+ * @summary Create a PYX agent with its own code
+ */
+export const createAgent = async (agentInput: AgentInput, options?: Parameters<typeof customFetch>[1]): Promise<Agent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Agent>(getCreateAgentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAgentMutationKey = () => ['createAgent'] as const;
+
+export const getCreateAgentMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgent>>, TError,CreateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAgent>>, TError,CreateAgentMutationVariables, TContext> => {
+
+const mutationKey = getCreateAgentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAgent>>, CreateAgentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAgent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAgentMutationResult = NonNullable<Awaited<ReturnType<typeof createAgent>>>
+    export type CreateAgentMutationBody = BodyType<AgentInput>
+    export type CreateAgentMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ConflictResponse>
+    export type CreateAgentMutationVariables = {data: BodyType<AgentInput>}
+
+    /**
+ * @summary Create a PYX agent with its own code
+ */
+export const useCreateAgent = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgent>>, TError,CreateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAgent>>,
+        TError,
+        CreateAgentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAgentMutationOptions(options));
+    }
+
+export const getGetAgentUrl = (id: number,) => {
+
+
+
+
+  return `/api/agents/${id}`
+}
+
+/**
+ * @summary Agent with clients and commissions
+ */
+export const getAgent = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<AgentDetail> => {
+
+  return customFetch<AgentDetail>(getGetAgentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentQueryKey = (id: number,) => {
+    return [
+    `/api/agents/${id}`
+    ] as const;
+    }
+
+
+export const getGetAgentQueryOptions = <TData = Awaited<ReturnType<typeof getAgent>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgent>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgent>>> = ({ signal }) => getAgent(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgent>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentQueryResult = NonNullable<Awaited<ReturnType<typeof getAgent>>>
+export type GetAgentQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * @summary Agent with clients and commissions
+ */
+
+export function useGetAgent<TData = Awaited<ReturnType<typeof getAgent>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgent>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAgentUrl = (id: number,) => {
+
+
+
+
+  return `/api/agents/${id}`
+}
+
+/**
+ * @summary Update an agent or replace the statement link
+ */
+export const updateAgent = async (id: number,
+    agentUpdate: AgentUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Agent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Agent>(getUpdateAgentUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAgentMutationKey = () => ['updateAgent'] as const;
+
+export const getUpdateAgentMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgent>>, TError,UpdateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAgent>>, TError,UpdateAgentMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAgentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAgent>>, UpdateAgentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAgent(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAgentMutationResult = NonNullable<Awaited<ReturnType<typeof updateAgent>>>
+    export type UpdateAgentMutationBody = BodyType<AgentUpdate>
+    export type UpdateAgentMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type UpdateAgentMutationVariables = {id: number;data: BodyType<AgentUpdate>}
+
+    /**
+ * @summary Update an agent or replace the statement link
+ */
+export const useUpdateAgent = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgent>>, TError,UpdateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAgent>>,
+        TError,
+        UpdateAgentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAgentMutationOptions(options));
+    }
+
+export const getLinkAgentClientUrl = (id: number,) => {
+
+
+
+
+  return `/api/agents/${id}/clients`
+}
+
+/**
+ * @summary Link an existing client to the agent by phone
+ */
+export const linkAgentClient = async (id: number,
+    agentClientInput: AgentClientInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentClient> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentClient>(getLinkAgentClientUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentClientInput)
+  }
+);}
+
+
+
+
+
+export const getLinkAgentClientMutationKey = () => ['linkAgentClient'] as const;
+
+export const getLinkAgentClientMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkAgentClient>>, TError,LinkAgentClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkAgentClient>>, TError,LinkAgentClientMutationVariables, TContext> => {
+
+const mutationKey = getLinkAgentClientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkAgentClient>>, LinkAgentClientMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  linkAgentClient(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkAgentClientMutationResult = NonNullable<Awaited<ReturnType<typeof linkAgentClient>>>
+    export type LinkAgentClientMutationBody = BodyType<AgentClientInput>
+    export type LinkAgentClientMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | ConflictResponse>
+    export type LinkAgentClientMutationVariables = {id: number;data: BodyType<AgentClientInput>}
+
+    /**
+ * @summary Link an existing client to the agent by phone
+ */
+export const useLinkAgentClient = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkAgentClient>>, TError,LinkAgentClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof linkAgentClient>>,
+        TError,
+        LinkAgentClientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLinkAgentClientMutationOptions(options));
+    }
+
+export const getUnlinkAgentClientUrl = (id: number,) => {
+
+
+
+
+  return `/api/agent-clients/${id}`
+}
+
+/**
+ * @summary Undo a link that has no commission yet
+ */
+export const unlinkAgentClient = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUnlinkAgentClientUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnlinkAgentClientMutationKey = () => ['unlinkAgentClient'] as const;
+
+export const getUnlinkAgentClientMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkAgentClient>>, TError,UnlinkAgentClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlinkAgentClient>>, TError,UnlinkAgentClientMutationVariables, TContext> => {
+
+const mutationKey = getUnlinkAgentClientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkAgentClient>>, UnlinkAgentClientMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  unlinkAgentClient(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlinkAgentClientMutationResult = NonNullable<Awaited<ReturnType<typeof unlinkAgentClient>>>
+
+    export type UnlinkAgentClientMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | ConflictResponse>
+    export type UnlinkAgentClientMutationVariables = {id: number}
+
+    /**
+ * @summary Undo a link that has no commission yet
+ */
+export const useUnlinkAgentClient = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkAgentClient>>, TError,UnlinkAgentClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unlinkAgentClient>>,
+        TError,
+        UnlinkAgentClientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnlinkAgentClientMutationOptions(options));
+    }
+
+export const getCreateAgentCommissionUrl = (id: number,) => {
+
+
+
+
+  return `/api/agent-clients/${id}/commissions`
+}
+
+/**
+ * @summary Record a month the client paid
+ */
+export const createAgentCommission = async (id: number,
+    agentCommissionInput: AgentCommissionInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentCommission> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentCommission>(getCreateAgentCommissionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentCommissionInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAgentCommissionMutationKey = () => ['createAgentCommission'] as const;
+
+export const getCreateAgentCommissionMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentCommission>>, TError,CreateAgentCommissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAgentCommission>>, TError,CreateAgentCommissionMutationVariables, TContext> => {
+
+const mutationKey = getCreateAgentCommissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAgentCommission>>, CreateAgentCommissionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createAgentCommission(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAgentCommissionMutationResult = NonNullable<Awaited<ReturnType<typeof createAgentCommission>>>
+    export type CreateAgentCommissionMutationBody = BodyType<AgentCommissionInput>
+    export type CreateAgentCommissionMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | ConflictResponse>
+    export type CreateAgentCommissionMutationVariables = {id: number;data: BodyType<AgentCommissionInput>}
+
+    /**
+ * @summary Record a month the client paid
+ */
+export const useCreateAgentCommission = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentCommission>>, TError,CreateAgentCommissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAgentCommission>>,
+        TError,
+        CreateAgentCommissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAgentCommissionMutationOptions(options));
+    }
+
+export const getUpdateAgentCommissionUrl = (id: number,) => {
+
+
+
+
+  return `/api/agent-commissions/${id}`
+}
+
+/**
+ * @summary Mark a commission as paid or unpaid
+ */
+export const updateAgentCommission = async (id: number,
+    agentCommissionUpdate: AgentCommissionUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AgentCommission> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentCommission>(getUpdateAgentCommissionUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentCommissionUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAgentCommissionMutationKey = () => ['updateAgentCommission'] as const;
+
+export const getUpdateAgentCommissionMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgentCommission>>, TError,UpdateAgentCommissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAgentCommission>>, TError,UpdateAgentCommissionMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAgentCommissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAgentCommission>>, UpdateAgentCommissionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAgentCommission(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAgentCommissionMutationResult = NonNullable<Awaited<ReturnType<typeof updateAgentCommission>>>
+    export type UpdateAgentCommissionMutationBody = BodyType<AgentCommissionUpdate>
+    export type UpdateAgentCommissionMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type UpdateAgentCommissionMutationVariables = {id: number;data: BodyType<AgentCommissionUpdate>}
+
+    /**
+ * @summary Mark a commission as paid or unpaid
+ */
+export const useUpdateAgentCommission = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgentCommission>>, TError,UpdateAgentCommissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAgentCommission>>,
+        TError,
+        UpdateAgentCommissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAgentCommissionMutationOptions(options));
+    }
+
+export const getDeleteAgentCommissionUrl = (id: number,) => {
+
+
+
+
+  return `/api/agent-commissions/${id}`
+}
+
+/**
+ * @summary Remove a commission recorded by mistake and not paid
+ */
+export const deleteAgentCommission = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteAgentCommissionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAgentCommissionMutationKey = () => ['deleteAgentCommission'] as const;
+
+export const getDeleteAgentCommissionMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAgentCommission>>, TError,DeleteAgentCommissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAgentCommission>>, TError,DeleteAgentCommissionMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAgentCommissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAgentCommission>>, DeleteAgentCommissionMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteAgentCommission(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAgentCommissionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAgentCommission>>>
+
+    export type DeleteAgentCommissionMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | ConflictResponse>
+    export type DeleteAgentCommissionMutationVariables = {id: number}
+
+    /**
+ * @summary Remove a commission recorded by mistake and not paid
+ */
+export const useDeleteAgentCommission = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAgentCommission>>, TError,DeleteAgentCommissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAgentCommission>>,
+        TError,
+        DeleteAgentCommissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAgentCommissionMutationOptions(options));
+    }
+
+export const getGetAgentStatementUrl = () => {
+
+
+
+
+  return `/api/agent-statement`
+}
+
+/**
+ * @summary Agent's own commission statement (public, by secret token)
+ */
+export const getAgentStatement = async (agentStatementInput: AgentStatementInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentStatement> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentStatement>(getGetAgentStatementUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentStatementInput)
+  }
+);}
+
+
+
+
+
+export const getGetAgentStatementMutationKey = () => ['getAgentStatement'] as const;
+
+export const getGetAgentStatementMutationOptions = <TError = ErrorType<BadRequestResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAgentStatement>>, TError,GetAgentStatementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getAgentStatement>>, TError,GetAgentStatementMutationVariables, TContext> => {
+
+const mutationKey = getGetAgentStatementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getAgentStatement>>, GetAgentStatementMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getAgentStatement(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetAgentStatementMutationResult = NonNullable<Awaited<ReturnType<typeof getAgentStatement>>>
+    export type GetAgentStatementMutationBody = BodyType<AgentStatementInput>
+    export type GetAgentStatementMutationError = ErrorType<BadRequestResponse | NotFoundResponse>
+    export type GetAgentStatementMutationVariables = {data: BodyType<AgentStatementInput>}
+
+    /**
+ * @summary Agent's own commission statement (public, by secret token)
+ */
+export const useGetAgentStatement = <TError = ErrorType<BadRequestResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAgentStatement>>, TError,GetAgentStatementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getAgentStatement>>,
+        TError,
+        GetAgentStatementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetAgentStatementMutationOptions(options));
     }
 
