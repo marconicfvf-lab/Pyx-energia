@@ -1,6 +1,7 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Calculator } from "@/components/Calculator";
+import { MonthlySummary } from "@/components/MonthlySummary";
 import { CoverageMap } from "@/components/CoverageMap";
 import { BrandLogo } from "@/components/BrandLogo";
 import { FaqList } from "@/components/FaqList";
@@ -10,7 +11,7 @@ import { ArrowRight, ArrowLeftRight, Zap, ShieldCheck, Stethoscope, Store, Utens
 import { useEffect, type ReactNode } from "react";
 import { openPyxChat, openWhatsApp as openWhatsAppTracked } from "@/lib/whatsapp";
 import { pages, usePageMeta } from "@/lib/seo";
-import { COVERAGE, FAQS, STEPS, TIERS, faqPageJsonLd } from "@/lib/public-offer";
+import { COVERAGE, FAQS, STEPS, TIERS, faqPageJsonLd, savingsExample } from "@/lib/public-offer";
 
 function openWhatsApp(text: string) {
   openWhatsAppTracked("home", text);
@@ -206,6 +207,13 @@ export default function Home() {
                   Economia todos os meses para contas de baixa tensão, na sua casa ou no seu negócio, conforme análise da fatura e condições da proposta.
                 </p>
 
+                <p className="-mt-5 mb-10 max-w-xl text-lg font-medium text-foreground">
+                  {savingsExample(11000)}.
+                  <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                    Estimativa para ligação trifásica, já sem a taxa mínima, a iluminação pública e o ICMS que continuam na conta.
+                  </span>
+                </p>
+
                 <div className="flex flex-col sm:flex-row gap-4">
                   <Button
                     size="lg"
@@ -378,7 +386,8 @@ export default function Home() {
                   )}
                   <p className="mb-6 text-xs font-medium uppercase tracking-[0.3em] text-muted-foreground">{tier.label}</p>
                   <p className="text-6xl md:text-7xl font-display font-medium text-primary text-glow mb-4">{tier.percent}</p>
-                  <p className="font-medium text-foreground mb-2">{tier.range}</p>
+                  <p className="text-lg font-semibold text-foreground mb-4">{tier.example}</p>
+                  <p className="text-sm text-foreground mb-2">{tier.range}</p>
                   <p className="text-sm text-muted-foreground">{tier.note}</p>
                 </div>
               ))}
@@ -389,6 +398,9 @@ export default function Home() {
             </p>
           </div>
         </section>
+
+        {/* RESUMO MENSAL (em preparação) */}
+        <MonthlySummary />
 
         {/* POR QUE A PYX */}
         <section id="vantagens" className="relative py-24 md:py-32 scroll-mt-20">

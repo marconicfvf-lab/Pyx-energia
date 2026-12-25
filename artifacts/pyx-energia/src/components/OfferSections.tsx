@@ -75,7 +75,8 @@ export function TiersSection() {
             >
               <p className="mb-6 text-xs font-medium uppercase tracking-[0.3em] text-muted-foreground">{tier.label}</p>
               <p className="mb-4 text-6xl font-display font-medium text-primary text-glow">{tier.percent}</p>
-              <p className="mb-2 font-medium text-foreground">{tier.range}</p>
+              <p className="mb-4 text-lg font-semibold text-foreground">{tier.example}</p>
+              <p className="mb-2 text-sm text-foreground">{tier.range}</p>
               <p className="text-sm text-muted-foreground">{tier.note}</p>
             </article>
           ))}
