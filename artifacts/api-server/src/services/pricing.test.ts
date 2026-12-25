@@ -5,7 +5,7 @@ import { compensatedEnergyValue, discountPercentForBill, estimateSavings, partne
 describe("desconto pelo valor da conta", () => {
   it("segue a tabela 20/30/32 em kWh/mês e zera abaixo da conta mínima", () => {
     assert.equal(discountPercentForBill(400), 0);
-    assert.equal(discountPercentForBill(450), 20);
+    assert.equal(discountPercentForBill(450), 15);
     assert.equal(discountPercentForBill(3000), 20);
     assert.equal(discountPercentForBill(25000, "PA"), 20);
     // Piauí em espera: nem desconto, nem economia
@@ -40,7 +40,7 @@ describe("desconto pelo valor da conta", () => {
   it("ICMS da energia compensada fica com o cliente na Altis e na Joa, não na Conecta", () => {
     // Conecta (PE abaixo de 1.000 kWh): desconto cheio
     assert.equal(retainedIcms(636, "PE"), 0);
-    assert.equal(estimateSavings(636, "PE").monthly, 95.64);
+    assert.equal(estimateSavings(636, "PE").monthly, 71.73);
     // Joa (AL) e Altis (PE a partir de 1.000 kWh): 20,5% ficam fora da base do desconto
     for (const [bill, state, percent] of [[1000, "AL", 15], [3000, "PE", 20], [15000, "PE", 30]] as const) {
       const energy = compensatedEnergyValue(bill, state);
@@ -60,7 +60,8 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(7000, "RN", 7000), 15);
     assert.equal(discountPercentForBill(9999, "PA", 9999), 15);
     assert.equal(discountPercentForBill(9999, "PA", 10000), 20);
-    assert.equal(discountPercentForBill(900, "CE", 999), 15);
+    for (const uf of ["PE", "CE", null]) assert.equal(discountPercentForBill(900, uf, 999), 15);
+    assert.equal(discountPercentForBill(1000, "PE", 1000), 20);
     assert.equal(discountPercentForBill(950, "CE", 1000), 20);
   });
 });
