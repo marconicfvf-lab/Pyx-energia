@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { discountPercentForBill, estimateSavings, partnerNominalDiscount } from "./pricing.ts";
+import { compensatedEnergyValue, discountPercentForBill, estimateSavings, partnerNominalDiscount, retainedIcms } from "./pricing.ts";
 
 describe("desconto pelo valor da conta", () => {
   it("segue a tabela 20/30/32 em kWh/mês e zera abaixo da conta mínima", () => {
@@ -33,6 +33,19 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(s.discountPercent, 30);
     assert.equal(s.annual, Math.round(s.monthly * 12 * 100) / 100);
   });
+  it("ICMS da energia compensada fica com o cliente na Altis e na Joa, não na Conecta", () => {
+    // Conecta (PE até 10.000 kWh): desconto cheio
+    assert.equal(retainedIcms(636, "PE"), 0);
+    assert.equal(estimateSavings(636, "PE").monthly, 95.64);
+    // Joa (AL) e Altis (PE acima de 10.000 kWh): 20,5% ficam fora da base do desconto
+    for (const [bill, state, percent] of [[1000, "AL", 20], [15000, "PE", 30]] as const) {
+      const energy = compensatedEnergyValue(bill, state);
+      assert.ok(Math.abs(retainedIcms(bill, state) - energy * 0.205) < 1e-9);
+      const expected = Math.round(energy * 0.795 * (percent / 100) * 100) / 100;
+      assert.equal(estimateSavings(bill, state).monthly, expected);
+    }
+  });
+
   it("Ceará: 25% de 5.000 a 10.000 kWh/mês; PE e BA seguem em 20% nessa faixa", () => {
     assert.equal(discountPercentForBill(7000, "CE", 4999), 20);
     assert.equal(discountPercentForBill(7000, "CE", 5000), 25);

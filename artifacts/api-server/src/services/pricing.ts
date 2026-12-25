@@ -1,3 +1,5 @@
+import { partnersForState } from "./partners.ts";
+
 export interface SavingsEstimate {
   discountPercent: number;
   monthly: number;
@@ -66,6 +68,9 @@ export function partnerMaxDiscount(partnerName: string | null | undefined): numb
   return MAX_DISCOUNT_PERCENT;
 }
 
+/** Sem estado conhecido, vale a alíquota mais comum da região. */
+const DEFAULT_ICMS_PERCENT = 20.5;
+
 /**
  * O desconto incide só sobre a energia compensada. Saem da base a taxa mínima
  * de disponibilidade (trifásica, 100 kWh), a iluminação pública municipal e os
@@ -92,6 +97,16 @@ export function compensatedEnergyValue(averageBill: number, state?: string | nul
   return Math.max(0, averageBill - DEFAULT_MINIMUM_KWH * tariffForState(state) - naoEnergia);
 }
 
+/** ICMS da energia compensada que continua na fatura da distribuidora, por conta do
+ * cliente: integral na Altis e na Joa (usinas acima de 1 MW), nenhum na Conecta
+ * (regra do Marconi, 25/12/2026). Não recebe desconto. */
+export function retainedIcms(averageBill: number, state?: string | null): number {
+  const [partner] = partnersForState(state, averageBill);
+  if (partner === "Conecta Energia") return 0;
+  const rate = (state && ICMS_BY_STATE[state]) || DEFAULT_ICMS_PERCENT;
+  return compensatedEnergyValue(averageBill, state) * (rate / 100);
+}
+
 /** Desconto NOMINAL contratado, sobre a tarifa compensável — é o número que vai
  * no contrato: o da tabela pelo valor da conta, limitado ao teto da usina. */
 export function partnerNominalDiscount(
@@ -105,7 +120,7 @@ export function partnerNominalDiscount(
 /** Estimativa de economia para um lead, pela tabela do valor da conta. */
 export function estimateSavings(averageBill: number, state?: string | null): SavingsEstimate {
   const discountPercent = discountPercentForBill(averageBill, state);
-  const compensated = compensatedEnergyValue(averageBill, state);
+  const compensated = compensatedEnergyValue(averageBill, state) - retainedIcms(averageBill, state);
   const monthly = Math.round(compensated * (discountPercent / 100) * 100) / 100;
   return { discountPercent, monthly, annual: Math.round(monthly * 12 * 100) / 100 };
 }

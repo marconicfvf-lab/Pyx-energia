@@ -3,6 +3,7 @@ import {
   compensatedEnergyValue,
   DEFAULT_MINIMUM_KWH,
   estimateSavings,
+  retainedIcms,
   tariffForState,
 } from "./pricing";
 import { PYX_LOGO_PNG } from "./pyxLogo";
@@ -49,11 +50,13 @@ const STEPS: Array<[string, string]> = [
   ["Economia todo mês", "Você paga menos pela mesma energia. Nada muda na sua instalação."],
 ];
 
-const CONDITIONS = [
+const conditions = (keepsIcms: boolean) => [
   "Sem investimento inicial, sem obra e sem placas no imóvel.",
   "A distribuidora continua a mesma: muda a origem da energia e o preço.",
   "Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa.",
-  "Taxa mínima e iluminação pública seguem na conta da distribuidora, sem desconto.",
+  keepsIcms
+    ? "ICMS da energia compensada, taxa mínima e iluminação pública seguem na conta da distribuidora, sem desconto."
+    : "Taxa mínima e iluminação pública seguem na conta da distribuidora, sem desconto.",
   "Regulamentado pela ANEEL, Lei nº 14.300/2022.",
 ];
 
@@ -62,12 +65,14 @@ const CONDITIONS = [
  * back to the simulation the client approved. */
 export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
   const savings = estimateSavings(data.averageBill, data.state);
-  const discounted = compensatedEnergyValue(data.averageBill, data.state);
+  const compensated = compensatedEnergyValue(data.averageBill, data.state);
+  const icms = retainedIcms(data.averageBill, data.state);
+  const discounted = compensated - icms;
   const minimumFee = Math.min(
-    data.averageBill - discounted,
+    data.averageBill - compensated,
     DEFAULT_MINIMUM_KWH * tariffForState(data.state),
   );
-  const others = data.averageBill - discounted - minimumFee;
+  const others = data.averageBill - compensated - minimumFee;
   const issuedAt = new Date();
   const validUntil = new Date(issuedAt.getTime() + VALID_DAYS * 24 * 60 * 60 * 1000);
 
@@ -136,6 +141,7 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
     text("DESCONTO", LEFT + 425, 330, 7.5, MUTED, { bold: true });
     const rows: Array<[string, number, boolean]> = [
       ["Energia compensável", discounted, true],
+      ...(icms > 0 ? [["ICMS da energia compensada", icms, false] as [string, number, boolean]] : []),
       ["Taxa mínima da distribuidora", minimumFee, false],
       ["Iluminação pública e outros itens", others, false],
     ];
@@ -152,8 +158,9 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
     text("Total da conta", LEFT + 9, y + 8, 10, GOLD, { bold: true });
     text(formatBRL(data.averageBill), LEFT, y + 8, 10, GOLD, { bold: true, align: "right", width: 400 });
 
-    heading("COMO FUNCIONA", 448);
-    y = 470;
+    y += 47;
+    heading("COMO FUNCIONA", y);
+    y += 22;
     STEPS.forEach(([title, body], index) => {
       doc.roundedRect(LEFT, y, 24, 24, 5).fill(PANEL);
       text("0" + (index + 1), LEFT, y + 8, 9, GOLD, { bold: true, align: "right", width: 17 });
@@ -162,9 +169,10 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
       y += 37;
     });
 
-    heading("CONDIÇÕES", 594);
-    y = 615;
-    for (const condition of CONDITIONS) {
+    y += 13;
+    heading("CONDIÇÕES", y);
+    y += 21;
+    for (const condition of conditions(icms > 0)) {
       doc.circle(LEFT + 4, y + 4, 2.6).fill(GOLD);
       text(condition, LEFT + 14, y, 9, INK);
       y += 15;
