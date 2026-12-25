@@ -3,7 +3,7 @@ import { MessageCircle, X, Zap } from "lucide-react";
 import { PYX_CHAT_EVENT, whatsappUrl } from "@/lib/whatsapp";
 import { BillUpload } from "@/components/BillUpload";
 import { trackWhatsAppClick } from "@/lib/tracking";
-import { formatCurrency, minBillForState } from "@/lib/pricing";
+import { formatCurrency, isOnHold, minBillForState } from "@/lib/pricing";
 
 /** PYX: filtra o lead no site; só lead quente vai para o WhatsApp, com resumo. */
 type Step = "nome" | "cidade" | "tipo" | "conta" | "decisor" | "prazo" | "fim";
@@ -59,8 +59,9 @@ export function ChatWidget() {
   // Bahia: somente via parceiro Altis, a partir de 1.000 kWh/mês (mínimo em R$ estimado pela tarifa).
   const uf = ufEscolhida || ufInferida(cidade);
   const contaMinima = minBillForState(uf || null);
-  const quente = valor >= contaMinima && decisor === "sim" && prazo !== "depois";
-  const morno = valor >= contaMinima && !quente;
+  const emEspera = isOnHold(uf);
+  const quente = !emEspera && valor >= contaMinima && decisor === "sim" && prazo !== "depois";
+  const morno = !emEspera && valor >= contaMinima && !quente;
 
   // O robô do WhatsApp lê este texto (api-server/src/services/siteSummary.ts):
   // ao mudar as frases, mude lá também.
@@ -71,6 +72,11 @@ export function ChatWidget() {
     `quero começar ${prazo === "agora" ? "o quanto antes" : prazo === "mes" ? "neste mês" : "mais para frente"}. ` +
     (uf ? `Distribuidora: ${DISTRIBUIDORA_POR_UF[uf]}. ` : "") +
     `Pode me mandar a proposta? Sei que para a proposta preciso enviar aqui a foto/PDF da minha última conta de luz.`;
+
+  // Estado em espera: sem pergunta de conta, economia nem proposta; só o aviso.
+  const resumoEspera =
+    `Olá! Sou ${nome}, de ${cidade}. Falei com o PYX no site: quero saber quando a PYX começar a atender o Piauí. ` +
+    `Distribuidora: ${DISTRIBUIDORA_POR_UF[uf]}.`;
 
   const ordem: Step[] = ["nome", "cidade", "tipo", "conta", "decisor", "prazo", "fim"];
   const todasRespostas = [nome, cidade && uf ? `${cidade} (${uf})` : cidade, tipo, valor ? `R$ ${valor}` : "", decisor === "sim" ? "Eu decido" : decisor ? "Outra pessoa decide" : "", prazo === "agora" ? "O quanto antes" : prazo === "mes" ? "Neste mês" : prazo ? "Só pesquisando" : ""];
@@ -123,7 +129,7 @@ export function ChatWidget() {
                   </form>
                 )}
                 {step === "cidade" && (
-                  <form onSubmit={(e) => { e.preventDefault(); if (cidade.trim() && ufInferida(cidade)) setStep("tipo"); }} className="space-y-2">
+                  <form onSubmit={(e) => { e.preventDefault(); if (cidade.trim() && ufInferida(cidade)) setStep(isOnHold(ufInferida(cidade)) ? "fim" : "tipo"); }} className="space-y-2">
                     <div className="flex gap-2">
                       <input autoFocus value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Ex.: Recife" className={inputCls} />
                       <button className={btnCls}>OK</button>
@@ -133,7 +139,7 @@ export function ChatWidget() {
                         <p className="text-xs text-white/60">Qual o estado?</p>
                         <div className="flex flex-wrap gap-2">
                           {Object.keys(DISTRIBUIDORA_POR_UF).map((sigla) => (
-                            <button key={sigla} type="button" className={chipCls} onClick={() => { setUfEscolhida(sigla); setStep("tipo"); }}>{sigla}</button>
+                            <button key={sigla} type="button" className={chipCls} onClick={() => { setUfEscolhida(sigla); setStep(isOnHold(sigla) ? "fim" : "tipo"); }}>{sigla}</button>
                           ))}
                         </div>
                       </>
@@ -170,7 +176,9 @@ export function ChatWidget() {
             ) : (
               <>
                 <p className="max-w-[90%] rounded-2xl rounded-bl-sm bg-white/[0.07] px-3 py-2.5 text-sm text-white">
-                  {quente
+                  {emEspera
+                    ? `${nome.split(" ")[0]}, o Piauí entra em breve. Por enquanto a PYX ainda não atende aí. Me chama no WhatsApp que eu guardo seu contato e aviso quando começar.`
+                    : quente
                     ? `${nome.split(" ")[0]}, você já entra no perfil de economia da PYX. Vou te passar para o WhatsApp com tudo resumido. Para a proposta, é obrigatório enviar lá a foto/PDF da sua última conta.`
                     : morno
                       ? `${nome.split(" ")[0]}, sua conta tem perfil para economizar. Quando a decisão estiver na sua mão, chama no WhatsApp que a simulação sai na hora — já deixo o resumo pronto.`
@@ -179,15 +187,15 @@ export function ChatWidget() {
                         : `${nome.split(" ")[0]}, hoje a PYX atende contas a partir de R$ 450/mês. Se somar outras contas da casa ou da empresa e passar disso, volta aqui que eu te passo direto para a simulação.`}
                 </p>
                 {(quente || morno) && <BillUpload onChange={setBillFile} />}
-                {(quente || morno) && (
+                {(quente || morno || emEspera) && (
                   <a
-                    href={whatsappUrl(resumo)}
+                    href={whatsappUrl(emEspera ? resumoEspera : resumo)}
                     target="_blank"
                     rel="noreferrer"
-                    onClick={() => trackWhatsAppClick(quente ? "pyx-quente" : "pyx-morno")}
+                    onClick={() => trackWhatsAppClick(emEspera ? "pyx-em-espera" : quente ? "pyx-quente" : "pyx-morno")}
                     className="block rounded-full bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground hover:brightness-110"
                   >
-                    Continuar no WhatsApp
+                    {emEspera ? "Quero receber o aviso" : "Continuar no WhatsApp"}
                   </a>
                 )}
                 <button

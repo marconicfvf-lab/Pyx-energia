@@ -8,7 +8,7 @@ import {
 } from "@workspace/db";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
-import { estimateSavings, formatBRL } from "./pricing";
+import { estimateSavings, isOnHold, formatBRL } from "./pricing";
 import { sendWhatsApp } from "./whatsapp";
 
 export const HIGH_VALUE_BILL = 5000;
@@ -34,7 +34,9 @@ function buildAlertText(lead: Lead): string {
     identity,
     ...(segmentAndLocation ? [segmentAndLocation] : []),
     `Conta: ${formatBRL(bill)}/mês${unitCount}`,
-    `Economia estimada: ${formatBRL(estimateSavings(bill, lead.state).monthly)}/mês`,
+    isOnHold(lead.state)
+      ? "Estado em espera: só cadastro, sem proposta"
+      : `Economia estimada: ${formatBRL(estimateSavings(bill, lead.state).monthly)}/mês`,
     `WhatsApp: ${lead.phone}`,
     `${appUrl}/painel`,
   ].join("\n");

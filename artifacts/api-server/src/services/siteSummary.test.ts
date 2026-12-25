@@ -35,6 +35,15 @@ describe("resumo da triagem do site", () => {
     );
   });
 
+  it("lê a triagem do Piauí, em espera", () => {
+    assert.deepEqual(
+      parseSiteSummary(
+        "Olá! Sou Ana, de Teresina. Falei com o PYX no site: quero saber quando a PYX começar a atender o Piauí. Distribuidora: Equatorial Piauí.",
+      ),
+      { name: "Ana", city: "Teresina", state: "PI", distributor: "Equatorial Piauí" },
+    );
+  });
+
   it("mensagem comum não é resumo", () => {
     assert.equal(parseSiteSummary("Olá! Sou a Maria, quero economizar"), null);
     assert.equal(parseSiteSummary("oi"), null);

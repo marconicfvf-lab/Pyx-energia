@@ -24,9 +24,17 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(15000, "PE", 20000), 32);
   });
 
-  it("30% e 32% só onde há Altis (PE, CE e BA); estados só com Joá ficam em 20%", () => {
+  it("Piauí em espera: sem desconto nem economia em qualquer conta", () => {
+    for (const bill of [450, 3000, 25000]) {
+      assert.equal(discountPercentForBill(bill, "PI"), 0);
+      assert.equal(quoteSavings(bill, undefined, "PI").monthly, 0);
+    }
+    assert.equal(discountPercentForBill(9999, "PI", 10000), 0);
+  });
+
+  it("30% e 32% só onde há Altis (PE, CE e BA); estados só com Joá ficam em 15%", () => {
     for (const uf of ["PE", "CE", "BA"]) assert.equal(discountPercentForBill(25000, uf), 32);
-    for (const uf of ["AL", "PA", "PI", "RN"]) {
+    for (const uf of ["AL", "PA", "RN"]) {
       assert.equal(discountPercentForBill(25000, uf), 20);
       assert.equal(discountPercentForBill(400, uf), 0);
     }
@@ -44,12 +52,13 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(quote.discountPercent, 30);
     assert.equal(quote.retainedIcms, quote.compensatedEnergy * 0.2);
     assert.equal(quote.monthly, (quote.compensatedEnergy - quote.retainedIcms) * 0.3);
-    // Conecta: PE abaixo de 10.000 kWh/mês
+    // Conecta: PE abaixo de 1.000 kWh/mês
     assert.equal(quoteSavings(636, undefined, "PE").retainedIcms, 0);
     assert.equal(quoteSavings(636, undefined, "PE").monthly.toFixed(2), "95.64");
     // Altis em PE; Joa em todos os outros estados, inclusive no Ceará
-    assert.ok(quoteSavings(15000, undefined, "PE").retainedIcms > 0);
-    for (const uf of ["AL", "CE", "PA", "PI", "RN"]) assert.ok(quoteSavings(1000, undefined, uf).retainedIcms > 0);
+    for (const bill of [1069, 3000, 15000]) assert.ok(quoteSavings(bill, undefined, "PE").retainedIcms > 0);
+    assert.equal(quoteSavings(1068, undefined, "PE").retainedIcms, 0);
+    for (const uf of ["AL", "CE", "PA", "RN"]) assert.ok(quoteSavings(1000, undefined, uf).retainedIcms > 0);
     for (const bill of [500, 2500, 5000, 14000, 20000]) {
       const q = quoteSavings(bill);
       assert.equal(q.annual, q.monthly * 12);
@@ -78,6 +87,11 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(12000, "CE", 10000), 30);
     assert.equal(discountPercentForBill(7000, "PE", 7000), 20);
     assert.equal(discountPercentForBill(7000, "BA", 7000), 20);
-    assert.equal(discountPercentForBill(7000, "RN", 7000), 20);
+    assert.equal(discountPercentForBill(7000, "RN", 7000), 15);
+    assert.equal(discountPercentForBill(9999, "PA", 9999), 15);
+    assert.equal(discountPercentForBill(9999, "PA", 10000), 20);
+    // abaixo de 1.000 kWh/mês o Ceará fica com a Joá
+    assert.equal(discountPercentForBill(900, "CE", 999), 15);
+    assert.equal(discountPercentForBill(950, "CE", 1000), 20);
   });
 });

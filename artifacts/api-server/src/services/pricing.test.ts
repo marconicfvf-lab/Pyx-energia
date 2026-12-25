@@ -8,6 +8,9 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(450), 20);
     assert.equal(discountPercentForBill(3000), 20);
     assert.equal(discountPercentForBill(25000, "PA"), 20);
+    // Piauí em espera: nem desconto, nem economia
+    assert.equal(discountPercentForBill(25000, "PI"), 0);
+    assert.equal(estimateSavings(25000, "PI").monthly, 0);
     assert.equal(discountPercentForBill(25000, "CE"), 32);
     // sem kWh, estima pela tarifa (R$ 1,0821/kWh): 10.000 kWh ≈ R$ 10.821; 20.000 kWh ≈ R$ 21.642
     assert.equal(discountPercentForBill(10000), 20);
@@ -22,9 +25,10 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(1300, "BA", 1000), 20);
   });
 
-  it("limita Conecta e Joa a 20% e deixa a Altis cobrir a tabela inteira", () => {
+  it("limita a Conecta a 20%, a Joa a 15% (20% a partir de 10.000 kWh) e deixa a Altis cobrir a tabela inteira", () => {
     assert.equal(partnerNominalDiscount("Conecta Energia", 25000), 20);
-    assert.equal(partnerNominalDiscount("Joa Energia", 2000), 20);
+    assert.equal(partnerNominalDiscount("Joa Energia", 2000), 15);
+    assert.equal(partnerNominalDiscount("Joa Energia", 25000, "AL"), 20);
     assert.equal(partnerNominalDiscount("Altis Energia", 25000), 32);
   });
 
@@ -34,11 +38,11 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(s.annual, Math.round(s.monthly * 12 * 100) / 100);
   });
   it("ICMS da energia compensada fica com o cliente na Altis e na Joa, não na Conecta", () => {
-    // Conecta (PE até 10.000 kWh): desconto cheio
+    // Conecta (PE abaixo de 1.000 kWh): desconto cheio
     assert.equal(retainedIcms(636, "PE"), 0);
     assert.equal(estimateSavings(636, "PE").monthly, 95.64);
-    // Joa (AL) e Altis (PE acima de 10.000 kWh): 20,5% ficam fora da base do desconto
-    for (const [bill, state, percent] of [[1000, "AL", 20], [15000, "PE", 30]] as const) {
+    // Joa (AL) e Altis (PE a partir de 1.000 kWh): 20,5% ficam fora da base do desconto
+    for (const [bill, state, percent] of [[1000, "AL", 15], [3000, "PE", 20], [15000, "PE", 30]] as const) {
       const energy = compensatedEnergyValue(bill, state);
       assert.ok(Math.abs(retainedIcms(bill, state) - energy * 0.205) < 1e-9);
       const expected = Math.round(energy * 0.795 * (percent / 100) * 100) / 100;
@@ -53,6 +57,10 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(12000, "CE", 10000), 30);
     assert.equal(discountPercentForBill(7000, "PE", 7000), 20);
     assert.equal(discountPercentForBill(7000, "BA", 7000), 20);
-    assert.equal(discountPercentForBill(7000, "RN", 7000), 20);
+    assert.equal(discountPercentForBill(7000, "RN", 7000), 15);
+    assert.equal(discountPercentForBill(9999, "PA", 9999), 15);
+    assert.equal(discountPercentForBill(9999, "PA", 10000), 20);
+    assert.equal(discountPercentForBill(900, "CE", 999), 15);
+    assert.equal(discountPercentForBill(950, "CE", 1000), 20);
   });
 });

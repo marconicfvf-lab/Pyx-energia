@@ -63,7 +63,7 @@ export function Footer() {
                 </a>
               </li>
               <li><a href="https://instagram.com/pyxenergia" target="_blank" rel="noreferrer" className="hover:text-primary transition-colors">Instagram @pyxenergia</a></li>
-              <li>AL, BA, CE, PA, PE, PI e RN</li>
+              <li>AL, BA, CE, PA, PE e RN</li>
             </ul>
           </div>
 
