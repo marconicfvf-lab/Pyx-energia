@@ -32,6 +32,8 @@ export interface AgentKnownLead {
   averageBill?: number | null;
   contractYears?: number | null;
   state?: string | null;
+  /** Minimum fee of the connection read from the bill, in kWh. */
+  minimumKwh?: number;
 }
 
 export interface AgentTurn {
@@ -115,7 +117,7 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     isOnHold(known.state)
       ? "Este lead é do Piauí, estado em espera: não apresente economia, desconto nem proposta e não peça fatura nem documentos, mesmo que as orientações acima digam para pedir. Só registre o contato e diga que avisa quando a PYX começar a atender."
       : known.averageBill
-      ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill, known.state).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill, known.state).annual)} por ano. Use exatamente esses valores.`
+      ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill, known.state, known.minimumKwh).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill, known.state, known.minimumKwh).annual)} por ano. Use exatamente esses valores.`
       : "Você ainda não sabe o valor da conta deste lead: pergunte e não apresente nenhuma estimativa de economia até receber o valor.",
     "Nunca invente dados do cliente. Só cite o valor da conta, a cidade ou a economia se esses dados estiverem na lista de dados conhecidos ou tiverem sido informados pelo lead nesta conversa; caso contrário, pergunte.",
   ].join("\n");
@@ -425,7 +427,7 @@ function scriptedReply(
       qualified: false,
     };
   }
-  const savings = estimateSavings(averageBill, known.state ?? extracted.state);
+  const savings = estimateSavings(averageBill, known.state ?? extracted.state, known.minimumKwh);
   if (known.hasPhone === false) {
     return {
       reply: `Com uma conta de ${formatBRL(averageBill)}, a economia estimada é de ${formatBRL(savings.monthly)} por mês (${formatBRL(savings.annual)} por ano). Me passa seu WhatsApp com DDD que eu envio a proposta e os próximos passos.`,

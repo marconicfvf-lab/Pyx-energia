@@ -1,4 +1,4 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, ne } from "drizzle-orm";
 import {
   activitiesTable,
   contactsTable,
@@ -14,7 +14,7 @@ import {
   type Message,
 } from "@workspace/db";
 import { extractCity, extractName, ON_HOLD_REPLY, runAgent, type AgentTurn } from "./agent";
-import { billDiffers, billQuestion, chosenBill, pendingBill, readBillTotal } from "./billTotal";
+import { billDiffers, billQuestion, chosenBill, latestBill, pendingBill, readBill, type BillFacts } from "./billTotal";
 import { flagHighValueLead } from "./highValue";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
@@ -227,11 +227,69 @@ async function scheduleFollowUp(leadId: number, title: string, hours: number): P
   await db.update(leadsTable).set({ nextFollowUpAt: dueAt }).where(eq(leadsTable.id, leadId));
 }
 
+const SIMULATION_BODY = "[PDF] Simulação de economia · ref. ";
+const RECENT_BILLS = 12;
+
+/** What the customer's latest PDF bills say, in arrival order. */
+async function storedBills(leadId: number, exceptDocumentId?: number): Promise<BillFacts[]> {
+  const rows = await db
+    .select({ content: leadDocumentsTable.content, mimeType: leadDocumentsTable.mimeType })
+    .from(leadDocumentsTable)
+    .where(
+      and(
+        eq(leadDocumentsTable.leadId, leadId),
+        eq(leadDocumentsTable.kind, "fatura"),
+        like(leadDocumentsTable.mimeType, "application/pdf%"),
+        ...(exceptDocumentId ? [ne(leadDocumentsTable.id, exceptDocumentId)] : []),
+      ),
+    )
+    .orderBy(desc(leadDocumentsTable.id))
+    .limit(RECENT_BILLS);
+  const bills = await Promise.all(rows.map(async (row) => readBill(await readPdfText(row.content, row.mimeType))));
+  return bills.reverse();
+}
+
+/** Simulations already sent to this customer, newest first, by reference. */
+async function sentSimulations(leadId: number): Promise<string[]> {
+  const conversations = db
+    .select({ id: conversationsTable.id })
+    .from(conversationsTable)
+    .where(eq(conversationsTable.leadId, leadId));
+  const rows = await db
+    .select({ body: messagesTable.body })
+    .from(messagesTable)
+    .where(and(inArray(messagesTable.conversationId, conversations), like(messagesTable.body, SIMULATION_BODY + "%")))
+    .orderBy(desc(messagesTable.id));
+  return rows.map((row) => row.body.slice(SIMULATION_BODY.length).trim());
+}
+
+/** Takes the next proposal number. The lock on the lead keeps two bills that
+ * arrive together from getting the same one. */
+async function nextProposal(leadId: number): Promise<string> {
+  // Simulations from before the numbering count too, so none is repeated.
+  const alreadySent = (await sentSimulations(leadId)).length;
+  return db.transaction(async (tx) => {
+    await tx.select({ id: leadsTable.id }).from(leadsTable).where(eq(leadsTable.id, leadId)).for("update");
+    const prefix = "Proposta " + simulationReference(leadId) + "-";
+    const taken = await tx
+      .select({ content: activitiesTable.content })
+      .from(activitiesTable)
+      .where(and(eq(activitiesTable.leadId, leadId), like(activitiesTable.content, prefix + "%")));
+    const numbers = taken.map((row) => Number.parseInt(row.content.slice(prefix.length), 10) || 0);
+    const reference = simulationReference(leadId, Math.max(alreadySent, ...numbers) + 1);
+    await tx.insert(activitiesTable).values({ leadId, type: "whatsapp", content: "Proposta " + reference + " gerada." });
+    return reference;
+  });
+}
+
 /** Sends the simulation PDF; approving it is what triggers the contract. */
 async function sendSimulation(lead: Lead, phone: string, conversationId: number): Promise<boolean> {
   if (!lead.averageBill || isOnHold(lead.state)) return false;
   try {
+    const reference = await nextProposal(lead.id);
     const pdf = await buildSimulationPdf({
+      reference,
+      minimumKwh: latestBill(await storedBills(lead.id))?.minimumKwh,
       leadId: lead.id,
       name: lead.name,
       city: lead.city,
@@ -240,7 +298,6 @@ async function sendSimulation(lead: Lead, phone: string, conversationId: number)
       contractYears: lead.contractYears,
       state: lead.state,
     });
-    const reference = simulationReference(lead.id);
     const docSent = await sendWhatsAppDocument(phone, {
       content: pdf,
       mimeType: "application/pdf",
@@ -253,7 +310,7 @@ async function sendSimulation(lead: Lead, phone: string, conversationId: number)
     }
     // Record the bot's document so the provider echo is recognized as
     // an agent message instead of a human one (which would mute PYX).
-    await recordMessage(conversationId, "saida", "[PDF] Simulação de economia · ref. " + reference, {
+    await recordMessage(conversationId, "saida", SIMULATION_BODY + reference, {
       fromAgent: true,
       ...(docSent.providerMessageId ? { providerMessageId: docSent.providerMessageId } : {}),
     });
@@ -266,7 +323,8 @@ async function sendSimulation(lead: Lead, phone: string, conversationId: number)
 
 /** Stores the bill value the simulation and the contract are based on. */
 async function setAverageBill(lead: Lead, averageBill: number): Promise<void> {
-  const savings = estimateSavings(averageBill, lead.state);
+  const minimumKwh = latestBill(await storedBills(lead.id))?.minimumKwh;
+  const savings = estimateSavings(averageBill, lead.state, minimumKwh);
   const [updated] = await db
     .update(leadsTable)
     .set({
@@ -521,7 +579,7 @@ export async function handleInbound(input: {
     const botActive = conversation.botEnabled && conversation.status !== "humano";
     let question: ReturnType<typeof billQuestion> | undefined;
     if (media.content) {
-      await db.insert(leadDocumentsTable).values({
+      const [document] = await db.insert(leadDocumentsTable).values({
         leadId: lead.id,
         kind,
         mimeType: media.mimeType,
@@ -529,7 +587,7 @@ export async function handleInbound(input: {
         ...(media.caption ? { caption: media.caption } : {}),
         content: media.content,
         ...(input.providerMessageId ? { providerMessageId: input.providerMessageId } : {}),
-      });
+      }).returning({ id: leadDocumentsTable.id });
       stored = true;
       const sizeKb = Math.max(1, Math.round(media.content.length / 1024));
       await db.insert(activitiesTable).values({
@@ -541,11 +599,18 @@ export async function handleInbound(input: {
         await advanceStage(lead, "fatura");
         // With the fatura in hand the client gets the small simulation PDF:
         // approving it is the green light for the contract and the term.
-        const total = mediumVoltage ? undefined : readBillTotal(pdfText);
-        if (botActive && total && !lead.averageBill) await setAverageBill(lead, total);
-        if (botActive && total && lead.averageBill && !isOnHold(lead.state) && billDiffers(total, lead.averageBill)) {
+        const bill = mediumVoltage ? undefined : readBill(pdfText);
+        const earlier = bill?.total ? await storedBills(lead.id, document.id) : [];
+        // The most recent bill by reference month, not simply the last to arrive.
+        const total = bill?.total ? latestBill([...earlier, bill])?.total : undefined;
+        const informed = lead.averageBill ? Math.round(lead.averageBill) : undefined;
+        const fromBill = earlier.some((item) => item.total === informed);
+        // Only a value the customer told us, and far from the bill, is worth asking about.
+        const mustAsk = total && informed && !fromBill && !isOnHold(lead.state) && billDiffers(total, informed);
+        if (botActive && total && total !== informed && !mustAsk) await setAverageBill(lead, total);
+        if (botActive && mustAsk) {
           // The simulation and the contract follow this value: the customer decides it.
-          question = billQuestion(total, Math.round(lead.averageBill));
+          question = billQuestion(total, informed);
         } else if (input.channel === "whatsapp" && phone && lead.averageBill && botActive && !mediumVoltage) {
           pdfSent = await sendSimulation(lead, phone, conversation.id);
         }
@@ -638,8 +703,10 @@ async function sendContractAndTermo(params: {
   conversationId: number;
   generatorName: string | null;
 }): Promise<{ sent: number; reference: string }> {
-  const reference = simulationReference(params.lead.id);
+  const [approved] = await sentSimulations(params.lead.id);
+  const reference = approved ?? simulationReference(params.lead.id);
   const contractData = {
+    reference,
     leadId: params.lead.id,
     name: params.lead.name,
     cpfCnpj: params.lead.cpfCnpj,
@@ -795,8 +862,10 @@ async function sendContractAndTermo(params: {
       logger.error({ err: error }, "Falha ao gerar contrato/termo");
     }
   }
+  const minimumKwh = lead ? latestBill(await storedBills(lead.id))?.minimumKwh : undefined;
   const result = await runAgent(
     {
+      ...(minimumKwh ? { minimumKwh } : {}),
       name: lead?.name === "Contato sem nome" ? null : (lead?.name ?? null),
       hasPhone: lead ? !isPendingPhone(lead.phone) : Boolean(phone),
       city: lead?.city ?? null,
@@ -831,12 +900,12 @@ async function sendContractAndTermo(params: {
       updates.contractYears = result.extracted.contractYears;
     }
     if (result.extracted.averageBill && !lead.averageBill) {
-      const savings = estimateSavings(result.extracted.averageBill, lead.state);
+      const savings = estimateSavings(result.extracted.averageBill, lead.state, minimumKwh);
       updates.averageBill = result.extracted.averageBill;
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     } else if (updates.contractYears != null && lead.averageBill) {
-      const savings = estimateSavings(lead.averageBill, lead.state);
+      const savings = estimateSavings(lead.averageBill, lead.state, minimumKwh);
       updates.estimatedMonthlySavings = savings.monthly;
       updates.estimatedAnnualSavings = savings.annual;
     }

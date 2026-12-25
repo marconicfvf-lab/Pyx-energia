@@ -10,6 +10,8 @@ export interface ContractData {
   city: string | null;
   state: string | null;
   averageBill: number;
+  /** Number of the proposal the customer approved. */
+  reference?: string;
   contractYears: number | null;
   /** Nome do empreendimento gerador (consórcio/cooperativa dono da usina). Campo variável — o modelo de contratação pode mudar no futuro. */
   generatorName?: string | null;
@@ -60,7 +62,7 @@ function contractYearsFor(_data: ContractData): number {
 
 export async function buildContractPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
-  const ref = simulationReference(data.leadId);
+  const ref = data.reference ?? simulationReference(data.leadId);
   head(d, "CONTRATO DE ADESÃO À GERAÇÃO COMPARTILHADA DE ENERGIA", ref);
   const years = contractYearsFor(data);
   const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill, data.state);
@@ -90,7 +92,7 @@ export async function buildContractPdf(data: ContractData): Promise<Buffer> {
 
 export async function buildTermoPdf(data: ContractData): Promise<Buffer> {
   const d = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 56, right: 56 } });
-  const ref = simulationReference(data.leadId);
+  const ref = data.reference ?? simulationReference(data.leadId);
   head(d, "TERMO DE ADESÃO E RESUMO DO PLANO", ref);
   const years = contractYearsFor(data);
   const pct = partnerNominalDiscount(data.generatorName ?? null, data.averageBill, data.state);

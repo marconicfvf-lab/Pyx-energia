@@ -1,4 +1,4 @@
-import { formatBRL, parseBillAmount } from "./pricing.ts";
+import { formatBRL, MINIMUM_KWH_BY_CONNECTION, parseBillAmount } from "./pricing.ts";
 import { stripPhones } from "./phone.ts";
 
 const MONEY = String.raw`(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})(?!\d)`;
@@ -26,6 +26,46 @@ export function readBillTotal(text: string): number | undefined {
     if (total !== undefined) return total >= MIN_TOTAL ? Math.round(total) : undefined;
   }
   return undefined;
+}
+
+/** Minimum fee in kWh of the connection printed on the bill. A bill that names
+ * more than one connection (a price legend, for instance) does not settle it. */
+export function readMinimumKwh(text: string): number | undefined {
+  const labeled = /(?:fornecimento|liga[çc][ãa]o)\s*:?[^\n]{0,40}?\b(mono|bi|tri)f[áa]sic[oa]/i.exec(text);
+  const found = labeled
+    ? [labeled[1]]
+    : [...text.matchAll(/\b(mono|bi|tri)f[áa]sic[oa]/gi)].map((match) => match[1]);
+  const kinds = new Set(found.map((kind) => kind.toLowerCase()));
+  if (kinds.size !== 1) return undefined;
+  const [kind] = kinds;
+  return MINIMUM_KWH_BY_CONNECTION[`${kind}fasica` as keyof typeof MINIMUM_KWH_BY_CONNECTION];
+}
+
+/** Reference month as year * 12 + month, so bills can be put in order. */
+export function readBillMonth(text: string): number | undefined {
+  const match = /(?:m[êe]s\s*\/\s*ano|m[êe]s\s+(?:de\s+)?refer[êe]ncia|refer[êe]ncia)[\s:]{0,6}(0?[1-9]|1[0-2])\/(20\d\d)/i.exec(text);
+  return match ? Number(match[2]) * 12 + Number(match[1]) : undefined;
+}
+
+export interface BillFacts {
+  total?: number;
+  minimumKwh?: number;
+  month?: number;
+}
+
+export function readBill(text: string): BillFacts {
+  return { total: readBillTotal(text), minimumKwh: readMinimumKwh(text), month: readBillMonth(text) };
+}
+
+/** Most recent bill with a readable total. `bills` come in arrival order; the
+ * reference month decides, and the last to arrive wins when it is not known. */
+export function latestBill(bills: BillFacts[]): BillFacts | undefined {
+  let latest: BillFacts | undefined;
+  for (const bill of bills) {
+    if (bill.total === undefined) continue;
+    if (!latest || latest.month === undefined || bill.month === undefined || bill.month >= latest.month) latest = bill;
+  }
+  return latest;
 }
 
 export function billDiffers(total: number, informed: number): boolean {
