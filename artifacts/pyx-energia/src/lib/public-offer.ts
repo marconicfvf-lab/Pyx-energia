@@ -1,4 +1,5 @@
 import { BrazilState } from "@workspace/api-client-react";
+import { estimateMonthlySavings, formatCurrency } from "./pricing";
 
 /** Estados aceitos nos cadastros do site. O Piauí está em espera (ver ON_HOLD_STATES em pricing.ts):
  * aparece como "em breve" e só guarda o contato. A ordem segue o mapa da home. */
@@ -45,20 +46,27 @@ export const STEPS = [
   {
     step: "03",
     title: "Economia no caixa",
-    desc: "Você passa a receber duas faturas unificadas na mesma plataforma, e o desconto pode chegar a até 35% em condições especiais, conforme análise da fatura, e incide sobre a energia compensada.",
+    desc: "Você recebe a fatura da PYX, já com o desconto, e a conta da distribuidora, só com o que não entra nele. Somando as duas, paga menos todo mês. O desconto incide sobre a energia compensada e pode chegar a até 35% em condições especiais, conforme análise da fatura.",
   },
 ];
+
+/** Exemplo em reais, sempre pela conta do simulador, para o texto e o simulador nunca divergirem. */
+export function savingsExample(bill: number): string {
+  return `Conta de ${formatCurrency(bill)} em Pernambuco: cerca de ${formatCurrency(estimateMonthlySavings(bill, "trifasica", "PE"))} a menos por mês`;
+}
 
 export const TIERS: {
   label: string;
   percent: string;
   range: string;
   note: string;
+  /** Economia estimada em reais numa conta de exemplo em Pernambuco (ver savingsExample). */
+  example: string;
   highlight?: boolean;
 }[] = [
-  { label: "Até 10.000 kWh/mês", percent: "15% a 25%", range: "Fora da Bahia: conta a partir de R$ 450. Na Bahia: somente via Altis, a partir de 1.000 kWh/mês.", note: "20% em Pernambuco e na Bahia. No Ceará, 15% abaixo de 1.000 kWh/mês, 20% até 5.000 e 25% até 10.000. Em Alagoas, Pará e Rio Grande do Norte, 15%." },
-  { label: "10.000 a 20.000 kWh/mês", percent: "30%", range: "Consumo de 10.000 a 20.000 kWh/mês", note: "Para redes e empresas com várias unidades, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará e Rio Grande do Norte, 20%." },
-  { label: "Acima de 20.000 kWh/mês", percent: "Até 35%*", range: "Consumo acima de 20.000 kWh/mês", note: "*Em condições especiais, conforme análise da fatura e condições da proposta. Faixa padrão de 32% para quem soma contas altas, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará e Rio Grande do Norte, 20%.", highlight: true },
+  { label: "Até 10.000 kWh/mês", percent: "15% a 25%", range: "Fora da Bahia: conta a partir de R$ 450. Na Bahia: somente via Altis, a partir de 1.000 kWh/mês.", note: "20% em Pernambuco e na Bahia. No Ceará, 15% abaixo de 1.000 kWh/mês, 20% até 5.000 e 25% até 10.000. Em Alagoas, Pará e Rio Grande do Norte, 15%.", example: savingsExample(900) },
+  { label: "10.000 a 20.000 kWh/mês", percent: "30%", range: "Consumo de 10.000 a 20.000 kWh/mês", note: "Para redes e empresas com várias unidades, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará e Rio Grande do Norte, 20%.", example: savingsExample(16000) },
+  { label: "Acima de 20.000 kWh/mês", percent: "Até 35%*", range: "Consumo acima de 20.000 kWh/mês", note: "*Em condições especiais, conforme análise da fatura e condições da proposta. Faixa padrão de 32% para quem soma contas altas, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará e Rio Grande do Norte, 20%.", example: savingsExample(27000), highlight: true },
 ];
 
 /** Texto já publicado na home e no simulador, reunido para as páginas locais. */
@@ -97,6 +105,10 @@ export const FAQS = [
   {
     q: "O que acontece com a minha conta da distribuidora?",
     a: "Você continuará conectado à sua distribuidora. A diferença é que a fatura da distribuidora virá zerada do consumo de energia (cobrando apenas taxas obrigatórias como iluminação pública), e a PYX faturará a energia consumida com o desconto aplicado. No total, a soma será menor que sua conta original.",
+  },
+  {
+    q: "Como vou acompanhar minha economia?",
+    a: "Estamos preparando um resumo mensal gratuito para clientes da PYX, enviado pelo WhatsApp: quanto seria a conta sem a PYX, quanto você pagou, a energia abatida e a economia do mês em reais. O serviço ainda não está disponível. Até lá, a economia aparece na proposta, com o total de hoje e o total estimado com a PYX.",
   },
   {
     q: "Em quanto tempo o desconto começa?",

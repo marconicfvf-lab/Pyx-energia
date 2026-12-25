@@ -102,7 +102,7 @@ export function Calculator() {
     }
     const text = onHold
       ? `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Quero saber quando a PYX começar a atender o ${stateInfo.label}.`
-      : `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais. Sei que para a proposta preciso enviar aqui a foto/PDF da minha última conta de luz.`;
+      : `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e a simulação mostrou uma economia de cerca de ${formatCurrency(estimatedSavings)} por mês (${discountPercent}% sobre a parte compensável). Quero saber como a PYX pode me ajudar. Sei que para a proposta preciso enviar aqui a foto/PDF da minha última conta de luz.`;
     createLead.mutate(
       {
         data: {

@@ -29,7 +29,7 @@ describe("resumo da triagem do site", () => {
   it("lê também o texto do simulador", () => {
     assert.deepEqual(
       parseSiteSummary(
-        "Olá! Sou Ana, de Natal/RN. Meu WhatsApp é (84) 99999-0000. Minha conta de luz é de aproximadamente R$ 900,00 por mês e quero o desconto de 20%.",
+        "Olá! Sou Ana, de Natal/RN. Meu WhatsApp é (84) 99999-0000. Minha conta de luz é de aproximadamente R$ 900 por mês e a simulação mostrou uma economia de cerca de R$ 144 por mês (20% sobre a parte compensável).",
       ),
       { name: "Ana", city: "Natal", state: "RN" },
     );
