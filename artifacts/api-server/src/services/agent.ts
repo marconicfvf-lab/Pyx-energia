@@ -2,6 +2,7 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { stripPhones } from "./phone";
 import { estimateSavings, formatBRL, parseBillAmount } from "./pricing";
+import { MEDIUM_VOLTAGE_REPLY, mentionsMediumVoltage } from "./mediumVoltage";
 import { parseSiteSummary } from "./siteSummary";
 
 /** Bills below this are typos or the model echoing something else, not a bill. */
@@ -49,6 +50,8 @@ export interface AgentResult {
   extracted: AgentExtraction;
   handoff: boolean;
   qualified: boolean;
+  /** Group A unit: a consultant takes it to the free energy market. */
+  mediumVoltage?: boolean;
 }
 
 const HANDOFF_PATTERNS =
@@ -94,8 +97,8 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém, peça o nome e o WhatsApp com DDD do indicado e diga que você registra a indicação; se quiser ser representante, colete nome, cidade e WhatsApp e diga que você registra o interesse. Você mesma faz esse registro, sem transferir o atendimento, e nunca invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
     "Se for empresa com várias unidades (rede de farmácias, clínicas, supermercados), pergunte o valor somado das contas de todas as unidades.",
-    "Você é a especialista responsável por todo o processo comercial, do primeiro contato até o contrato, e conduz da mesma forma contas de qualquer valor, de R$ 500 às mais altas. Nunca diga que outra pessoa ou especialista vai assumir: você mesma resolve tudo. Você só transfere para uma pessoa (handoff=true) quando o cliente pede explicitamente ou quando há um problema sério fora do fluxo normal, como reclamação grave ou situação que você não consegue resolver; clientes grandes NÃO são motivo de transferência, o atendimento é igual para todos.",
-    "O modelo de energia por assinatura atende apenas unidades consumidoras de baixa tensão (grupo B: residências, comércios e empresas ligadas em baixa tensão). Não atende alta tensão (grupo A: indústrias e grandes empresas com demanda contratada em kW ou subestação própria). Ao analisar a fatura, verifique o grupo e o subgrupo: se for grupo A ou houver demanda contratada em kW, explique com educação que o modelo não atende esse tipo de unidade no momento e encerre agradecendo o contato.",
+    "Você é a especialista responsável por todo o processo comercial, do primeiro contato até o contrato, e conduz da mesma forma contas de qualquer valor, de R$ 500 às mais altas. Nunca diga que outra pessoa ou especialista vai assumir: você mesma resolve tudo. Você só transfere para uma pessoa (handoff=true) quando o cliente pede explicitamente, quando a unidade é de média ou alta tensão ou quando há um problema sério fora do fluxo normal, como reclamação grave ou situação que você não consegue resolver; clientes grandes NÃO são motivo de transferência, o atendimento é igual para todos.",
+    "O modelo de energia por assinatura atende apenas unidades consumidoras de baixa tensão (grupo B: residências, comércios e empresas ligadas em baixa tensão). Unidades de média ou alta tensão (grupo A: indústrias e empresas com demanda contratada em kW ou subestação própria) não entram na assinatura, mas a PYX faz a migração delas para o mercado livre de energia: nunca diga que a PYX não atende, não apresente estimativa de economia nem desconto, peça as 12 últimas faturas em PDF e o nome do responsável, avise que um consultor analisa e defina handoff=true.",
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
@@ -103,7 +106,7 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta e envia um PDF pequeno com essa simulação; o cliente aprovando a simulação, recebe o contrato e o termo de adesão para assinar; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois da aprovação da simulação.",
     "As faturas e documentos podem ser enviados por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
-    "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor; nesse caso avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
+    "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor, ou se a unidade for de média ou alta tensão; nesses casos avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
     `Dados já conhecidos: ${JSON.stringify(known)}.`,
     known.averageBill
       ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill, known.state).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill, known.state).annual)} por ano. Use exatamente esses valores.`
@@ -326,16 +329,6 @@ function wantsHuman(message: string): boolean {
   return !/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.,;!?]{0,22}$/i.test(before);
 }
 
-function mentionsHighVoltage(message: string): boolean {
-  const re = /alta\s*tens[ãa]o|grupo\s*a\b|demanda contratada|subesta[çc][ãa]o/gi;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(message)) !== null) {
-    const before = message.slice(Math.max(0, match.index - 30), match.index);
-    if (!/\b(n[ãa]o|sem|nunca|jamais|nem)\b[^.,;!?]{0,22}$/i.test(before)) return true;
-  }
-  return false;
-}
-
 function scriptedReply(
   known: AgentKnownLead,
   message: string,
@@ -357,12 +350,13 @@ function scriptedReply(
     };
   }
 
-  if (mentionsHighVoltage(message)) {
+  if (mentionsMediumVoltage(message)) {
     return {
-      reply: "Obrigada por me contar! Infelizmente o modelo de energia por assinatura atende apenas unidades de baixa tensão — residências, comércios e empresas do grupo B. Unidades de alta tensão (grupo A, com demanda contratada) não são atendidas no momento. Se tiver outra unidade de baixa tensão, como uma casa ou comércio, posso simular a economia para ela!",
+      reply: MEDIUM_VOLTAGE_REPLY,
       extracted,
-      handoff: false,
+      handoff: true,
       qualified: false,
+      mediumVoltage: true,
     };
   }
   if (isReferralIntent(message)) {
@@ -436,7 +430,7 @@ export async function runAgent(
   message: string,
 ): Promise<AgentResult> {
   const fallback = scriptedReply(known, message, history);
-  if (HANDOFF_PATTERNS.test(message)) return fallback;
+  if (HANDOFF_PATTERNS.test(message) || fallback.mediumVoltage) return fallback;
   // The model sees what this turn revealed, so it never has to guess a value.
   const enriched: AgentKnownLead = { ...known, ...fallback.extracted };
   const generated = await callGemini(enriched, history, message);

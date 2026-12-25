@@ -15,6 +15,7 @@ import {
 } from "@workspace/db";
 import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
 import { flagHighValueLead } from "./highValue";
+import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
 import { DEFAULT_CONTRACT_YEARS, estimateSavings } from "./pricing";
 import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
@@ -221,6 +222,26 @@ async function scheduleFollowUp(leadId: number, title: string, hours: number): P
     .limit(1);
   if (pending) return;
   const dueAt = new Date(Date.now() + hours * 60 * 60 * 1000);
+  await db.insert(followUpTasksTable).values({ leadId, title, dueAt });
+  await db.update(leadsTable).set({ nextFollowUpAt: dueAt }).where(eq(leadsTable.id, leadId));
+}
+
+/** Opens its own task even when the bot already has a generic one pending. */
+async function flagMediumVoltage(leadId: number): Promise<void> {
+  const title = "Média tensão: analisar mercado livre";
+  const [pending] = await db
+    .select({ id: followUpTasksTable.id })
+    .from(followUpTasksTable)
+    .where(
+      and(
+        eq(followUpTasksTable.leadId, leadId),
+        eq(followUpTasksTable.completed, false),
+        eq(followUpTasksTable.title, title),
+      ),
+    )
+    .limit(1);
+  if (pending) return;
+  const dueAt = new Date(Date.now() + 60 * 60 * 1000);
   await db.insert(followUpTasksTable).values({ leadId, title, dueAt });
   await db.update(leadsTable).set({ nextFollowUpAt: dueAt }).where(eq(leadsTable.id, leadId));
 }
@@ -434,6 +455,12 @@ export async function handleInbound(input: {
     const media = input.media;
     const kind = guessDocumentKind(media);
     let stored = false;
+    const mediumVoltage =
+      media.content !== null &&
+      kind !== "documento" &&
+      isMediumVoltageBill(await readPdfText(media.content, media.mimeType));
+    // Once a person owns the conversation the bot sends nothing on its own.
+    const botActive = conversation.botEnabled && conversation.status !== "humano";
     if (media.content) {
       await db.insert(leadDocumentsTable).values({
         leadId: lead.id,
@@ -455,7 +482,7 @@ export async function handleInbound(input: {
         await advanceStage(lead, "fatura");
         // With the fatura in hand the client gets the small simulation PDF:
         // approving it is the green light for the contract and the term.
-        if (input.channel === "whatsapp" && phone && lead.averageBill) {
+        if (input.channel === "whatsapp" && phone && lead.averageBill && botActive && !mediumVoltage) {
           try {
             const pdf = await buildSimulationPdf({
               leadId: lead.id,
@@ -493,14 +520,27 @@ export async function handleInbound(input: {
       if (env.alertWhatsapp) {
         await sendWhatsApp(
           env.alertWhatsapp,
-          `${kind === "fatura" ? "Fatura" : "Documento"} novo de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+          `${mediumVoltage ? "MÉDIA TENSÃO (mercado livre): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
         );
       }
     }
-    if (!conversation.botEnabled || conversation.status === "humano") {
+    if (!botActive) {
       return { conversation, reply: null, handoff: true, leadId: lead.id };
     }
-    const reply = !stored
+    if (mediumVoltage) {
+      await db.insert(activitiesTable).values({
+        leadId: lead.id,
+        type: "whatsapp",
+        content: "Fatura de média ou alta tensão: caso de mercado livre, sem simulação automática.",
+      });
+      await db
+        .update(conversationsTable)
+        .set({ botEnabled: false, status: "humano" })
+        .where(eq(conversationsTable.id, conversation.id));
+    }
+    const reply = mediumVoltage
+      ? MEDIUM_VOLTAGE_BILL_REPLY
+      : !stored
       ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
       : kind === "fatura"
         ? pdfSent
@@ -517,8 +557,9 @@ export async function handleInbound(input: {
       fromAgent: true,
       ...(mediaProviderMessageId ? { providerMessageId: mediaProviderMessageId } : {}),
     });
-    await scheduleFollowUp(lead.id, "Analisar documentos recebidos", 4);
-    return { conversation, reply, handoff: false, leadId: lead.id };
+    if (mediumVoltage) await flagMediumVoltage(lead.id);
+    else await scheduleFollowUp(lead.id, "Analisar documentos recebidos", 4);
+    return { conversation, reply, handoff: mediumVoltage, leadId: lead.id };
   }
 
   if (!conversation.botEnabled || conversation.status === "humano") {
@@ -750,11 +791,14 @@ async function sendContractAndTermo(params: {
       Boolean(lead.averageBill ?? result.extracted.averageBill) &&
       Boolean(lead.city ?? result.extracted.city);
     await advanceStage(lead, result.qualified && ready ? "proposta" : "qualificacao");
-    await scheduleFollowUp(
-      lead.id,
-      result.handoff ? "Assumir conversa do robô" : "Retomar conversa do robô",
-      result.handoff ? 1 : FOLLOW_UP_HOURS,
-    );
+    if (result.mediumVoltage) await flagMediumVoltage(lead.id);
+    else {
+      await scheduleFollowUp(
+        lead.id,
+        result.handoff ? "Assumir conversa do robô" : "Retomar conversa do robô",
+        result.handoff ? 1 : FOLLOW_UP_HOURS,
+      );
+    }
   }
 
   if (result.handoff) {
@@ -762,6 +806,12 @@ async function sendContractAndTermo(params: {
       .update(conversationsTable)
       .set({ botEnabled: false, status: "humano" })
       .where(eq(conversationsTable.id, conversation.id));
+  }
+  if (result.mediumVoltage && lead && env.alertWhatsapp) {
+    await sendWhatsApp(
+      env.alertWhatsapp,
+      `MÉDIA TENSÃO (mercado livre): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+    );
   }
 
   let providerMessageId: string | undefined;
