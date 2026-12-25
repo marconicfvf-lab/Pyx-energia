@@ -6,13 +6,16 @@ function str(name: string, fallback = ""): string {
 const salesWhatsapp = "5581994080326";
 
 export const env = {
-  /** "evolution" | "cloud" | "log" (log only records, never sends). */
+  /** "evolution" | "cloud" | "zapster" | "log" (log only records, never sends). */
   whatsappProvider: str("WHATSAPP_PROVIDER", "log"),
   evolutionBaseUrl: str("EVOLUTION_API_URL"),
   evolutionApiKey: str("EVOLUTION_API_KEY"),
   evolutionInstance: str("EVOLUTION_INSTANCE"),
   cloudPhoneNumberId: str("WHATSAPP_PHONE_NUMBER_ID"),
   cloudAccessToken: str("WHATSAPP_ACCESS_TOKEN"),
+  /** Zapster API: server-side only, never shipped to the browser. */
+  zapsterToken: str("ZAPSTER_API_TOKEN"),
+  zapsterInstanceId: str("ZAPSTER_INSTANCE_ID"),
   webhookToken: str("WHATSAPP_WEBHOOK_TOKEN"),
   geminiApiKey: str("GEMINI_API_KEY"),
   geminiModel: str("GEMINI_MODEL", "gemini-3.6-flash"),

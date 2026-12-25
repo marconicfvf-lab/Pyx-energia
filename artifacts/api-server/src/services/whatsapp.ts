@@ -1,5 +1,6 @@
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
+import { hasHiddenPhone, parseZapsterInbound } from "./zapsterWebhook";
 
 export interface SendResult {
   ok: boolean;
@@ -17,6 +18,8 @@ export interface InboundMedia {
   cloudMediaId?: string;
   /** Evolution message key, used to ask the instance for the base64 content. */
   evolutionMessageKey?: Record<string, unknown>;
+  /** Zapster hands the file over as a download link (data.content.media.url). */
+  url?: string;
 }
 
 export interface InboundMessage {
@@ -74,6 +77,31 @@ async function sendViaCloud(phone: string, text: string): Promise<SendResult> {
   return { ok: true, providerMessageId: payload.messages?.[0]?.id };
 }
 
+const ZAPSTER_API_URL = "https://api.zapsterapi.com/v1";
+
+/**
+ * Zapster: POST /wa/messages with a Bearer token; the instance goes in the
+ * body. Contract: https://developer.zapsterapi.com/pt-BR/v1/api-reference/messages/sending
+ */
+async function postZapsterMessage(body: Record<string, unknown>): Promise<SendResult> {
+  if (!env.zapsterToken || !env.zapsterInstanceId) {
+    return { ok: false, error: "Zapster API não configurada" };
+  }
+  const response = await fetch(`${ZAPSTER_API_URL}/wa/messages`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${env.zapsterToken}`,
+    },
+    body: JSON.stringify({ ...body, instance_id: env.zapsterInstanceId }),
+  });
+  if (!response.ok) {
+    return { ok: false, error: `Zapster API ${response.status}: ${await response.text()}` };
+  }
+  const payload = (await response.json()) as { message_id?: string };
+  return { ok: true, providerMessageId: payload.message_id };
+}
+
 /**
  * The provider is swappable because Evolution (unofficial) is cheap for warm
  * conversations while the Meta Cloud API is the safe path for cold outreach.
@@ -85,6 +113,8 @@ export async function sendWhatsApp(phone: string, text: string): Promise<SendRes
         return await sendViaEvolution(phone, text);
       case "cloud":
         return await sendViaCloud(phone, text);
+      case "zapster":
+        return await postZapsterMessage({ recipient: phone, text });
       default:
         logger.info({ phone, text }, "WhatsApp em modo log: mensagem não enviada");
         return { ok: true, providerMessageId: `log-${Date.now()}` };
@@ -103,6 +133,12 @@ export async function downloadInboundMedia(media: InboundMedia): Promise<Buffer 
   try {
     if (media.base64) {
       return Buffer.from(media.base64, "base64");
+    }
+    if (media.url) {
+      if (!media.url.startsWith("https://")) return null;
+      const fileResponse = await fetch(media.url);
+      if (!fileResponse.ok) return null;
+      return Buffer.from(await fileResponse.arrayBuffer());
     }
     if (media.cloudMediaId) {
       if (!env.cloudAccessToken) return null;
@@ -148,8 +184,17 @@ function readString(source: Record<string, unknown>, key: string): string | unde
   return typeof value === "string" ? value : undefined;
 }
 
-/** Normalizes the Evolution and Meta Cloud webhook payloads into one shape. */
+/** Normalizes the Evolution, Meta Cloud and Zapster webhook payloads into one shape. */
 export function parseInbound(payload: Record<string, unknown>): InboundMessage | null {
+  // Evolution also sends a "data" object, but keyed by data.key and with no
+  // top-level "type"; Meta sends "object"/"entry".
+  const zapsterEvent = readString(payload, "type");
+  if (zapsterEvent && !asRecord(payload["data"])["key"]) {
+    if (zapsterEvent === "message.received" && hasHiddenPhone(payload)) {
+      logger.warn("Mensagem da Zapster sem telefone (cliente ocultou o número): não respondida");
+    }
+    return parseZapsterInbound(payload);
+  }
   const evolutionData = asRecord(payload["data"]);
   const evolutionKey = asRecord(evolutionData["key"]);
   const remoteJid = readString(evolutionKey, "remoteJid");
@@ -342,6 +387,15 @@ export async function sendWhatsAppDocument(phone: string, doc: OutboundDocument)
         return await sendDocumentViaEvolution(phone, doc);
       case "cloud":
         return await sendDocumentViaCloud(phone, doc);
+      case "zapster":
+        return await postZapsterMessage({
+          recipient: phone,
+          media: {
+            base64: doc.content.toString("base64"),
+            fileName: doc.fileName,
+            ...(doc.caption ? { caption: doc.caption } : {}),
+          },
+        });
       default:
         logger.info(
           { phone, fileName: doc.fileName, bytes: doc.content.length },
