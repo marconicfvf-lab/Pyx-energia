@@ -50,6 +50,12 @@ describe("desconto pelo valor da conta", () => {
     }
   });
 
+  it("usa a taxa mínima da ligação lida na fatura", () => {
+    assert.equal(estimateSavings(636, "PE").monthly, 71.73);
+    assert.equal(estimateSavings(636, "PE", 100).monthly, 71.73);
+    assert.equal(estimateSavings(636, "PE", 30).monthly, 82.96);
+  });
+
   it("Ceará: 25% de 5.000 a 10.000 kWh/mês; PE e BA seguem em 20% nessa faixa", () => {
     assert.equal(discountPercentForBill(7000, "CE", 4999), 20);
     assert.equal(discountPercentForBill(7000, "CE", 5000), 25);

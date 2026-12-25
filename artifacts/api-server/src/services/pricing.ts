@@ -97,14 +97,17 @@ const DEFAULT_ICMS_PERCENT = 20.5;
 
 /**
  * O desconto incide só sobre a energia compensada. Saem da base a taxa mínima
- * de disponibilidade (trifásica, 100 kWh), a iluminação pública municipal e os
+ * de disponibilidade (30, 50 ou 100 kWh, conforme a ligação), a iluminação pública municipal e os
  * impostos. A bandeira tarifária PERMANECE na base (regra do Marconi, 11/11/2026).
  *
  * Tarifa calibrada em R$ 1,0821/kWh — média real de 9 faturas Neoenergia.
  * NON_ENERGY_SHARE estima IP + impostos para o simulador, que não lê a fatura.
  */
 export const ESTIMATED_TARIFF_PER_KWH = 1.0821;
-export const DEFAULT_MINIMUM_KWH = 100;
+/** Taxa mínima de disponibilidade por ligação, em kWh/mês. */
+export const MINIMUM_KWH_BY_CONNECTION = { monofasica: 30, bifasica: 50, trifasica: 100 } as const;
+/** Sem a fatura, vale a trifásica: a estimativa nunca promete demais. */
+export const DEFAULT_MINIMUM_KWH = MINIMUM_KWH_BY_CONNECTION.trifasica;
 export const NON_ENERGY_SHARE = 0.08;
 
 /** Tarifa B3 com impostos por estado (R$/kWh, dez/2026). RN estimado por fatura. */
@@ -116,19 +119,23 @@ export function tariffForState(state?: string | null): number {
   return (state && TARIFF_BY_STATE[state]) || ESTIMATED_TARIFF_PER_KWH;
 }
 
-export function compensatedEnergyValue(averageBill: number, state?: string | null): number {
+export function compensatedEnergyValue(
+  averageBill: number,
+  state?: string | null,
+  minimumKwh: number = DEFAULT_MINIMUM_KWH,
+): number {
   const naoEnergia = averageBill * NON_ENERGY_SHARE;
-  return Math.max(0, averageBill - DEFAULT_MINIMUM_KWH * tariffForState(state) - naoEnergia);
+  return Math.max(0, averageBill - minimumKwh * tariffForState(state) - naoEnergia);
 }
 
 /** ICMS da energia compensada que continua na fatura da distribuidora, por conta do
  * cliente: integral na Altis e na Joa (usinas acima de 1 MW), nenhum na Conecta
  * (regra do Marconi, 25/12/2026). Não recebe desconto. */
-export function retainedIcms(averageBill: number, state?: string | null): number {
+export function retainedIcms(averageBill: number, state?: string | null, minimumKwh?: number): number {
   const [partner] = partnersForState(state, averageBill);
   if (partner === "Conecta Energia") return 0;
   const rate = (state && ICMS_BY_STATE[state]) || DEFAULT_ICMS_PERCENT;
-  return compensatedEnergyValue(averageBill, state) * (rate / 100);
+  return compensatedEnergyValue(averageBill, state, minimumKwh) * (rate / 100);
 }
 
 /** Desconto NOMINAL contratado, sobre a tarifa compensável — é o número que vai
@@ -142,9 +149,9 @@ export function partnerNominalDiscount(
 }
 
 /** Estimativa de economia para um lead, pela tabela do valor da conta. */
-export function estimateSavings(averageBill: number, state?: string | null): SavingsEstimate {
+export function estimateSavings(averageBill: number, state?: string | null, minimumKwh?: number): SavingsEstimate {
   const discountPercent = discountPercentForBill(averageBill, state);
-  const compensated = compensatedEnergyValue(averageBill, state) - retainedIcms(averageBill, state);
+  const compensated = compensatedEnergyValue(averageBill, state, minimumKwh) - retainedIcms(averageBill, state, minimumKwh);
   const monthly = Math.round(compensated * (discountPercent / 100) * 100) / 100;
   return { discountPercent, monthly, annual: Math.round(monthly * 12 * 100) / 100 };
 }

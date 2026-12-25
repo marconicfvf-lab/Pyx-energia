@@ -15,11 +15,16 @@ export interface SimulationData {
   averageBill: number;
   customerType: string | null;
   contractYears?: number | null;
+  /** Minimum fee of the connection read from the bill, in kWh. */
+  minimumKwh?: number;
+  /** Number of this proposal; the customer can receive more than one. */
+  reference?: string;
   state?: string | null;
 }
 
-export function simulationReference(leadId: number): string {
-  return "PYX-" + String(leadId).padStart(5, "0");
+/** Customer number and, when given, the number of the proposal: PYX-00011-2. */
+export function simulationReference(leadId: number, proposal?: number): string {
+  return "PYX-" + String(leadId).padStart(5, "0") + (proposal ? "-" + proposal : "");
 }
 
 function formatBRL(value: number): string {
@@ -64,13 +69,13 @@ const conditions = (keepsIcms: boolean) => [
  * The reference number is later cited in the contract so every contract traces
  * back to the simulation the client approved. */
 export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
-  const savings = estimateSavings(data.averageBill, data.state);
-  const compensated = compensatedEnergyValue(data.averageBill, data.state);
-  const icms = retainedIcms(data.averageBill, data.state);
+  const savings = estimateSavings(data.averageBill, data.state, data.minimumKwh);
+  const compensated = compensatedEnergyValue(data.averageBill, data.state, data.minimumKwh);
+  const icms = retainedIcms(data.averageBill, data.state, data.minimumKwh);
   const discounted = compensated - icms;
   const minimumFee = Math.min(
     data.averageBill - compensated,
-    DEFAULT_MINIMUM_KWH * tariffForState(data.state),
+    (data.minimumKwh ?? DEFAULT_MINIMUM_KWH) * tariffForState(data.state),
   );
   const others = data.averageBill - compensated - minimumFee;
   const issuedAt = new Date();
@@ -113,7 +118,7 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
     doc.image(PYX_LOGO_PNG, LEFT, 20, { height: 74 });
     text("SIMULAÇÃO DE ECONOMIA", LEFT, 30, 10, GOLD, { bold: true, align: "right" });
     text("Assinatura de energia renovável", LEFT, 44, 8.5, MUTED, { align: "right" });
-    text(simulationReference(data.leadId), LEFT, 62, 9, "#f3dfa8", { bold: true, align: "right" });
+    text(data.reference ?? simulationReference(data.leadId), LEFT, 62, 9, "#f3dfa8", { bold: true, align: "right" });
     text(formatDate(issuedAt), LEFT, 75, 8.5, MUTED, { align: "right" });
 
     // Client

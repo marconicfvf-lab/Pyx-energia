@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { billDiffers, billQuestion, chosenBill, pendingBill, readBillTotal } from "./billTotal.ts";
+import { billDiffers, billQuestion, chosenBill, latestBill, pendingBill, readBillMonth, readBillTotal, readMinimumKwh } from "./billTotal.ts";
 
 test("lê o total da fatura", () => {
   assert.equal(readBillTotal("VENCIMENTO\n26/11/2026\nTOTAL A PAGAR R$\n1.829,29\nTOTAL A PAGAR R$ 1.829,29"), 1829);
@@ -37,4 +37,26 @@ test("a pergunta continua valendo, mas um sim solto depois não conta", () => {
   assert.equal(chosenBill("sim", later), undefined);
   assert.equal(chosenBill("pode usar a média", later), 2500);
   assert.equal(pendingBill([asked, { role: "agente", text: "[PDF] Simulação de economia" }]), undefined);
+});
+
+test("lê o tipo de ligação e, na dúvida, não chuta", () => {
+  assert.equal(readMinimumKwh("TIPO DE FORNECIMENTO: Conv. Monômia - Monofásico"), 30);
+  assert.equal(readMinimumKwh("Ligação: BIFÁSICA"), 50);
+  assert.equal(readMinimumKwh("INDUSTRIAL TIPO DE FORNECIMENTO: Trifásico"), 100);
+  assert.equal(readMinimumKwh("Fornecimento: Monofásico\nMínimo: monofásico 30, bifásico 50, trifásico 100"), 30);
+  assert.equal(readMinimumKwh("Mínimo: monofásico 30, bifásico 50, trifásico 100"), undefined);
+  assert.equal(readMinimumKwh("TOTAL A PAGAR R$ 100,00"), undefined);
+});
+
+test("a conta mais recente é a do último mês, não a última a chegar", () => {
+  assert.equal(readBillMonth("REF:MÊS/ANO\n10/2026 VENCIMENTO\n26/11/2026"), 2026 * 12 + 10);
+  assert.equal(readBillMonth("Mês de referência: 01/2027"), 2027 * 12 + 1);
+  assert.equal(readBillMonth("VENCIMENTO 26/11/2026"), undefined);
+  const dec = { total: 695, month: 2026 * 12 + 12 };
+  const nov = { total: 636, month: 2026 * 12 + 11 };
+  assert.equal(latestBill([nov, dec])?.total, 695);
+  assert.equal(latestBill([dec, nov])?.total, 695);
+  assert.equal(latestBill([{ total: 695 }, { total: 636 }])?.total, 636);
+  assert.equal(latestBill([dec, { month: 2027 * 12 + 1 }])?.total, 695);
+  assert.equal(latestBill([]), undefined);
 });
