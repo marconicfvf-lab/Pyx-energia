@@ -33,11 +33,14 @@ const VALID_DAYS = 30;
 const LEFT = 51;
 const WIDTH = 493;
 const RIGHT = LEFT + WIDTH;
-const DARK = "#0a1210";
-const INK = "#1b2420";
-const MUTED = "#66736c";
-const GREEN = "#1e6e3a";
-const MINT = "#e9f2ec";
+/** Background of the official logo. */
+const PAGE = "#0f2a1f";
+const BAND = "#0a1c15";
+const PANEL = "#17392b";
+const INK = "#f4f7f2";
+const MUTED = "#a9bdb2";
+const CARD = "#1e6e3a";
+const GREEN = "#7fd39a";
 const GOLD = "#e8bd55";
 
 const STEPS: Array<[string, string]> = [
@@ -98,13 +101,15 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
       text(value, LEFT + 19, y, 11, INK, { bold: true });
     };
 
+    doc.rect(0, 0, doc.page.width, doc.page.height).fill(PAGE);
+
     // Header
-    doc.rect(0, 0, doc.page.width, 114).fill(DARK);
+    doc.rect(0, 0, doc.page.width, 114).fill(BAND);
     doc.image(PYX_LOGO_PNG, LEFT, 20, { height: 74 });
     text("SIMULAÇÃO DE ECONOMIA", LEFT, 30, 10, GOLD, { bold: true, align: "right" });
-    text("Assinatura de energia renovável", LEFT, 44, 8.5, "#9aa8a1", { align: "right" });
+    text("Assinatura de energia renovável", LEFT, 44, 8.5, MUTED, { align: "right" });
     text(simulationReference(data.leadId), LEFT, 62, 9, "#f3dfa8", { bold: true, align: "right" });
-    text(formatDate(issuedAt), LEFT, 75, 8.5, "#9aa8a1", { align: "right" });
+    text(formatDate(issuedAt), LEFT, 75, 8.5, MUTED, { align: "right" });
 
     // Client
     const name = data.name === "Contato sem nome" ? "Sua simulação" : data.name;
@@ -113,7 +118,7 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
     text([place, "Conta de " + formatBRL(data.averageBill) + " por mês"].filter(Boolean).join("  ·  "), LEFT, 158, 9.5, MUTED);
 
     // Savings
-    doc.roundedRect(LEFT, 184, WIDTH, 98, 9).fill(GREEN);
+    doc.roundedRect(LEFT, 184, WIDTH, 98, 9).fill(CARD);
     text("ECONOMIA ESTIMADA", LEFT + 20, 198, 8.5, "#cfe5d6");
     text(formatBRL(savings.monthly), LEFT + 20, 211, 27, "#ffffff", { bold: true });
     text("por mês", LEFT + 20, 241, 8.5, "#cfe5d6");
@@ -125,7 +130,7 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
 
     // Where the savings come from
     heading("DE ONDE VEM A SUA ECONOMIA", 304);
-    doc.rect(LEFT, 324, WIDTH, 19).fill("#f5f7f6");
+    doc.rect(LEFT, 324, WIDTH, 19).fill(PANEL);
     text("PARTE DA CONTA (ESTIMATIVA)", LEFT + 9, 330, 7.5, MUTED, { bold: true });
     text("VALOR", LEFT, 330, 7.5, MUTED, { bold: true, align: "right", width: 400 });
     text("DESCONTO", LEFT + 425, 330, 7.5, MUTED, { bold: true });
@@ -143,15 +148,15 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
       text(included ? savings.discountPercent + "%" : "fora", LEFT + 437, y, 8.5, included ? GREEN : MUTED, { bold: included });
       y += 17;
     }
-    doc.rect(LEFT, y + 1, WIDTH, 24).fill(MINT);
-    text("Total da conta", LEFT + 9, y + 8, 10, GREEN, { bold: true });
-    text(formatBRL(data.averageBill), LEFT, y + 8, 10, GREEN, { bold: true, align: "right", width: 400 });
+    doc.rect(LEFT, y + 1, WIDTH, 24).fill(PANEL);
+    text("Total da conta", LEFT + 9, y + 8, 10, GOLD, { bold: true });
+    text(formatBRL(data.averageBill), LEFT, y + 8, 10, GOLD, { bold: true, align: "right", width: 400 });
 
     heading("COMO FUNCIONA", 448);
     y = 470;
     STEPS.forEach(([title, body], index) => {
-      doc.roundedRect(LEFT, y, 24, 24, 5).fill(MINT);
-      text("0" + (index + 1), LEFT, y + 8, 9, GREEN, { bold: true, align: "right", width: 17 });
+      doc.roundedRect(LEFT, y, 24, 24, 5).fill(PANEL);
+      text("0" + (index + 1), LEFT, y + 8, 9, GOLD, { bold: true, align: "right", width: 17 });
       text(title, LEFT + 34, y, 10, INK, { bold: true });
       text(body, LEFT + 34, y + 13, 8.5, MUTED);
       y += 37;
@@ -172,11 +177,11 @@ export function buildSimulationPdf(data: SimulationData): Promise<Buffer> {
 
     // Footer
     const footer = doc.page.height - 52;
-    doc.rect(0, footer, doc.page.width, 52).fill(DARK);
+    doc.rect(0, footer, doc.page.width, 52).fill(BAND);
     text("PYX Energia", LEFT, footer + 14, 9.5, GOLD, { bold: true });
-    text("Energia renovável por assinatura", LEFT, footer + 27, 8, "#9aa8a1");
+    text("Energia renovável por assinatura", LEFT, footer + 27, 8, MUTED);
     text("WhatsApp (81) 99408-0326", LEFT, footer + 14, 9.5, "#f3dfa8", { bold: true, align: "right" });
-    text("pyxenergia.com", LEFT, footer + 27, 8, "#9aa8a1", { align: "right" });
+    text("pyxenergia.com", LEFT, footer + 27, 8, MUTED, { align: "right" });
     doc.end();
   });
 }
