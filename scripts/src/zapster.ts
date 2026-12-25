@@ -9,8 +9,12 @@
 // Contrato: https://developer.zapsterapi.com/pt-BR/v1/openapi/openapi.json
 
 const API_URL = "https://api.zapsterapi.com/v1";
-/** Nome fixo: o cadastro é sempre atualizado, nunca duplicado. */
-const WEBHOOK_NAME = "integracao-agente-ia";
+/**
+ * Nome fixo e só do App PYX: o cadastro é atualizado, nunca duplicado. O
+ * endereço de um webhook vale para a conta inteira, então nunca use aqui um
+ * nome dividido com outra empresa ("integracao-agente-ia" atende a Fogo Zero).
+ */
+const WEBHOOK_NAME = "app-pyx";
 const WEBHOOK_EVENTS = ["message.received", "message.sent"];
 
 interface AccountWebhook {
