@@ -490,7 +490,7 @@ export default function Home() {
                   Onde a PYX <span className="text-gradient-pyx font-normal">atende</span>
                 </h2>
                 <p className="text-lg text-muted-foreground mb-10">
-                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará. Na Bahia, o atendimento é somente via parceiro Altis, a partir de 1.000 kWh/mês. Confira no mapa a distribuidora de cada um.
+                  Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco e Rio Grande do Norte. Também atendemos o Pará, e o Piauí entra em breve. Na Bahia, o atendimento é somente via parceiro Altis, a partir de 1.000 kWh/mês. Confira no mapa a distribuidora de cada um.
                 </p>
                 <Button className="h-12 rounded-full px-8 gap-2 glow-button" onClick={scrollToSimulator}>
                   Simular minha economia

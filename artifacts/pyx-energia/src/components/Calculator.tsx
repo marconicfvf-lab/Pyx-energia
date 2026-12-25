@@ -11,6 +11,7 @@ import {
   ConnectionType,
   DEFAULT_CONNECTION,
   formatCurrency,
+  isOnHold,
   MIN_BILL,
   BA_MIN_KWH,
   minBillForState,
@@ -66,6 +67,7 @@ export function Calculator() {
   const quote = quoteSavings(bill, connection, state);
   const discountPercent = quote.discountPercent;
   const stateMinBill = minBillForState(state);
+  const onHold = isOnHold(state);
   const belowStateMin = state === "BA" && bill > 0 && bill < stateMinBill;
   const compensatedEnergy = quote.compensatedEnergy;
   const minimumCharge = quote.minimumCharge;
@@ -78,7 +80,7 @@ export function Calculator() {
   const handleWhatsApp = () => {
     setFormError("");
     if (name.trim().length < 2 || city.trim().length < 2) {
-      setFormError("Preencha nome e cidade para receber a simulação pelo WhatsApp.");
+      setFormError("Preencha nome e cidade para continuar.");
       return;
     }
     const phoneDigits = phone.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
@@ -98,7 +100,9 @@ export function Calculator() {
       setFormError("É necessário aceitar o uso dos dados para continuar.");
       return;
     }
-    const text = `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais. Sei que para a proposta preciso enviar aqui a foto/PDF da minha última conta de luz.`;
+    const text = onHold
+      ? `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Quero saber quando a PYX começar a atender o ${stateInfo.label}.`
+      : `Olá! Sou ${name.trim()}, de ${city.trim()}/${state}. Meu WhatsApp é ${phone.trim()}. Minha conta de luz é de aproximadamente ${formatCurrency(bill)} por mês e quero o desconto de ${discountPercent}%. Gostaria de saber como a PYX pode me ajudar a economizar até ${formatCurrency(estimatedSavings)} mensais. Sei que para a proposta preciso enviar aqui a foto/PDF da minha última conta de luz.`;
     createLead.mutate(
       {
         data: {
@@ -107,9 +111,9 @@ export function Calculator() {
           state,
           city: city.trim(),
           distributor: stateInfo.distributor,
-          averageBill: bill,
-          estimatedMonthlySavings: estimatedSavings,
-          estimatedAnnualSavings: yearlySavings,
+          averageBill: onHold ? 0 : bill,
+          estimatedMonthlySavings: onHold ? 0 : estimatedSavings,
+          estimatedAnnualSavings: onHold ? 0 : yearlySavings,
           source: withAttribution("calculator"),
           consentAccepted: true,
           consentText:
@@ -123,7 +127,7 @@ export function Calculator() {
         onError: (error) => console.error("Falha ao registrar lead do simulador", error),
       },
     );
-    trackLead("calculator", bill);
+    trackLead("calculator", onHold ? 0 : bill);
     // Abrir no clique (gesto do usuário): abrir depois da resposta da API
     // é bloqueado como pop-up no celular.
     openWhatsApp("calculator", text);
@@ -171,12 +175,16 @@ export function Calculator() {
           </div>
 
         <h3 className="text-2xl md:text-3xl font-display font-normal text-foreground mb-2">
-          Simule sua economia
+          {onHold ? `${stateInfo.label} em breve` : "Simule sua economia"}
         </h3>
         <p className="text-muted-foreground mb-8">
-          Descubra quanto você pode economizar todos os meses.
+          {onHold
+            ? "A PYX ainda não atende o seu estado. Deixe seu contato e avisamos quando começar."
+            : "Descubra quanto você pode economizar todos os meses."}
         </p>
 
+        {!onHold && (
+        <>
         <div className="mb-10">
           <div className="flex justify-between items-end mb-4 gap-4">
             <label htmlFor="calculator-bill" className="text-sm font-medium text-foreground">
@@ -296,6 +304,9 @@ export function Calculator() {
           </p>
         </div>
 
+        </>
+        )}
+
         <div className="space-y-3 mb-8">
           <div className="flex items-center gap-2 text-sm text-foreground">
             <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
@@ -312,7 +323,7 @@ export function Calculator() {
         </div>
 
         <div className="space-y-4 mb-8">
-          <p className="text-sm font-semibold text-foreground">Como podemos enviar sua simulação?</p>
+          <p className="text-sm font-semibold text-foreground">{onHold ? "Como podemos avisar você?" : "Como podemos enviar sua simulação?"}</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input
               value={name}
@@ -342,7 +353,7 @@ export function Calculator() {
               {`Cobertura atual: ${COVERAGE_SUMMARY}.`}
             </p>
           </div>
-          <BillUpload onChange={setBillFile} />
+          {!onHold && <BillUpload onChange={setBillFile} />}
           <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <input
               type="checkbox"
@@ -359,11 +370,13 @@ export function Calculator() {
         </div>
 
         <Button onClick={handleWhatsApp} size="lg" className="w-full gap-2 text-lg h-14 rounded-full glow-button">
-          Quero economizar agora
+          {onHold ? "Quero receber o aviso" : "Quero economizar agora"}
           <ArrowRight className="w-5 h-5" />
         </Button>
-        <p className="text-center text-xs text-muted-foreground mt-4">
-          *Estimativas para contas de baixa tensão: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará, Piauí e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Desconto aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Fora da Bahia, funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+        {!onHold && (
+          <p className="text-center text-xs text-muted-foreground mt-4">
+            *Estimativas para contas de baixa tensão: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Desconto aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Fora da Bahia, funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+        )}
       </div>
     </div>
   );

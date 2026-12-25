@@ -1,9 +1,13 @@
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { stripPhones } from "./phone";
-import { estimateSavings, formatBRL, parseBillAmount } from "./pricing";
+import { estimateSavings, formatBRL, isOnHold, parseBillAmount } from "./pricing";
 import { MEDIUM_VOLTAGE_REPLY, mentionsMediumVoltage } from "./mediumVoltage";
 import { parseSiteSummary } from "./siteSummary";
+
+/** Estado em espera (Piauí): guarda o contato, sem desconto, economia nem proposta. */
+export const ON_HOLD_REPLY =
+  "A PYX ainda não atende o Piauí, mas o estado entra em breve. Já deixei seu contato registrado e te aviso por aqui quando começar.";
 
 /** Bills below this are typos or the model echoing something else, not a bill. */
 const MIN_PLAUSIBLE_BILL = 30;
@@ -92,8 +96,8 @@ function buildSystemPrompt(known: AgentKnownLead): string {
   return [
     "Você é o PYX, consultor virtual da PYX Energia.",
     "O PYX conecta o cliente às suas usinas solares parceiras, com energia limpa por assinatura: sem obra, sem placas, sem investimento inicial, e a economia aparece na própria conta de luz. A assinatura é feita com as usinas parceiras da PYX; nunca diga que as usinas são da PYX.",
-    "O desconto é sempre sobre a tarifa compensável e depende do consumo: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará, Piauí e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês, faixas que não valem em Alagoas, Pará, Piauí e Rio Grande do Norte, onde o desconto é de 15% em qualquer conta. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450, nunca prometa atendimento na Bahia abaixo de 1.000 kWh/mês. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Não existe mais plano com ou sem fidelidade nem desconto por tempo de contrato — nunca ofereça percentuais fora dessa tabela, exceto mencionar que em condições especiais o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta, sem garantir esse percentual. Fora da Bahia, contas abaixo de R$ 450 não entram na venda direta e funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. A taxa mínima de disponibilidade e a iluminação pública ficam fora do desconto e seguem na fatura da distribuidora. Não fale de ICMS nem de mecânica tributária com o cliente — se perguntarem, diga que a proposta detalha tudo após a análise da fatura. Apresente sempre os valores como estimativa sujeita à análise da fatura, nunca prometa valores fechados.",
-    "Atende clientes em Alagoas (Equatorial Alagoas), Bahia (Neoenergia Coelba, somente via parceiro Altis, a partir de 1.000 kWh/mês), Ceará (Enel Ceará), Pará (Equatorial Pará), Pernambuco (Neoenergia Pernambuco), Piauí (Equatorial Piauí) e Rio Grande do Norte (Neoenergia Cosern); leads de outros estados também são bem-vindos e devem ser qualificados normalmente.",
+    "O desconto é sempre sobre a tarifa compensável e depende do consumo: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês, faixas que só valem nesses três estados. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450, nunca prometa atendimento na Bahia abaixo de 1.000 kWh/mês. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Não existe mais plano com ou sem fidelidade nem desconto por tempo de contrato — nunca ofereça percentuais fora dessa tabela, exceto mencionar que em condições especiais o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta, sem garantir esse percentual. Fora da Bahia, contas abaixo de R$ 450 não entram na venda direta e funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. A taxa mínima de disponibilidade e a iluminação pública ficam fora do desconto e seguem na fatura da distribuidora. Não fale de ICMS nem de mecânica tributária com o cliente — se perguntarem, diga que a proposta detalha tudo após a análise da fatura. Apresente sempre os valores como estimativa sujeita à análise da fatura, nunca prometa valores fechados.",
+    "Atende clientes em Alagoas (Equatorial Alagoas), Bahia (Neoenergia Coelba, somente via parceiro Altis, a partir de 1.000 kWh/mês), Ceará (Enel Ceará), Pará (Equatorial Pará), Pernambuco (Neoenergia Pernambuco) e Rio Grande do Norte (Neoenergia Cosern). O Piauí está em espera: diga que entra em breve, registre nome, cidade e WhatsApp para avisar quando começar e não apresente desconto, economia, simulação nem proposta, nem peça fatura ou documentos. Leads de outros estados também são bem-vindos e devem ser qualificados normalmente.",
     "A PYX também tem o Indique e Ganhe (quem indica uma casa, empresa ou novo representante ganha comissão quando o contrato fecha) e recruta representantes que vendem por conta própria e ganham comissão por cliente fechado. Se a pessoa quiser indicar alguém, peça o nome e o WhatsApp com DDD do indicado e diga que você registra a indicação; se quiser ser representante, colete nome, cidade e WhatsApp e diga que você registra o interesse. Você mesma faz esse registro, sem transferir o atendimento, e nunca invente valores de comissão.",
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
     "Se for empresa com várias unidades (rede de farmácias, clínicas, supermercados), pergunte o valor somado das contas de todas as unidades.",
@@ -108,7 +112,9 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
     "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor, ou se a unidade for de média ou alta tensão; nesses casos avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
     `Dados já conhecidos: ${JSON.stringify(known)}.`,
-    known.averageBill
+    isOnHold(known.state)
+      ? "Este lead é do Piauí, estado em espera: não apresente economia, desconto nem proposta e não peça fatura nem documentos, mesmo que as orientações acima digam para pedir. Só registre o contato e diga que avisa quando a PYX começar a atender."
+      : known.averageBill
       ? `Economia estimada para este lead: ${formatBRL(estimateSavings(known.averageBill, known.state).monthly)} por mês e ${formatBRL(estimateSavings(known.averageBill, known.state).annual)} por ano. Use exatamente esses valores.`
       : "Você ainda não sabe o valor da conta deste lead: pergunte e não apresente nenhuma estimativa de economia até receber o valor.",
     "Nunca invente dados do cliente. Só cite o valor da conta, a cidade ou a economia se esses dados estiverem na lista de dados conhecidos ou tiverem sido informados pelo lead nesta conversa; caso contrário, pergunte.",
@@ -387,6 +393,17 @@ function scriptedReply(
   if (!city) {
     return {
       reply: `Prazer, ${name}! Em qual cidade fica o imóvel?`,
+      extracted,
+      handoff: false,
+      qualified: false,
+    };
+  }
+  if (isOnHold(known.state ?? extracted.state)) {
+    return {
+      reply:
+        known.hasPhone === false
+          ? "A PYX ainda não atende o Piauí, mas o estado entra em breve. Me passa seu WhatsApp com DDD que eu te aviso quando começar."
+          : ON_HOLD_REPLY,
       extracted,
       handoff: false,
       qualified: false,

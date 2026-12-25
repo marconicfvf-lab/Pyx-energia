@@ -22,6 +22,7 @@ describe("usina por estado e valor da conta", () => {
     assert.deepEqual(partnersForState("BA", 2000), ["Altis Energia"]);
     assert.deepEqual(partnersForState("BA", 900), ["Altis Energia"]);
     assert.deepEqual(partnersForState("BA", 30000), ["Altis Energia"]);
-    for (const uf of ["AL", "PA", "PI", "RN"]) assert.deepEqual(partnersForState(uf, 30000), ["Joa Energia"]);
+    for (const uf of ["AL", "PA", "RN"]) assert.deepEqual(partnersForState(uf, 30000), ["Joa Energia"]);
+    assert.deepEqual(partnersForState("PI", 30000), []);
   });
 });

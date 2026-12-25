@@ -8,6 +8,9 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(450), 20);
     assert.equal(discountPercentForBill(3000), 20);
     assert.equal(discountPercentForBill(25000, "PA"), 20);
+    // Piauí em espera: nem desconto, nem economia
+    assert.equal(discountPercentForBill(25000, "PI"), 0);
+    assert.equal(estimateSavings(25000, "PI").monthly, 0);
     assert.equal(discountPercentForBill(25000, "CE"), 32);
     // sem kWh, estima pela tarifa (R$ 1,0821/kWh): 10.000 kWh ≈ R$ 10.821; 20.000 kWh ≈ R$ 21.642
     assert.equal(discountPercentForBill(10000), 20);

@@ -77,8 +77,8 @@ export default function EnergiaSolarPorAssinatura() {
               Onde a assinatura está disponível
             </h2>
             <p className="mb-10 max-w-2xl text-lg text-muted-foreground">
-              O foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. A PYX também
-              atende o Pará, nas áreas das distribuidoras abaixo. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês.
+              O foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco e Rio Grande do Norte. A PYX também
+              atende o Pará, nas áreas das distribuidoras abaixo, e o Piauí entra em breve. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês.
             </p>
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {COVERAGE.map((item) => (

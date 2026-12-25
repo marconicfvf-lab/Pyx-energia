@@ -1,6 +1,7 @@
 import { BrazilState } from "@workspace/api-client-react";
 
-/** Estados em que o site diz que a PYX atende. A ordem segue o mapa da home. */
+/** Estados aceitos nos cadastros do site. O Piauí está em espera (ver ON_HOLD_STATES em pricing.ts):
+ * aparece como "em breve" e só guarda o contato. A ordem segue o mapa da home. */
 export const COVERED_STATES = [
   BrazilState.AL,
   BrazilState.BA,
@@ -18,7 +19,7 @@ export function isCoveredState(value: string): value is CoveredState {
 }
 
 export const COVERAGE_SUMMARY =
-  "Alagoas, Bahia (somente via parceiro Altis, a partir de 1.000 kWh/mês), Ceará, Pará, Pernambuco, Piauí e Rio Grande do Norte";
+  "Alagoas, Bahia (somente via parceiro Altis, a partir de 1.000 kWh/mês), Ceará, Pará, Pernambuco e Rio Grande do Norte (Piauí em breve)";
 
 export const COVERAGE = [
   { uf: "AL", state: "Alagoas", distributor: "Equatorial Alagoas" },
@@ -26,7 +27,7 @@ export const COVERAGE = [
   { uf: "CE", state: "Ceará", distributor: "Enel Ceará" },
   { uf: "PA", state: "Pará", distributor: "Equatorial Pará" },
   { uf: "PE", state: "Pernambuco", distributor: "Neoenergia Pernambuco" },
-  { uf: "PI", state: "Piauí", distributor: "Equatorial Piauí" },
+  { uf: "PI", state: "Piauí", distributor: "Equatorial Piauí — em breve" },
   { uf: "RN", state: "Rio Grande do Norte", distributor: "Neoenergia Cosern" },
 ] as const;
 
@@ -55,14 +56,14 @@ export const TIERS: {
   note: string;
   highlight?: boolean;
 }[] = [
-  { label: "Até 10.000 kWh/mês", percent: "15% a 25%", range: "Fora da Bahia: conta a partir de R$ 450. Na Bahia: somente via Altis, a partir de 1.000 kWh/mês.", note: "20% em Pernambuco e na Bahia. No Ceará, 15% abaixo de 1.000 kWh/mês, 20% até 5.000 e 25% até 10.000. Em Alagoas, Pará, Piauí e Rio Grande do Norte, 15%." },
-  { label: "10.000 a 20.000 kWh/mês", percent: "30%", range: "Consumo de 10.000 a 20.000 kWh/mês", note: "Para redes e empresas com várias unidades, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará, Piauí e Rio Grande do Norte, 20%." },
-  { label: "Acima de 20.000 kWh/mês", percent: "Até 35%*", range: "Consumo acima de 20.000 kWh/mês", note: "*Em condições especiais, conforme análise da fatura e condições da proposta. Faixa padrão de 32% para quem soma contas altas, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará, Piauí e Rio Grande do Norte, 20%.", highlight: true },
+  { label: "Até 10.000 kWh/mês", percent: "15% a 25%", range: "Fora da Bahia: conta a partir de R$ 450. Na Bahia: somente via Altis, a partir de 1.000 kWh/mês.", note: "20% em Pernambuco e na Bahia. No Ceará, 15% abaixo de 1.000 kWh/mês, 20% até 5.000 e 25% até 10.000. Em Alagoas, Pará e Rio Grande do Norte, 15%." },
+  { label: "10.000 a 20.000 kWh/mês", percent: "30%", range: "Consumo de 10.000 a 20.000 kWh/mês", note: "Para redes e empresas com várias unidades, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará e Rio Grande do Norte, 20%." },
+  { label: "Acima de 20.000 kWh/mês", percent: "Até 35%*", range: "Consumo acima de 20.000 kWh/mês", note: "*Em condições especiais, conforme análise da fatura e condições da proposta. Faixa padrão de 32% para quem soma contas altas, em Pernambuco e Ceará; na Bahia, somente via parceiro Altis. Em Alagoas, Pará e Rio Grande do Norte, 20%.", highlight: true },
 ];
 
 /** Texto já publicado na home e no simulador, reunido para as páginas locais. */
 export const DISCOUNT_RULES =
-  "O desconto depende do consumo: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará, Piauí e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Fora da Bahia, funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. O percentual final é confirmado após a análise da fatura.";
+  "O desconto depende do consumo: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Fora da Bahia, funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. O percentual final é confirmado após a análise da fatura.";
 
 export const FAQS = [
   {
@@ -75,7 +76,7 @@ export const FAQS = [
   },
   {
     q: "Em quais estados a PYX atende?",
-    a: "Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco, Piauí e Rio Grande do Norte. Também atendemos o Pará, na área da Equatorial Pará. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês.",
+    a: "Nosso foco é o Nordeste: Alagoas, Bahia, Ceará, Pernambuco e Rio Grande do Norte. Também atendemos o Pará, na área da Equatorial Pará. O Piauí entra em breve. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês.",
   },
   {
     q: "Preciso avisar a distribuidora?",
@@ -107,7 +108,7 @@ export const FAQS = [
   },
   {
     q: "Qual desconto eu recebo?",
-    a: "O desconto depende do consumo: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará, Piauí e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Fora da Bahia, funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. O percentual final é confirmado após a análise da fatura.",
+    a: "O desconto depende do consumo: para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas para contas a partir de 1.000 kWh/mês — abaixo disso não há oferta e não vale o mínimo de R$ 450. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Fora da Bahia, funcionários e clientes de empresas parceiras da PYX entram a partir de R$ 350, com 15%. Incide sobre a energia compensada — ficam de fora da base apenas a taxa mínima de disponibilidade e a iluminação pública; os impostos entram na base. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. O percentual final é confirmado após a análise da fatura.",
   },
   {
     q: "Minha conta é menor que R$ 450. Posso participar?",

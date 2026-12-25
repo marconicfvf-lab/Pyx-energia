@@ -24,9 +24,17 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(15000, "PE", 20000), 32);
   });
 
+  it("Piauí em espera: sem desconto nem economia em qualquer conta", () => {
+    for (const bill of [450, 3000, 25000]) {
+      assert.equal(discountPercentForBill(bill, "PI"), 0);
+      assert.equal(quoteSavings(bill, undefined, "PI").monthly, 0);
+    }
+    assert.equal(discountPercentForBill(9999, "PI", 10000), 0);
+  });
+
   it("30% e 32% só onde há Altis (PE, CE e BA); estados só com Joá ficam em 15%", () => {
     for (const uf of ["PE", "CE", "BA"]) assert.equal(discountPercentForBill(25000, uf), 32);
-    for (const uf of ["AL", "PA", "PI", "RN"]) {
+    for (const uf of ["AL", "PA", "RN"]) {
       assert.equal(discountPercentForBill(25000, uf), 20);
       assert.equal(discountPercentForBill(400, uf), 0);
     }
@@ -49,7 +57,7 @@ describe("tabela de desconto pelo valor da conta", () => {
     assert.equal(quoteSavings(636, undefined, "PE").monthly.toFixed(2), "95.64");
     // Altis em PE; Joa em todos os outros estados, inclusive no Ceará
     assert.ok(quoteSavings(15000, undefined, "PE").retainedIcms > 0);
-    for (const uf of ["AL", "CE", "PA", "PI", "RN"]) assert.ok(quoteSavings(1000, undefined, uf).retainedIcms > 0);
+    for (const uf of ["AL", "CE", "PA", "RN"]) assert.ok(quoteSavings(1000, undefined, uf).retainedIcms > 0);
     for (const bill of [500, 2500, 5000, 14000, 20000]) {
       const q = quoteSavings(bill);
       assert.equal(q.annual, q.monthly * 12);

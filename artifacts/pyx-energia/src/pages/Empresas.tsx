@@ -4,7 +4,7 @@ import { BrazilState, LeadSegment, useCreateLead } from "@workspace/api-client-r
 import { Footer } from "@/components/Footer";
 import { BrandLogo } from "@/components/BrandLogo";
 import { COVERED_STATES, COVERAGE_SUMMARY, isCoveredState } from "@/lib/public-offer";
-import { discountPercentForBill, estimateMonthlySavings, formatCurrency as formatBRL, minBillForState } from "@/lib/pricing";
+import { discountPercentForBill, estimateMonthlySavings, formatCurrency as formatBRL, isOnHold, minBillForState } from "@/lib/pricing";
 import { pages, usePageMeta } from "@/lib/seo";
 import { trackLead, trackWhatsAppClick, withAttribution } from "@/lib/tracking";
 import { openPyxChat, whatsappUrl } from "@/lib/whatsapp";
@@ -339,7 +339,7 @@ export default function Empresas() {
                 </table>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Estimativas para contas de baixa tensão (B3): para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará, Piauí e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima disso. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
+                Estimativas para contas de baixa tensão (B3): para contas a partir de R$ 450, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 15% abaixo de 1.000 kWh/mês, 20% de 1.000 a 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima disso. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Valores com a tarifa de Pernambuco. Empresas com várias unidades podem somar as contas de filiais na mesma proposta. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. A proposta final depende da análise das faturas. O desconto incide sobre a energia compensada: a taxa mínima de disponibilidade e a iluminação pública seguem na conta da distribuidora.
               </p>
             </div>
           </div>
@@ -385,7 +385,9 @@ export default function Empresas() {
                   <div className="py-7 text-center">
                     <CheckCircle2 className="mx-auto mb-5 h-12 w-12 text-primary" />
                     <p className="text-lg font-medium leading-relaxed text-foreground">
-                      Recebemos seus dados! Um especialista da PYX vai falar com você pelo WhatsApp.
+                      {isOnHold(state)
+                        ? "Recebemos seus dados! A PYX avisa pelo WhatsApp quando começar a atender o Piauí."
+                        : "Recebemos seus dados! Um especialista da PYX vai falar com você pelo WhatsApp."}
                     </p>
                     <p className="mt-3 text-sm text-muted-foreground">
                       Se quiser adiantar, envie as contas de luz para{" "}
@@ -486,7 +488,9 @@ export default function Empresas() {
                           ))}
                         </select>
                         <span className="block text-xs font-normal leading-relaxed text-muted-foreground">
-                          {`Atendemos ${COVERAGE_SUMMARY}.`}
+                          {isOnHold(state)
+                            ? "Piauí em breve: deixe seus dados e a PYX avisa quando começar a atender."
+                            : `Atendemos ${COVERAGE_SUMMARY}.`}
                         </span>
                       </label>
                       <label className="space-y-2 text-sm font-medium text-foreground">

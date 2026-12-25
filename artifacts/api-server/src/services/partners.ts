@@ -1,10 +1,11 @@
-import { CE_ALTIS_MIN_KWH, estimatedKwh } from "./pricing.ts";
+import { CE_ALTIS_MIN_KWH, estimatedKwh, isOnHold } from "./pricing.ts";
 
 /** Usinas parceiras por estado e por consumo (regra do Marconi, 05/12/2026, em kWh/mês):
  * PE: a partir de 10.000 kWh na Altis, as demais na Conecta;
  * CE: a partir de 1.000 kWh na Altis (20%; 25% de 5.000 a 10.000 kWh), as demais na Joa, com 15% (regra de 25/12/2026);
  * BA: só Altis, a partir de 1.000 kWh (a Joa não atende a Bahia; abaixo de 1.000 kWh não há oferta);
- * AL, PA, PI e RN: só Joa, 15% abaixo de 10.000 kWh/mês e 20% a partir daí.
+ * AL, PA e RN: só Joa, 15% abaixo de 10.000 kWh/mês e 20% a partir daí;
+ * PI: em espera, sem usina.
  * Altis paga 1 conta de comissão na assinatura; Conecta e Joa, 10 pontos ao mês (margens de 30% e 25%). */
 export const PLANT_PARTNERS: Record<string, string[]> = {
   PE: ["Altis Energia", "Conecta Energia"],
@@ -20,6 +21,7 @@ export function partnersForState(
   averageBill?: number | null,
   kwhPerMonth?: number | null,
 ): string[] {
+  if (isOnHold(state)) return [];
   const options = (state ? PLANT_PARTNERS[state] : undefined) ?? ["Joa Energia"];
   if (options.length < 2 || !averageBill) return options;
   const kwh = kwhPerMonth ?? estimatedKwh(averageBill, state);

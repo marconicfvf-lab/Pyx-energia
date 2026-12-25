@@ -13,12 +13,12 @@ import {
   type Lead,
   type Message,
 } from "@workspace/db";
-import { extractCity, extractName, runAgent, type AgentTurn } from "./agent";
+import { extractCity, extractName, ON_HOLD_REPLY, runAgent, type AgentTurn } from "./agent";
 import { billDiffers, billQuestion, chosenBill, pendingBill, readBillTotal } from "./billTotal";
 import { flagHighValueLead } from "./highValue";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
-import { DEFAULT_CONTRACT_YEARS, estimateSavings } from "./pricing";
+import { DEFAULT_CONTRACT_YEARS, estimateSavings, isOnHold } from "./pricing";
 import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
 import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { buildContractPdf, buildTermoPdf } from "./contractPdf";
@@ -229,7 +229,7 @@ async function scheduleFollowUp(leadId: number, title: string, hours: number): P
 
 /** Sends the simulation PDF; approving it is what triggers the contract. */
 async function sendSimulation(lead: Lead, phone: string, conversationId: number): Promise<boolean> {
-  if (!lead.averageBill) return false;
+  if (!lead.averageBill || isOnHold(lead.state)) return false;
   try {
     const pdf = await buildSimulationPdf({
       leadId: lead.id,
@@ -543,7 +543,7 @@ export async function handleInbound(input: {
         // approving it is the green light for the contract and the term.
         const total = mediumVoltage ? undefined : readBillTotal(pdfText);
         if (botActive && total && !lead.averageBill) await setAverageBill(lead, total);
-        if (botActive && total && lead.averageBill && billDiffers(total, lead.averageBill)) {
+        if (botActive && total && lead.averageBill && !isOnHold(lead.state) && billDiffers(total, lead.averageBill)) {
           // The simulation and the contract follow this value: the customer decides it.
           question = billQuestion(total, Math.round(lead.averageBill));
         } else if (input.channel === "whatsapp" && phone && lead.averageBill && botActive && !mediumVoltage) {
@@ -577,6 +577,8 @@ export async function handleInbound(input: {
       ? MEDIUM_VOLTAGE_BILL_REPLY
       : question
       ? question.sent
+      : stored && isOnHold(lead.state)
+      ? ON_HOLD_REPLY
       : !stored
       ? "Recebi seu arquivo, mas não consegui abrir o conteúdo. Pode enviar de novo como foto ou PDF?"
       : kind === "fatura"
@@ -608,7 +610,7 @@ export async function handleInbound(input: {
 
   // Before anything that reads "ok"/"sim" as an approval: here it only settles
   // which bill value the simulation uses.
-  const pending = lead && phone && input.channel === "whatsapp" ? pendingBill(history) : undefined;
+  const pending = lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingBill(history) : undefined;
   const chosen = pending ? chosenBill(input.text, pending) : undefined;
   if (lead && phone && chosen) {
     await setAverageBill(lead, chosen);
@@ -680,6 +682,7 @@ async function sendContractAndTermo(params: {
   // confirmação, porque contrato com o plano errado é o erro mais caro do funil.
   if (
     lead &&
+    !isOnHold(lead.state) &&
     phone &&
     input.channel === "whatsapp" &&
     lead.averageBill &&
@@ -738,6 +741,7 @@ async function sendContractAndTermo(params: {
   // Approval of the simulation PDF triggers contract + adhesion term delivery.
   if (
     lead &&
+    !isOnHold(lead.state) &&
     phone &&
     input.channel === "whatsapp" &&
     lead.averageBill &&
