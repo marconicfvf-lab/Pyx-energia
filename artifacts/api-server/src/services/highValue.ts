@@ -6,42 +6,11 @@ import {
   leadsTable,
   type Lead,
 } from "@workspace/db";
-import { env } from "../lib/env";
 import { logger } from "../lib/logger";
-import { estimateSavings, isOnHold, formatBRL } from "./pricing";
-import { sendAlert } from "./whatsapp";
+import { formatBRL } from "./pricing";
 import { ALERT_MIN_BILL } from "./alertPolicy";
 
 export const HIGH_VALUE_BILL = ALERT_MIN_BILL;
-
-const SEGMENT_LABELS: Record<string, string> = {
-  farmacia: "Farmácia",
-  clinica: "Clínica",
-  mercado: "Supermercado/mercadinho",
-  outro: "Outro",
-};
-
-function buildAlertText(lead: Lead): string {
-  const bill = lead.averageBill ?? 0;
-  const identity = `${lead.name}${lead.jobTitle ? ` — ${lead.jobTitle}` : ""}${lead.company ? ` · ${lead.company}` : ""}`;
-  const segment = lead.segment ? SEGMENT_LABELS[lead.segment] ?? lead.segment : "";
-  const location = [lead.city, lead.state].filter(Boolean).join("/");
-  const segmentAndLocation = [segment, location].filter(Boolean).join(" · ");
-  const unitCount = lead.unitCount ? ` · ${lead.unitCount} unidades` : "";
-  const appUrl = env.appUrl.replace(/\/+$/, "");
-
-  return [
-    "Lead de alto consumo na PYX",
-    identity,
-    ...(segmentAndLocation ? [segmentAndLocation] : []),
-    `Conta: ${formatBRL(bill)}/mês${unitCount}`,
-    isOnHold(lead.state)
-      ? "Estado em espera: só cadastro, sem proposta"
-      : `Economia estimada: ${formatBRL(estimateSavings(bill, lead.state).monthly)}/mês`,
-    `WhatsApp: ${lead.phone}`,
-    `${appUrl}/painel`,
-  ].join("\n");
-}
 
 export async function flagHighValueLead(lead: Lead): Promise<void> {
   if (
@@ -99,20 +68,10 @@ export async function flagHighValueLead(lead: Lead): Promise<void> {
       return currentLead;
     });
 
+    // Ajuste das 19h41 de 28/12: conta alta sozinha não chama mais ninguém no
+    // WhatsApp; fica a tarefa no painel. O aviso sai só quando o cliente pede
+    // um atendente e a média anual da conta passa de R$ 5 mil.
     if (!flaggedLead) return;
-
-    const result = await sendAlert({
-      text: buildAlertText(flaggedLead),
-      kind: `cliente de conta alta (${formatBRL(flaggedLead.averageBill ?? 0)} por mês)`,
-      name: flaggedLead.name,
-      phone: flaggedLead.phone,
-    });
-    if (!result.ok) {
-      logger.error(
-        { leadId: flaggedLead.id, error: result.error },
-        "Falha ao enviar alerta de lead de alto consumo",
-      );
-    }
   } catch (error) {
     logger.error(
       { leadId: lead.id, error },

@@ -23,11 +23,13 @@ test("conta menor que pede uma pessoa: robô segue e não promete consultor", ()
   assert.doesNotMatch(d.reply ?? "", /chamando|consultor da PYX vai|vou te passar/);
 });
 
-test("pede uma pessoa sem o valor da conta: pergunta o valor e guarda a marca", () => {
+test("pede uma pessoa sem ter mandado a conta: pede a foto e guarda a marca", () => {
   const d = decideHandoff({ handoff: true, pendingAsk: false, bill: null });
   assert.equal(d.handoff, false);
   assert.equal(d.reply, ASK_BILL_FOR_HANDOFF_REPLY);
   assert.equal(d.stored, ASK_BILL_MARK + ASK_BILL_FOR_HANDOFF_REPLY);
+  assert.match(d.reply ?? "", /foto/);
+  assert.doesNotMatch(d.reply ?? "", /me diz o valor/);
 });
 
 test("depois da pergunta, valor a partir de R$ 5 mil: chama a pessoa", () => {
@@ -35,15 +37,26 @@ test("depois da pergunta, valor a partir de R$ 5 mil: chama a pessoa", () => {
   assert.deepEqual(d, { handoff: true, reply: BIG_ACCOUNT_HANDOFF_REPLY });
 });
 
-test("depois da pergunta, valor menor: segue o atendimento normal do robô", () => {
-  assert.deepEqual(decideHandoff({ handoff: false, pendingAsk: true, bill: 900 }), { handoff: false });
+test("depois da pergunta, média menor: o robô explica que ele mesmo atende", () => {
+  assert.deepEqual(decideHandoff({ handoff: false, pendingAsk: true, bill: 900 }), { handoff: false, reply: SMALL_ACCOUNT_HANDOFF_REPLY });
+  assert.deepEqual(decideHandoff({ handoff: false, pendingAsk: true, bill: null }), { handoff: false });
 });
 
 test("sem pedido de pessoa nada muda", () => {
   assert.deepEqual(decideHandoff({ handoff: false, pendingAsk: false, bill: 9000 }), { handoff: false });
 });
 
-test("marca vale só se foi a última mensagem do robô", () => {
+test("o pedido de pessoa continua enquanto o robô pede o histórico ou confirma a média", () => {
+  assert.ok(pendingHandoffAsk([
+    { role: "agente", text: ASK_BILL_MARK + ASK_BILL_FOR_HANDOFF_REPLY },
+    { role: "lead", text: "[foto]" },
+    { role: "agente", text: "[PEDIU HISTORICO] Conta recebida..." },
+    { role: "lead", text: "[foto]" },
+    { role: "agente", text: "[CONFIRMA-MEDIA 6100|12] Recebi..." },
+  ]));
+});
+
+test("marca vale até o robô responder outra coisa", () => {
   assert.ok(pendingHandoffAsk([
     { role: "cliente", text: "quero falar com um atendente" },
     { role: "agente", text: ASK_BILL_MARK + ASK_BILL_FOR_HANDOFF_REPLY },
@@ -56,10 +69,8 @@ test("marca vale só se foi a última mensagem do robô", () => {
   assert.ok(!pendingHandoffAsk([]));
 });
 
-test("aviso de fatura ou documento: só conta grande ou média tensão", () => {
-  assert.ok(shouldAlertDocument(5000, false));
-  assert.ok(!shouldAlertDocument(4999, false));
-  assert.ok(!shouldAlertDocument(null, false));
-  assert.ok(shouldAlertDocument(null, true));
+test("fatura ou documento novo não chamam ninguém; só média tensão", () => {
+  assert.ok(!shouldAlertDocument(false));
+  assert.ok(shouldAlertDocument(true));
   assert.ok(!isBigAccount(undefined));
 });
