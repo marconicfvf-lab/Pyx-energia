@@ -9,7 +9,7 @@ import {
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { estimateSavings, isOnHold, formatBRL } from "./pricing";
-import { sendWhatsApp } from "./whatsapp";
+import { sendAlert } from "./whatsapp";
 
 export const HIGH_VALUE_BILL = 5000;
 
@@ -100,7 +100,12 @@ export async function flagHighValueLead(lead: Lead): Promise<void> {
 
     if (!flaggedLead) return;
 
-    const result = await sendWhatsApp(env.alertWhatsapp, buildAlertText(flaggedLead));
+    const result = await sendAlert({
+      text: buildAlertText(flaggedLead),
+      kind: `cliente de conta alta (${formatBRL(flaggedLead.averageBill ?? 0)} por mês)`,
+      name: flaggedLead.name,
+      phone: flaggedLead.phone,
+    });
     if (!result.ok) {
       logger.error(
         { leadId: flaggedLead.id, error: result.error },

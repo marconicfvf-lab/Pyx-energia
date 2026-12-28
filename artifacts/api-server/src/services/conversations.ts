@@ -29,7 +29,7 @@ import { handoffAlertText } from "./handoffAlert";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
 import { DEFAULT_CONTRACT_YEARS, estimateSavings, isOnHold } from "./pricing";
-import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
+import { sendAlert, sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
 import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { buildContractPdf, buildTermoPdf } from "./contractPdf";
 import { matchPartnerChoice, partnerOfferSummary, partnersForState } from "./partners";
@@ -647,10 +647,12 @@ export async function handleInbound(input: {
       // The team needs to know a file arrived: the fatura analysis and the
       // contract are human work in the current operation.
       if (env.alertWhatsapp) {
-        await sendWhatsApp(
-          env.alertWhatsapp,
-          `${mediumVoltage ? "MÉDIA TENSÃO (mercado livre): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
-        );
+        await sendAlert({
+          text: `${mediumVoltage ? "MÉDIA TENSÃO (mercado livre): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+          kind: mediumVoltage ? "fatura de média tensão recebida" : kind === "fatura" ? "fatura nova recebida" : "documento novo recebido",
+          name: lead.name,
+          phone: lead.phone,
+        });
       }
     }
     if (!botActive) {
@@ -1029,14 +1031,21 @@ async function sendContractAndTermo(params: {
       .where(eq(conversationsTable.id, conversation.id));
   }
   if (result.mediumVoltage && lead && env.alertWhatsapp) {
-    await sendWhatsApp(
-      env.alertWhatsapp,
-      `MÉDIA TENSÃO (mercado livre): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
-    );
+    await sendAlert({
+      text: `MÉDIA TENSÃO (mercado livre): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+      kind: "cliente de média tensão (mercado livre)",
+      name: lead.name,
+      phone: lead.phone,
+    });
   }
   // Média tensão já tem o aviso acima; os outros casos ficavam só no painel.
   if (result.handoff && !result.mediumVoltage && lead && env.alertWhatsapp) {
-    const alert = await sendWhatsApp(env.alertWhatsapp, handoffAlertText(lead.name, lead.phone));
+    const alert = await sendAlert({
+      text: handoffAlertText(lead.name, lead.phone),
+      kind: "cliente pediu para falar com uma pessoa",
+      name: lead.name,
+      phone: lead.phone,
+    });
     if (!alert.ok) logger.error({ error: alert.error }, "Falha ao avisar que o cliente quer falar com uma pessoa");
   }
 
