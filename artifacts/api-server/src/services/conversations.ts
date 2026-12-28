@@ -26,6 +26,7 @@ import {
 } from "./documents";
 import { flagHighValueLead } from "./highValue";
 import { handoffAlertText } from "./handoffAlert";
+import { decideHandoff, pendingHandoffAsk, shouldAlertDocument, type HandoffDecision } from "./alertPolicy";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
 import { DEFAULT_CONTRACT_YEARS, estimateSavings, isOnHold } from "./pricing";
@@ -645,8 +646,9 @@ export async function handleInbound(input: {
         }
       }
       // The team needs to know a file arrived: the fatura analysis and the
-      // contract are human work in the current operation.
-      if (env.alertWhatsapp) {
+      // contract are human work in the current operation. Regra de 28/12: só
+      // conta a partir de R$ 5 mil (ou média tensão); as menores ficam no painel.
+      if (env.alertWhatsapp && shouldAlertDocument(lead.averageBill, mediumVoltage)) {
         await sendAlert({
           text: `${mediumVoltage ? "MÉDIA TENSÃO (mercado livre): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
           kind: mediumVoltage ? "fatura de média tensão recebida" : kind === "fatura" ? "fatura nova recebida" : "documento novo recebido",
@@ -859,9 +861,20 @@ async function sendContractAndTermo(params: {
 
   const approval = approvalState(history);
   if (lead && phone && input.channel === "whatsapp" && approval === "approved" && saysDocumentsAreDone(input.text)) {
-    const reply = sentDocuments(history)
+    const done = sentDocuments(history);
+    const reply = done
       ? DOCUMENTS_DONE_REPLY
       : `Ainda não recebi nenhum documento por aqui. Para a adesão eu preciso de: ${requiredDocuments(lead.customerType)}.`;
+    // Com o contrato automático desligado, uma pessoa prepara o contrato: este
+    // aviso vai para qualquer conta, para nenhum fechamento ficar parado.
+    if (done && env.alertWhatsapp) {
+      await sendAlert({
+        text: `Documentos completos de ${lead.name} (${lead.phone}): falta preparar o contrato e o termo. Abrir no painel da PYX.`,
+        kind: "documentos completos, contrato a preparar",
+        name: lead.name,
+        phone: lead.phone,
+      });
+    }
     return replyOnWhatsApp(conversation, lead, phone, reply);
   }
 
@@ -949,7 +962,7 @@ async function sendContractAndTermo(params: {
     }
   }
   const minimumKwh = lead ? latestBill(await storedBills(lead.id))?.minimumKwh : undefined;
-  const result = await runAgent(
+  const agentResult = await runAgent(
     {
       ...(minimumKwh ? { minimumKwh } : {}),
       name: lead?.name === "Contato sem nome" ? null : (lead?.name ?? null),
@@ -964,6 +977,16 @@ async function sendContractAndTermo(params: {
     history,
     input.text,
   );
+  // Regra de 28/12: pessoa só para conta a partir de R$ 5 mil. Média tensão segue como antes.
+  const decision: HandoffDecision = agentResult.mediumVoltage
+    ? { handoff: agentResult.handoff }
+    : decideHandoff({
+        handoff: agentResult.handoff,
+        pendingAsk: pendingHandoffAsk(history),
+        bill: lead?.averageBill ?? agentResult.extracted.averageBill ?? null,
+      });
+  const result = { ...agentResult, handoff: decision.handoff, reply: decision.reply ?? agentResult.reply };
+  const storedReply = decision.stored ?? result.reply;
 
   if (lead) {
     const updates: Partial<typeof leadsTable.$inferInsert> = {};
@@ -1055,7 +1078,7 @@ async function sendContractAndTermo(params: {
     if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
     providerMessageId = sent.providerMessageId;
   }
-  await recordMessage(conversation.id, "saida", result.reply, {
+  await recordMessage(conversation.id, "saida", storedReply, {
     fromAgent: true,
     ...(providerMessageId ? { providerMessageId } : {}),
   });

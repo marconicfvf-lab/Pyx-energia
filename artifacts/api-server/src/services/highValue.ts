@@ -10,8 +10,9 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { estimateSavings, isOnHold, formatBRL } from "./pricing";
 import { sendAlert } from "./whatsapp";
+import { ALERT_MIN_BILL } from "./alertPolicy";
 
-export const HIGH_VALUE_BILL = 5000;
+export const HIGH_VALUE_BILL = ALERT_MIN_BILL;
 
 const SEGMENT_LABELS: Record<string, string> = {
   farmacia: "Farmácia",
