@@ -25,6 +25,7 @@ import {
   sentDocuments,
 } from "./documents";
 import { flagHighValueLead } from "./highValue";
+import { handoffAlertText } from "./handoffAlert";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
 import { DEFAULT_CONTRACT_YEARS, estimateSavings, isOnHold } from "./pricing";
@@ -1032,6 +1033,11 @@ async function sendContractAndTermo(params: {
       env.alertWhatsapp,
       `MÉDIA TENSÃO (mercado livre): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
     );
+  }
+  // Média tensão já tem o aviso acima; os outros casos ficavam só no painel.
+  if (result.handoff && !result.mediumVoltage && lead && env.alertWhatsapp) {
+    const alert = await sendWhatsApp(env.alertWhatsapp, handoffAlertText(lead.name, lead.phone));
+    if (!alert.ok) logger.error({ error: alert.error }, "Falha ao avisar que o cliente quer falar com uma pessoa");
   }
 
   let providerMessageId: string | undefined;
