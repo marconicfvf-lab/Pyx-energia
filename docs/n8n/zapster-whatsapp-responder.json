@@ -1,0 +1,173 @@
+{
+  "name": "Zapster - Receber e responder WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "events": [
+          "message.received"
+        ],
+        "mode": "singleOutput",
+        "instancesIds": [
+          "tvawvc6ynjjbxg9p8r7po"
+        ]
+      },
+      "type": "@zapsterapi/n8n-nodes-zapsterapi.zapsterApiTrigger",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        0
+      ],
+      "id": "e92f8298-9bfb-42d2-af7f-2e057c419e99",
+      "name": "Zapster API Trigger",
+      "webhookId": "2d2b19c4-09e4-4d64-b7b8-6285801e71f0",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.type }}:{{ $json.data.id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        0
+      ],
+      "id": "ba9491c0-a251-4b7f-95a7-2fdaa8b42a31",
+      "name": "Ignorar repetidas"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cad6f98c-a670-43d1-b2da-eaf4585d26ee",
+              "leftValue": "={{ $json.data.recipient.type }}",
+              "rightValue": "chat",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "e85f81d7-81f2-49f1-a188-3aef7cc2bd8b",
+              "leftValue": "={{ $json.data.sender.phone_number }}",
+              "rightValue": "TROQUE_PELO_SEU_NUMERO",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -32,
+        0
+      ],
+      "id": "5b0d0a4e-6a0e-4c58-9d5a-0d4f3a1c7e21",
+      "name": "É do meu número?"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "instanceId": {
+          "__rl": true,
+          "value": "={{ $('Zapster API Trigger').item.json.instance_id }}",
+          "mode": "id"
+        },
+        "recipient": "={{ $('Zapster API Trigger').item.json.data.recipient.id }}",
+        "textMessage": "=Olá! Recebi sua mensagem: {{ $('Zapster API Trigger').item.json.data.content.text || '(sem texto)' }}",
+        "media": {},
+        "buttons": {},
+        "buttonSettingsNotice": "",
+        "additionalFields": {
+          "replyToMessageId": "={{ $('Zapster API Trigger').item.json.data.id }}"
+        }
+      },
+      "type": "@zapsterapi/n8n-nodes-zapsterapi.zapsterApi",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -96
+      ],
+      "id": "7c3e9d12-4f6b-4a8e-b1c2-9e5d8f0a2b34",
+      "name": "Responder",
+      "credentials": {}
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        192,
+        96
+      ],
+      "id": "a41f6c8b-2d7e-4b93-8f15-3c6e9a0d5b72",
+      "name": "Ignorar (outro remetente ou grupo)"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Zapster API Trigger": {
+      "main": [
+        [
+          {
+            "node": "Ignorar repetidas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignorar repetidas": {
+      "main": [
+        [
+          {
+            "node": "É do meu número?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É do meu número?": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignorar (outro remetente ou grupo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
