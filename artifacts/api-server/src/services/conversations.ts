@@ -26,10 +26,24 @@ import {
 } from "./documents";
 import { flagHighValueLead } from "./highValue";
 import { handoffAlertText } from "./handoffAlert";
+import { BIG_ACCOUNT_HANDOFF_REPLY, decideHandoff, pendingHandoffAsk, shouldAlertDocument, type HandoffDecision } from "./alertPolicy";
+import {
+  annualAverage,
+  AVERAGE_DENIED_REPLY,
+  averageAnswer,
+  averageQuestion,
+  HISTORY_ASK_MARK,
+  HISTORY_ASK_REPLY,
+  mergeReadings,
+  pendingAverage,
+  type BillReading,
+} from "./billHistory";
+import { readBillWithModel } from "./billVision";
+import { PRE_LAUNCH_PHOTO_REPLY, preLaunchHandoff } from "./preLaunch";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
 import { DEFAULT_CONTRACT_YEARS, estimateSavings, isOnHold } from "./pricing";
-import { sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
+import { sendAlert, sendWhatsApp, sendWhatsAppDocument } from "./whatsapp";
 import { buildSimulationPdf, simulationReference } from "./simulationPdf";
 import { buildContractPdf, buildTermoPdf } from "./contractPdf";
 import { matchPartnerChoice, partnerOfferSummary, partnersForState } from "./partners";
@@ -259,6 +273,44 @@ async function storedBills(leadId: number, exceptDocumentId?: number): Promise<B
   return bills.reverse();
 }
 
+/** Leitura completa de uma conta: o texto do PDF manda no total e no mês; o histórico vem da leitura da imagem. */
+async function readBillFull(content: Buffer, mimeType: string, pdfText: string): Promise<BillReading | undefined> {
+  const seen = await readBillWithModel(content, mimeType);
+  const fromText = readBill(pdfText);
+  if (!seen && fromText.total === undefined) return undefined;
+  return {
+    ...seen,
+    history: seen?.history ?? [],
+    ...(fromText.total !== undefined ? { total: fromText.total } : {}),
+    ...(fromText.month !== undefined ? { month: fromText.month } : {}),
+  };
+}
+
+/** As outras fotos ou páginas da conta que o cliente já mandou (frente, verso, tela do app). */
+async function storedReadings(leadId: number, exceptDocumentId: number): Promise<BillReading[]> {
+  const rows = await db
+    .select({ content: leadDocumentsTable.content, mimeType: leadDocumentsTable.mimeType })
+    .from(leadDocumentsTable)
+    .where(and(eq(leadDocumentsTable.leadId, leadId), eq(leadDocumentsTable.kind, "fatura"), ne(leadDocumentsTable.id, exceptDocumentId)))
+    .orderBy(desc(leadDocumentsTable.id))
+    .limit(RECENT_BILLS);
+  const readings = await Promise.all(rows.map(async (row) => readBillFull(row.content, row.mimeType, await readPdfText(row.content, row.mimeType))));
+  return readings.filter((reading): reading is BillReading => reading !== undefined).reverse();
+}
+
+const AVERAGE_CONFIRMED = "Média da conta lida e confirmada pelo cliente";
+
+/** Os R$ 5 mil contam pela média anual lida na conta e confirmada, não pelo valor digitado. */
+async function confirmedAverage(lead: Lead | null | undefined): Promise<number | null> {
+  if (!lead?.averageBill) return null;
+  const [row] = await db
+    .select({ id: activitiesTable.id })
+    .from(activitiesTable)
+    .where(and(eq(activitiesTable.leadId, lead.id), like(activitiesTable.content, AVERAGE_CONFIRMED + "%")))
+    .limit(1);
+  return row ? lead.averageBill : null;
+}
+
 /** Simulations already sent to this customer, newest first, by reference. */
 async function sentSimulations(leadId: number): Promise<string[]> {
   const conversations = db
@@ -353,7 +405,7 @@ const SIMULATION_SENT_REPLY =
 
 /** Opens its own task even when the bot already has a generic one pending. */
 async function flagMediumVoltage(leadId: number): Promise<void> {
-  const title = "Média tensão: analisar mercado livre";
+  const title = "Média tensão: contato registrado, não atendida agora";
   const [pending] = await db
     .select({ id: followUpTasksTable.id })
     .from(followUpTasksTable)
@@ -566,6 +618,8 @@ export async function handleInbound(input: {
   }
 
   let phoneAttached = false;
+  // Antes da abertura oficial, o WhatsApp só anota o contato (preLaunch.ts).
+  const preLaunch = env.preLaunch && input.channel === "whatsapp";
   if (lead && phone && isPendingPhone(lead.phone) && !referralIntake && !representativeIntake) {
     const [conflict] = await db
       .select({ id: leadsTable.id })
@@ -592,13 +646,18 @@ export async function handleInbound(input: {
       collecting && guessed === "fatura" && readBill(pdfText).total === undefined && !hintsBill(media)
         ? "documento"
         : guessed;
+    // No WhatsApp a proposta usa a média de 12 meses lida na conta (regra de 28/12).
+    const zap = input.channel === "whatsapp" && !preLaunch;
+    const reading = zap && kind === "fatura" && media.content ? await readBillFull(media.content, media.mimeType, pdfText) : undefined;
     const mediumVoltage =
       media.content !== null &&
       kind !== "documento" &&
-      isMediumVoltageBill(pdfText);
+      (isMediumVoltageBill(pdfText) || reading?.groupA === true);
     // Once a person owns the conversation the bot sends nothing on its own.
     const botActive = conversation.botEnabled && conversation.status !== "humano";
     let question: ReturnType<typeof billQuestion> | undefined;
+    let historyAsk = false;
+    let unreadable = false;
     if (media.content) {
       const [document] = await db.insert(leadDocumentsTable).values({
         leadId: lead.id,
@@ -620,7 +679,15 @@ export async function handleInbound(input: {
         await advanceStage(lead, "fatura");
         // With the fatura in hand the client gets the small simulation PDF:
         // approving it is the green light for the contract and the term.
-        const bill = mediumVoltage ? undefined : readBill(pdfText);
+        if (zap && !mediumVoltage && botActive && !isOnHold(lead.state) && !collecting) {
+          // Sem simulação até o cliente confirmar a média lida na conta.
+          const merged = mergeReadings([...(await storedReadings(lead.id, document.id)), ...(reading ? [reading] : [])]);
+          const average = annualAverage(merged);
+          if (average) question = averageQuestion(average);
+          else if (!reading && merged.history.length === 0 && merged.total === undefined) unreadable = true;
+          else historyAsk = true;
+        }
+        const bill = mediumVoltage || zap ? undefined : readBill(pdfText);
         const earlier = bill?.total ? await storedBills(lead.id, document.id) : [];
         // The most recent bill by reference month, not simply the last to arrive.
         const total = bill?.total ? latestBill([...earlier, bill])?.total : undefined;
@@ -634,6 +701,11 @@ export async function handleInbound(input: {
           question = billQuestion(total, informed);
         } else if (
           input.channel === "whatsapp" &&
+          !question &&
+          !historyAsk &&
+          !unreadable &&
+          !preLaunch &&
+          collecting &&
           phone &&
           lead.averageBill &&
           botActive &&
@@ -645,12 +717,16 @@ export async function handleInbound(input: {
         }
       }
       // The team needs to know a file arrived: the fatura analysis and the
-      // contract are human work in the current operation.
-      if (env.alertWhatsapp) {
-        await sendWhatsApp(
-          env.alertWhatsapp,
-          `${mediumVoltage ? "MÉDIA TENSÃO (mercado livre): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
-        );
+      // contract are human work in the current operation. Regra de 28/12: só
+      // conta a partir de R$ 5 mil (ou média tensão); as menores ficam no painel.
+      // Ajuste das 19h41: fatura e documento novos não chamam mais ninguém; fica só a média tensão.
+      if (env.alertWhatsapp && shouldAlertDocument(mediumVoltage)) {
+        await sendAlert({
+          text: `${mediumVoltage ? "MÉDIA TENSÃO (não atendida agora): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+          kind: mediumVoltage ? "fatura de média tensão recebida" : kind === "fatura" ? "fatura nova recebida" : "documento novo recebido",
+          name: lead.name,
+          phone: lead.phone,
+        });
       }
     }
     if (!botActive) {
@@ -660,7 +736,7 @@ export async function handleInbound(input: {
       await db.insert(activitiesTable).values({
         leadId: lead.id,
         type: "whatsapp",
-        content: "Fatura de média ou alta tensão: caso de mercado livre, sem simulação automática.",
+        content: "Fatura de média ou alta tensão: a PYX não atende agora; sem simulação.",
       });
       await db
         .update(conversationsTable)
@@ -669,8 +745,14 @@ export async function handleInbound(input: {
     }
     const reply = mediumVoltage
       ? MEDIUM_VOLTAGE_BILL_REPLY
+      : preLaunch
+      ? PRE_LAUNCH_PHOTO_REPLY
       : question
       ? question.sent
+      : historyAsk
+      ? HISTORY_ASK_REPLY
+      : unreadable
+      ? "Recebi a foto, mas não consegui ler os valores da conta. Pode mandar uma foto mais nítida, com a conta inteira, ou o PDF?"
       : stored && isOnHold(lead.state)
       ? ON_HOLD_REPLY
       : !stored
@@ -688,7 +770,7 @@ export async function handleInbound(input: {
       if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
       mediaProviderMessageId = sent.providerMessageId;
     }
-    await recordMessage(conversation.id, "saida", question?.stored ?? reply, {
+    await recordMessage(conversation.id, "saida", question?.stored ?? (historyAsk || unreadable ? HISTORY_ASK_MARK + reply : reply), {
       fromAgent: true,
       ...(mediaProviderMessageId ? { providerMessageId: mediaProviderMessageId } : {}),
     });
@@ -706,7 +788,44 @@ export async function handleInbound(input: {
 
   // Before anything that reads "ok"/"sim" as an approval: here it only settles
   // which bill value the simulation uses.
-  const pending = lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingBill(history) : undefined;
+  // Resposta à pergunta da média lida na conta.
+  const askedAverage = !preLaunch && lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingAverage(history) : undefined;
+  const averageReply = askedAverage ? averageAnswer(input.text) : undefined;
+  if (lead && phone && askedAverage && averageReply === "no") {
+    return replyOnWhatsApp(conversation, lead, phone, AVERAGE_DENIED_REPLY, HISTORY_ASK_MARK + AVERAGE_DENIED_REPLY);
+  }
+  if (lead && phone && askedAverage && averageReply === "yes") {
+    await setAverageBill(lead, askedAverage.value);
+    await db.insert(activitiesTable).values({
+      leadId: lead.id,
+      type: "whatsapp",
+      content: `${AVERAGE_CONFIRMED}: R$ ${askedAverage.value} por mês (${askedAverage.months} meses).`,
+    });
+    const sentPdf = await sendSimulation(lead, phone, conversation.id);
+    let reply = sentPdf ? "Combinado! " + SIMULATION_SENT_REPLY : "Combinado, anotei a média! Já estou preparando a sua proposta e te mando por aqui.";
+    // Quem tinha pedido uma pessoa: acima de R$ 5 mil chama o Marconi; abaixo, o robô explica que ele mesmo atende.
+    const handoff = decideHandoff({ handoff: false, pendingAsk: pendingHandoffAsk(history), bill: askedAverage.value });
+    if (handoff.handoff) {
+      reply = (sentPdf ? "Combinado! Acabei de te mandar a proposta. " : "") + BIG_ACCOUNT_HANDOFF_REPLY;
+      await db.update(conversationsTable).set({ botEnabled: false, status: "humano" }).where(eq(conversationsTable.id, conversation.id));
+      await scheduleFollowUp(lead.id, "Assumir conversa do robô", 1);
+      if (env.alertWhatsapp) {
+        const alert = await sendAlert({
+          text: handoffAlertText(lead.name, lead.phone),
+          kind: "cliente pediu para falar com uma pessoa",
+          name: lead.name,
+          phone: lead.phone,
+        });
+        if (!alert.ok) logger.error({ error: alert.error }, "Falha ao avisar que o cliente quer falar com uma pessoa");
+      }
+    } else if (handoff.reply) {
+      reply = `${reply} ${handoff.reply}`;
+    }
+    const result = await replyOnWhatsApp(conversation, lead, phone, reply);
+    return { ...result, handoff: handoff.handoff };
+  }
+
+  const pending = !preLaunch && lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingBill(history) : undefined;
   const chosen = pending ? chosenBill(input.text, pending) : undefined;
   if (lead && phone && chosen) {
     await setAverageBill(lead, chosen);
@@ -797,6 +916,7 @@ async function sendContractAndTermo(params: {
   // quando a frase é inequívoca — qualquer ambiguidade vira pergunta de
   // confirmação, porque contrato com o plano errado é o erro mais caro do funil.
   if (
+    !preLaunch &&
     env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
@@ -856,15 +976,27 @@ async function sendContractAndTermo(params: {
   }
 
   const approval = approvalState(history);
-  if (lead && phone && input.channel === "whatsapp" && approval === "approved" && saysDocumentsAreDone(input.text)) {
-    const reply = sentDocuments(history)
+  if (!preLaunch && lead && phone && input.channel === "whatsapp" && approval === "approved" && saysDocumentsAreDone(input.text)) {
+    const done = sentDocuments(history);
+    const reply = done
       ? DOCUMENTS_DONE_REPLY
       : `Ainda não recebi nenhum documento por aqui. Para a adesão eu preciso de: ${requiredDocuments(lead.customerType)}.`;
+    // Com o contrato automático desligado, uma pessoa prepara o contrato: este
+    // aviso vai para qualquer conta, para nenhum fechamento ficar parado.
+    if (done && env.alertWhatsapp) {
+      await sendAlert({
+        text: `Documentos completos de ${lead.name} (${lead.phone}): falta preparar o contrato e o termo. Abrir no painel da PYX.`,
+        kind: "documentos completos, contrato a preparar",
+        name: lead.name,
+        phone: lead.phone,
+      });
+    }
     return replyOnWhatsApp(conversation, lead, phone, reply);
   }
 
   // Approval of the simulation: first the documents, then contract and term.
   if (
+    !preLaunch &&
     !env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
@@ -891,6 +1023,7 @@ async function sendContractAndTermo(params: {
 
   // Approval of the simulation PDF triggers contract + adhesion term delivery.
   if (
+    !preLaunch &&
     env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
@@ -947,7 +1080,7 @@ async function sendContractAndTermo(params: {
     }
   }
   const minimumKwh = lead ? latestBill(await storedBills(lead.id))?.minimumKwh : undefined;
-  const result = await runAgent(
+  const agentResult = await runAgent(
     {
       ...(minimumKwh ? { minimumKwh } : {}),
       name: lead?.name === "Contato sem nome" ? null : (lead?.name ?? null),
@@ -961,7 +1094,20 @@ async function sendContractAndTermo(params: {
     },
     history,
     input.text,
+    preLaunch ? "preLaunch" : undefined,
   );
+  // Regra de 28/12: pessoa só para conta a partir de R$ 5 mil. Média tensão segue como antes.
+  const decision: HandoffDecision = agentResult.mediumVoltage
+    ? { handoff: agentResult.handoff }
+    : preLaunch
+    ? preLaunchHandoff({ handoff: agentResult.handoff, bill: lead?.averageBill ?? agentResult.extracted.averageBill ?? null })
+    : decideHandoff({
+        handoff: agentResult.handoff,
+        pendingAsk: pendingHandoffAsk(history),
+        bill: input.channel === "whatsapp" ? await confirmedAverage(lead) : (lead?.averageBill ?? agentResult.extracted.averageBill ?? null),
+      });
+  const result = { ...agentResult, handoff: decision.handoff, reply: decision.reply ?? agentResult.reply };
+  const storedReply = decision.stored ?? result.reply;
 
   if (lead) {
     const updates: Partial<typeof leadsTable.$inferInsert> = {};
@@ -1028,15 +1174,15 @@ async function sendContractAndTermo(params: {
       .set({ botEnabled: false, status: "humano" })
       .where(eq(conversationsTable.id, conversation.id));
   }
-  if (result.mediumVoltage && lead && env.alertWhatsapp) {
-    await sendWhatsApp(
-      env.alertWhatsapp,
-      `MÉDIA TENSÃO (mercado livre): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
-    );
-  }
+  // Média tensão não chama ninguém: a PYX não atende agora (29/12); o contato fica no painel.
   // Média tensão já tem o aviso acima; os outros casos ficavam só no painel.
   if (result.handoff && !result.mediumVoltage && lead && env.alertWhatsapp) {
-    const alert = await sendWhatsApp(env.alertWhatsapp, handoffAlertText(lead.name, lead.phone));
+    const alert = await sendAlert({
+      text: handoffAlertText(lead.name, lead.phone),
+      kind: "cliente pediu para falar com uma pessoa",
+      name: lead.name,
+      phone: lead.phone,
+    });
     if (!alert.ok) logger.error({ error: alert.error }, "Falha ao avisar que o cliente quer falar com uma pessoa");
   }
 
@@ -1046,7 +1192,7 @@ async function sendContractAndTermo(params: {
     if (!sent.ok) logger.error({ phone, error: sent.error }, "Falha ao enviar resposta no WhatsApp");
     providerMessageId = sent.providerMessageId;
   }
-  await recordMessage(conversation.id, "saida", result.reply, {
+  await recordMessage(conversation.id, "saida", storedReply, {
     fromAgent: true,
     ...(providerMessageId ? { providerMessageId } : {}),
   });

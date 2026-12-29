@@ -48,7 +48,7 @@ const BUSINESS_REASONS = [
   "+10 anos no mercado de energia",
   "+30 MWp instalados pelo grupo como EPCista",
   "Várias unidades em uma única proposta",
-  "Conta em média tensão? O grupo PYX também faz a migração para o mercado livre de energia.",
+  "No momento a PYX atende só unidades de baixa tensão.",
 ];
 
 function getInitialSegment(): LeadSegment | "" {

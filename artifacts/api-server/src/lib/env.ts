@@ -20,10 +20,16 @@ export const env = {
   garimpaUrl: str("GARIMPA_URL"),
   garimpaSecret: str("GARIMPA_SEGREDO"),
   webhookToken: str("WHATSAPP_WEBHOOK_TOKEN"),
+  /** Modo antes da abertura (29/12/2026): o robô do WhatsApp só anota o contato. Guardado e desligado; "1" liga. */
+  preLaunch: str("PYX_MODO_PRE_ABERTURA") === "1",
   geminiApiKey: str("GEMINI_API_KEY"),
   geminiModel: str("GEMINI_MODEL", "gemini-3.6-flash"),
   salesWhatsapp,
   alertWhatsapp: str("PYX_ALERT_WHATSAPP", salesWhatsapp),
+  /** Modelo aprovado na Meta para o aviso chegar fora da janela de 24 horas.
+   * Vazio: o aviso segue só como texto, como antes. */
+  alertTemplate: str("PYX_ALERT_TEMPLATE"),
+  alertTemplateLanguage: str("PYX_ALERT_TEMPLATE_LANG", "pt_BR"),
   /** "1" makes the bot send the contract and the term on approval. Off until the
    * contract with PYX and each plant's own term are ready. */
   autoContract: str("CONTRATO_AUTOMATICO") === "1",

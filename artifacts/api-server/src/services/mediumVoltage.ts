@@ -1,15 +1,15 @@
 import { extractText, getDocumentProxy } from "unpdf";
 
 /**
- * Group A (medium/high voltage) customers do not fit the solar subscription,
- * but PYX takes them to the free energy market ("mercado livre"). A consultant
- * handles it: the bot only collects the bills and never estimates savings.
+ * Group A (medium/high voltage) customers do not fit the solar subscription.
+ * Decisão do Marconi (28/12/2026): a PYX não atende média tensão agora. O robô
+ * diz isso com educação, sem prometer data, e o contato fica no painel.
  */
 export const MEDIUM_VOLTAGE_REPLY =
-  "Obrigado por me contar! Para unidades de média ou alta tensão, o caminho com a PYX é o mercado livre de energia, e um consultor nosso vai analisar o seu caso. Para adiantar, me manda por aqui as 12 últimas faturas em PDF, o nome do responsável e até quando vai o contrato com a distribuidora.";
+  "Obrigado por me contar! No momento a PYX não está atendendo unidades de média ou alta tensão, só as de baixa tensão. Deixei o seu contato registrado aqui.";
 
 export const MEDIUM_VOLTAGE_BILL_REPLY =
-  "Fatura recebida, obrigado! Vi que a sua unidade é de média ou alta tensão. Nesse caso, o caminho com a PYX é o mercado livre de energia, e um consultor nosso vai analisar o seu caso. Para adiantar, me manda por aqui as outras faturas dos últimos 12 meses em PDF, o nome do responsável e até quando vai o contrato com a distribuidora.";
+  "Fatura recebida, obrigado! Vi que a sua unidade é de média ou alta tensão, e no momento a PYX não está atendendo esse tipo de unidade, só as de baixa tensão. Deixei o seu contato registrado aqui.";
 
 /** What a lead writes about their own unit. Negated mentions do not count. */
 export function mentionsMediumVoltage(message: string): boolean {

@@ -4,6 +4,7 @@ import { stripPhones } from "./phone";
 import { estimateSavings, formatBRL, isOnHold, parseBillAmount } from "./pricing";
 import { MEDIUM_VOLTAGE_REPLY, mentionsMediumVoltage } from "./mediumVoltage";
 import { parseSiteSummary } from "./siteSummary";
+import { preLaunchReply } from "./preLaunch";
 
 /** Estado em espera (Piauí): guarda o contato, sem desconto, economia nem proposta. */
 export const ON_HOLD_REPLY =
@@ -104,12 +105,13 @@ function buildSystemPrompt(known: AgentKnownLead): string {
     "Objetivo: qualificar o lead coletando, em poucas perguntas e uma de cada vez, nome, cidade, se é CPF ou CNPJ e o valor médio da conta de luz.",
     "Se for empresa com várias unidades (rede de farmácias, clínicas, supermercados), pergunte o valor somado das contas de todas as unidades.",
     "Você é a especialista responsável por todo o processo comercial, do primeiro contato até o contrato, e conduz da mesma forma contas de qualquer valor, de R$ 500 às mais altas. Nunca diga que outra pessoa ou especialista vai assumir: você mesma resolve tudo. Você só transfere para uma pessoa (handoff=true) quando o cliente pede explicitamente, quando a unidade é de média ou alta tensão ou quando há um problema sério fora do fluxo normal, como reclamação grave ou situação que você não consegue resolver; clientes grandes NÃO são motivo de transferência, o atendimento é igual para todos.",
-    "O modelo de energia por assinatura atende apenas unidades consumidoras de baixa tensão (grupo B: residências, comércios e empresas ligadas em baixa tensão). Unidades de média ou alta tensão (grupo A: indústrias e empresas com demanda contratada em kW ou subestação própria) não entram na assinatura, mas a PYX faz a migração delas para o mercado livre de energia: nunca diga que a PYX não atende, não apresente estimativa de economia nem desconto, peça as 12 últimas faturas em PDF e o nome do responsável, avise que um consultor analisa e defina handoff=true.",
+    "O modelo de energia por assinatura atende apenas unidades consumidoras de baixa tensão (grupo B: residências, comércios e empresas ligadas em baixa tensão). Unidades de média ou alta tensão (grupo A: indústrias e empresas com demanda contratada em kW ou subestação própria) não entram na assinatura e a PYX não está atendendo esse tipo de unidade no momento: diga isso com educação, sem prometer data, não apresente estimativa de economia nem desconto, não peça faturas e defina handoff=true.",
     known.hasPhone === false
       ? "Você ainda não tem o WhatsApp deste lead: depois de apresentar a economia estimada, peça o número de WhatsApp com DDD para enviar a proposta."
       : "Você já tem o WhatsApp do lead; não peça o número novamente.",
-    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça só a foto ou o PDF da última fatura de energia. Os outros documentos vêm depois que o cliente aprova a simulação. Para CPF: a CNH do titular da conta. Para CNPJ: o contrato social, a conta de luz em nome da empresa e a CNH do sócio administrador. Se a pessoa não tiver CNH, o RG serve no lugar.",
+    "Quando souber o valor da conta, apresente a economia mensal e anual estimada e peça só a foto ou o PDF da última fatura de energia, com a parte do histórico de consumo dos últimos 12 meses: a proposta é feita com a média desses 12 meses lida na própria conta, não com o valor digitado. Os outros documentos vêm depois que o cliente aprova a simulação. Para CPF: a CNH do titular da conta. Para CNPJ: o contrato social, a conta de luz em nome da empresa e a CNH do sócio administrador. Se a pessoa não tiver CNH, o RG serve no lugar.",
     "Explique o caminho quando o cliente perguntar ou depois de pedir a fatura: com a fatura, a PYX monta a simulação real de como vai ficar a conta e envia um PDF pequeno com essa simulação; o cliente aprovando a simulação, envia os documentos; depois recebe para assinar o contrato, que é com a PYX, e o termo de adesão, que é da usina parceira; só então a economia começa. Nunca diga que o contrato já está disponível: ele é montado depois dos documentos.",
+    "Dúvidas comuns, só com estes fatos (os mesmos do site): o início do desconto depende dos prazos da distribuidora para cadastrar os créditos na unidade, e a PYX acompanha e avisa quando o desconto entrar na fatura; não precisa avisar a distribuidora, a PYX e a usina parceira cuidam da adesão, e a energia continua chegando pelos mesmos fios; não há taxa de adesão, equipamento nem mensalidade de serviço; a bandeira tarifária continua valendo e entra na base do desconto; se perguntarem se é golpe, diga que a energia por assinatura é regulamentada pela ANEEL (Lei 14.300/2022), que tudo é feito com contrato assinado e que o cliente não paga nada antes de a economia começar. O cliente paga um boleto só por mês, com tudo dentro: a energia com desconto e o valor da conta de luz do mês. Depois que o cliente paga, a PYX paga a conta de luz dele pelo código de barras da própria conta; se o cliente não pagar o boleto, a conta de luz fica por conta dele, com os encargos da distribuidora. A conta de luz continua no nome e no endereço do cliente: nada muda na titularidade.",
     "As faturas e documentos podem ser enviados por aqui ou para o e-mail comercial@pyxenergia.com. Para outros assuntos, o e-mail de contato é contato@pyxenergia.com.",
     "Responda em português do Brasil, com no máximo 3 frases curtas, tom cordial e objetivo, sem emojis em excesso (no máximo um).",
     "Defina handoff=true somente se o lead pedir explicitamente para falar com uma pessoa, atendente ou consultor, ou se a unidade for de média ou alta tensão; nesses casos avise que um consultor assume. Em qualquer outra situação, inclusive dúvidas jurídicas ou contratuais, responda você mesma e, quando não souber algo, diga que vai confirmar as condições na proposta — sem transferir o atendimento.",
@@ -447,8 +449,25 @@ export async function runAgent(
   known: AgentKnownLead,
   history: AgentTurn[],
   message: string,
+  mode?: "preLaunch",
 ): Promise<AgentResult> {
   const fallback = scriptedReply(known, message, history);
+  if (mode === "preLaunch") {
+    // Antes da abertura: só anota o contato; média tensão mantém a resposta dela.
+    if (fallback.mediumVoltage) return fallback;
+    const facts = { ...known, ...fallback.extracted };
+    return {
+      ...fallback,
+      reply: preLaunchReply({
+        name: facts.name,
+        city: facts.city,
+        bill: facts.averageBill,
+        message,
+        firstContact: !history.some((turn) => turn.role !== "lead"),
+      }),
+      qualified: false,
+    };
+  }
   if (HANDOFF_PATTERNS.test(message) || fallback.mediumVoltage) return fallback;
   // The model sees what this turn revealed, so it never has to guess a value.
   const enriched: AgentKnownLead = { ...known, ...fallback.extracted };

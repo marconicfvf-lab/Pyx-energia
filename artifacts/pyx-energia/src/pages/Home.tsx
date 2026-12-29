@@ -7,7 +7,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { FaqList } from "@/components/FaqList";
 import { JsonLd } from "@/components/JsonLd";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, ArrowLeftRight, Zap, ShieldCheck, Stethoscope, Store, Utensils, Wheat, TrendingDown, House, Landmark, Smartphone, Star, Leaf, HardHat, BadgePercent, FileCheck, Handshake, Gift, Briefcase, Wallet, CalendarClock, Users } from "lucide-react";
+import { ArrowRight, Zap, ShieldCheck, Stethoscope, Store, Utensils, Wheat, TrendingDown, House, Landmark, Smartphone, Star, Leaf, HardHat, BadgePercent, FileCheck, Handshake, Gift, Briefcase, Wallet, CalendarClock, Users } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { openPyxChat, openWhatsApp as openWhatsAppTracked } from "@/lib/whatsapp";
 import { pages, usePageMeta } from "@/lib/seo";
@@ -103,11 +103,6 @@ const GROUP_SERVICES = [
     icon: FileCheck,
     title: "Projetos e pareceres de acesso",
     description: "Projetos elétricos e solicitação de parecer de acesso junto à distribuidora, com toda a documentação técnica.",
-  },
-  {
-    icon: ArrowLeftRight,
-    title: "Transição para o mercado livre",
-    description: "Análise de viabilidade, adequação e acompanhamento completo na migração para o Mercado Livre de Energia.",
   },
 ];
 
@@ -618,7 +613,7 @@ export default function Home() {
                 Do projeto à usina, <span className="text-primary font-normal">um grupo completo</span>
               </h2>
               <p className="text-lg text-muted-foreground leading-relaxed">
-                Com mais de 10 anos no mercado de energia e mais de 30 MWp instalados como EPCista, o grupo PYX projeta e constrói usinas fotovoltaicas, atua forte no M&A de compra e venda de usinas prontas e em pareceres de acesso, e acompanha sua empresa na migração para o mercado livre de energia.
+                Com mais de 10 anos no mercado de energia e mais de 30 MWp instalados como EPCista, o grupo PYX projeta e constrói usinas fotovoltaicas, atua forte no M&A de compra e venda de usinas prontas e em pareceres de acesso.
               </p>
             </div>
 

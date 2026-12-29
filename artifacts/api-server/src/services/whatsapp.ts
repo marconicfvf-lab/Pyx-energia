@@ -1,6 +1,7 @@
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { hasHiddenPhone, parseZapsterInbound } from "./zapsterWebhook";
+import { sendAlertWith, type AlertFacts, type AlertOutcome } from "./alertTemplate";
 
 export interface SendResult {
   ok: boolean;
@@ -122,6 +123,47 @@ export async function sendWhatsApp(phone: string, text: string): Promise<SendRes
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/**
+ * Approved Meta template, for when the 24-hour window is closed. Zapster passes
+ * `components` to the Cloud API unchanged (guides/send-waba-messages).
+ */
+export async function sendWhatsAppTemplate(
+  phone: string,
+  template: Record<string, unknown>,
+): Promise<SendResult> {
+  try {
+    switch (env.whatsappProvider) {
+      case "zapster":
+        return await postZapsterMessage({ recipient: phone, template });
+      case "log":
+        logger.info({ phone, template }, "WhatsApp em modo log: modelo não enviado");
+        return { ok: true, providerMessageId: `log-${Date.now()}` };
+      default:
+        return { ok: false, error: `Modelo não suportado no provedor ${env.whatsappProvider}` };
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Internal alert to the PYX alert number: free text first (works inside the
+ * 24-hour window, as before); the approved template only when the window is
+ * closed and PYX_ALERT_TEMPLATE is set.
+ */
+export async function sendAlert(facts: AlertFacts): Promise<AlertOutcome> {
+  const outcome = await sendAlertWith(
+    {
+      sendText: (text) => sendWhatsApp(env.alertWhatsapp, text),
+      sendTemplate: (template) => sendWhatsAppTemplate(env.alertWhatsapp, template),
+    },
+    facts,
+    env.alertTemplate ? { name: env.alertTemplate, language: env.alertTemplateLanguage } : null,
+  );
+  if (outcome.via === "template") logger.info({ kind: facts.kind }, "Aviso enviado pelo modelo (janela fechada)");
+  return outcome;
 }
 
 /**
