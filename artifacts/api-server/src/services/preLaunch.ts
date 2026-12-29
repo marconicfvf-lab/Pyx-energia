@@ -3,7 +3,8 @@
  * "a pyx so vai funcionar oficial com tudo pronto"). No WhatsApp o robô só se
  * apresenta, anota nome, cidade e valor da conta e diz que a PYX entra em
  * contato. Sem data, desconto, simulação, proposta, documentos ou contrato.
- * Liga com PYX_MODO_PRE_ABERTURA (padrão ligado); "0" volta ao robô completo.
+ * Guardado e desligado desde 29/12 ("faça como se ja tivesse funcioando tudo");
+ * PYX_MODO_PRE_ABERTURA="1" liga de novo.
  */
 import { BIG_ACCOUNT_HANDOFF_REPLY, isBigAccount, type HandoffDecision } from "./alertPolicy.ts";
 

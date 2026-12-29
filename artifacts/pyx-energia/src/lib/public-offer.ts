@@ -104,7 +104,7 @@ export const FAQS = [
   },
   {
     q: "O que acontece com a minha conta da distribuidora?",
-    a: "Você continuará conectado à sua distribuidora. A diferença é que a fatura da distribuidora virá zerada do consumo de energia (cobrando apenas taxas obrigatórias como iluminação pública), e a PYX faturará a energia consumida com o desconto aplicado. No total, a soma será menor que sua conta original.",
+    a: "Você continua conectado à sua distribuidora, com a conta de luz no seu nome e no seu endereço. A diferença é que passa a pagar um boleto só por mês, com tudo dentro: a energia com desconto e o valor da conta de luz, que fica só com as taxas obrigatórias, como a iluminação pública. Depois que você paga o boleto, a PYX paga a sua conta de luz. No total, você paga menos que a sua conta de hoje.",
   },
   {
     q: "Como vou acompanhar minha economia?",
