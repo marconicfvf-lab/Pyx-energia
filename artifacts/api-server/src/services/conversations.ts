@@ -1162,14 +1162,7 @@ async function sendContractAndTermo(params: {
       .set({ botEnabled: false, status: "humano" })
       .where(eq(conversationsTable.id, conversation.id));
   }
-  if (result.mediumVoltage && lead && env.alertWhatsapp) {
-    await sendAlert({
-      text: `MÉDIA TENSÃO (não atendida agora): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
-      kind: "cliente de média tensão (não atendida agora)",
-      name: lead.name,
-      phone: lead.phone,
-    });
-  }
+  // Média tensão não chama ninguém: a PYX não atende agora (29/12); o contato fica no painel.
   // Média tensão já tem o aviso acima; os outros casos ficavam só no painel.
   if (result.handoff && !result.mediumVoltage && lead && env.alertWhatsapp) {
     const alert = await sendAlert({

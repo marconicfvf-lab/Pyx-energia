@@ -12,12 +12,12 @@ export function isBigAccount(bill: number | null | undefined): boolean {
 }
 
 /**
- * Fatura ou documento novo não chamam mais ninguém, de conta grande ou pequena.
- * Fica só a média tensão, porque nesse caso o robô para e só uma pessoa atende
- * (exceção proposta, à espera do sim do Marconi).
+ * Fatura ou documento novo não chamam mais ninguém, de conta grande ou pequena,
+ * nem de média tensão: a PYX não atende média tensão agora (29/12) e o contato
+ * fica só no painel.
  */
-export function shouldAlertDocument(mediumVoltage: boolean): boolean {
-  return mediumVoltage;
+export function shouldAlertDocument(_mediumVoltage: boolean): boolean {
+  return false;
 }
 
 /** Cliente menor, com o valor da conta já conhecido, pede uma pessoa. */

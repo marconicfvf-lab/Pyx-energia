@@ -69,8 +69,8 @@ test("marca vale até o robô responder outra coisa", () => {
   assert.ok(!pendingHandoffAsk([]));
 });
 
-test("fatura ou documento novo não chamam ninguém; só média tensão", () => {
+test("fatura ou documento novo não chamam ninguém, nem de média tensão", () => {
   assert.ok(!shouldAlertDocument(false));
-  assert.ok(shouldAlertDocument(true));
+  assert.ok(!shouldAlertDocument(true));
   assert.ok(!isBigAccount(undefined));
 });
