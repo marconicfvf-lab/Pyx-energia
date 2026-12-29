@@ -39,6 +39,7 @@ import {
   type BillReading,
 } from "./billHistory";
 import { readBillWithModel } from "./billVision";
+import { PRE_LAUNCH_PHOTO_REPLY, preLaunchHandoff } from "./preLaunch";
 import { isMediumVoltageBill, MEDIUM_VOLTAGE_BILL_REPLY, readPdfText } from "./mediumVoltage";
 import { extractPhone, stripPhones } from "./phone";
 import { DEFAULT_CONTRACT_YEARS, estimateSavings, isOnHold } from "./pricing";
@@ -617,6 +618,8 @@ export async function handleInbound(input: {
   }
 
   let phoneAttached = false;
+  // Antes da abertura oficial, o WhatsApp só anota o contato (preLaunch.ts).
+  const preLaunch = env.preLaunch && input.channel === "whatsapp";
   if (lead && phone && isPendingPhone(lead.phone) && !referralIntake && !representativeIntake) {
     const [conflict] = await db
       .select({ id: leadsTable.id })
@@ -644,7 +647,7 @@ export async function handleInbound(input: {
         ? "documento"
         : guessed;
     // No WhatsApp a proposta usa a média de 12 meses lida na conta (regra de 28/12).
-    const zap = input.channel === "whatsapp";
+    const zap = input.channel === "whatsapp" && !preLaunch;
     const reading = zap && kind === "fatura" && media.content ? await readBillFull(media.content, media.mimeType, pdfText) : undefined;
     const mediumVoltage =
       media.content !== null &&
@@ -701,6 +704,7 @@ export async function handleInbound(input: {
           !question &&
           !historyAsk &&
           !unreadable &&
+          !preLaunch &&
           collecting &&
           phone &&
           lead.averageBill &&
@@ -741,6 +745,8 @@ export async function handleInbound(input: {
     }
     const reply = mediumVoltage
       ? MEDIUM_VOLTAGE_BILL_REPLY
+      : preLaunch
+      ? PRE_LAUNCH_PHOTO_REPLY
       : question
       ? question.sent
       : historyAsk
@@ -783,7 +789,7 @@ export async function handleInbound(input: {
   // Before anything that reads "ok"/"sim" as an approval: here it only settles
   // which bill value the simulation uses.
   // Resposta à pergunta da média lida na conta.
-  const askedAverage = lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingAverage(history) : undefined;
+  const askedAverage = !preLaunch && lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingAverage(history) : undefined;
   const averageReply = askedAverage ? averageAnswer(input.text) : undefined;
   if (lead && phone && askedAverage && averageReply === "no") {
     return replyOnWhatsApp(conversation, lead, phone, AVERAGE_DENIED_REPLY, HISTORY_ASK_MARK + AVERAGE_DENIED_REPLY);
@@ -819,7 +825,7 @@ export async function handleInbound(input: {
     return { ...result, handoff: handoff.handoff };
   }
 
-  const pending = lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingBill(history) : undefined;
+  const pending = !preLaunch && lead && !isOnHold(lead.state) && phone && input.channel === "whatsapp" ? pendingBill(history) : undefined;
   const chosen = pending ? chosenBill(input.text, pending) : undefined;
   if (lead && phone && chosen) {
     await setAverageBill(lead, chosen);
@@ -910,6 +916,7 @@ async function sendContractAndTermo(params: {
   // quando a frase é inequívoca — qualquer ambiguidade vira pergunta de
   // confirmação, porque contrato com o plano errado é o erro mais caro do funil.
   if (
+    !preLaunch &&
     env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
@@ -969,7 +976,7 @@ async function sendContractAndTermo(params: {
   }
 
   const approval = approvalState(history);
-  if (lead && phone && input.channel === "whatsapp" && approval === "approved" && saysDocumentsAreDone(input.text)) {
+  if (!preLaunch && lead && phone && input.channel === "whatsapp" && approval === "approved" && saysDocumentsAreDone(input.text)) {
     const done = sentDocuments(history);
     const reply = done
       ? DOCUMENTS_DONE_REPLY
@@ -989,6 +996,7 @@ async function sendContractAndTermo(params: {
 
   // Approval of the simulation: first the documents, then contract and term.
   if (
+    !preLaunch &&
     !env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
@@ -1015,6 +1023,7 @@ async function sendContractAndTermo(params: {
 
   // Approval of the simulation PDF triggers contract + adhesion term delivery.
   if (
+    !preLaunch &&
     env.autoContract &&
     lead &&
     !isOnHold(lead.state) &&
@@ -1085,10 +1094,13 @@ async function sendContractAndTermo(params: {
     },
     history,
     input.text,
+    preLaunch ? "preLaunch" : undefined,
   );
   // Regra de 28/12: pessoa só para conta a partir de R$ 5 mil. Média tensão segue como antes.
   const decision: HandoffDecision = agentResult.mediumVoltage
     ? { handoff: agentResult.handoff }
+    : preLaunch
+    ? preLaunchHandoff({ handoff: agentResult.handoff, bill: lead?.averageBill ?? agentResult.extracted.averageBill ?? null })
     : decideHandoff({
         handoff: agentResult.handoff,
         pendingAsk: pendingHandoffAsk(history),

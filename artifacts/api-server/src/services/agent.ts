@@ -4,6 +4,7 @@ import { stripPhones } from "./phone";
 import { estimateSavings, formatBRL, isOnHold, parseBillAmount } from "./pricing";
 import { MEDIUM_VOLTAGE_REPLY, mentionsMediumVoltage } from "./mediumVoltage";
 import { parseSiteSummary } from "./siteSummary";
+import { preLaunchReply } from "./preLaunch";
 
 /** Estado em espera (Piauí): guarda o contato, sem desconto, economia nem proposta. */
 export const ON_HOLD_REPLY =
@@ -448,8 +449,25 @@ export async function runAgent(
   known: AgentKnownLead,
   history: AgentTurn[],
   message: string,
+  mode?: "preLaunch",
 ): Promise<AgentResult> {
   const fallback = scriptedReply(known, message, history);
+  if (mode === "preLaunch") {
+    // Antes da abertura: só anota o contato; média tensão mantém a resposta dela.
+    if (fallback.mediumVoltage) return fallback;
+    const facts = { ...known, ...fallback.extracted };
+    return {
+      ...fallback,
+      reply: preLaunchReply({
+        name: facts.name,
+        city: facts.city,
+        bill: facts.averageBill,
+        message,
+        firstContact: !history.some((turn) => turn.role !== "lead"),
+      }),
+      qualified: false,
+    };
+  }
   if (HANDOFF_PATTERNS.test(message) || fallback.mediumVoltage) return fallback;
   // The model sees what this turn revealed, so it never has to guess a value.
   const enriched: AgentKnownLead = { ...known, ...fallback.extracted };

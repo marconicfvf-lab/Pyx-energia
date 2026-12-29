@@ -20,6 +20,8 @@ export const env = {
   garimpaUrl: str("GARIMPA_URL"),
   garimpaSecret: str("GARIMPA_SEGREDO"),
   webhookToken: str("WHATSAPP_WEBHOOK_TOKEN"),
+  /** Antes da abertura oficial da PYX (29/12/2026): o robô do WhatsApp só anota o contato. "0" desliga. */
+  preLaunch: str("PYX_MODO_PRE_ABERTURA", "1") !== "0",
   geminiApiKey: str("GEMINI_API_KEY"),
   geminiModel: str("GEMINI_MODEL", "gemini-3.6-flash"),
   salesWhatsapp,
