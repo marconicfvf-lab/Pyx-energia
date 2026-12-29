@@ -404,7 +404,7 @@ const SIMULATION_SENT_REPLY =
 
 /** Opens its own task even when the bot already has a generic one pending. */
 async function flagMediumVoltage(leadId: number): Promise<void> {
-  const title = "Média tensão: analisar mercado livre";
+  const title = "Média tensão: contato registrado, não atendida agora";
   const [pending] = await db
     .select({ id: followUpTasksTable.id })
     .from(followUpTasksTable)
@@ -718,7 +718,7 @@ export async function handleInbound(input: {
       // Ajuste das 19h41: fatura e documento novos não chamam mais ninguém; fica só a média tensão.
       if (env.alertWhatsapp && shouldAlertDocument(mediumVoltage)) {
         await sendAlert({
-          text: `${mediumVoltage ? "MÉDIA TENSÃO (mercado livre): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+          text: `${mediumVoltage ? "MÉDIA TENSÃO (não atendida agora): fatura nova" : kind === "fatura" ? "Fatura nova" : "Documento novo"} de ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
           kind: mediumVoltage ? "fatura de média tensão recebida" : kind === "fatura" ? "fatura nova recebida" : "documento novo recebido",
           name: lead.name,
           phone: lead.phone,
@@ -732,7 +732,7 @@ export async function handleInbound(input: {
       await db.insert(activitiesTable).values({
         leadId: lead.id,
         type: "whatsapp",
-        content: "Fatura de média ou alta tensão: caso de mercado livre, sem simulação automática.",
+        content: "Fatura de média ou alta tensão: a PYX não atende agora; sem simulação.",
       });
       await db
         .update(conversationsTable)
@@ -1164,8 +1164,8 @@ async function sendContractAndTermo(params: {
   }
   if (result.mediumVoltage && lead && env.alertWhatsapp) {
     await sendAlert({
-      text: `MÉDIA TENSÃO (mercado livre): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
-      kind: "cliente de média tensão (mercado livre)",
+      text: `MÉDIA TENSÃO (não atendida agora): ${lead.name} (${lead.phone}). Abrir no painel da PYX.`,
+      kind: "cliente de média tensão (não atendida agora)",
       name: lead.name,
       phone: lead.phone,
     });
