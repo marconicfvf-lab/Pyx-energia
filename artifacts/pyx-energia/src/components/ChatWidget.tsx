@@ -15,6 +15,7 @@ const DISTRIBUIDORA_POR_UF: Record<string, string> = {
   AL: "Equatorial Alagoas",
   BA: "Neoenergia Coelba",
   CE: "Enel Ceará",
+  GO: "Equatorial Goiás",
   RN: "Neoenergia Cosern",
   PI: "Equatorial Piauí",
   PA: "Equatorial Pará",
@@ -24,12 +25,14 @@ const UF_POR_CIDADE: Record<string, string> = {
   recife: "PE", olinda: "PE", jaboatao: "PE", caruaru: "PE", petrolina: "PE",
   maceio: "AL", salvador: "BA", feira: "BA", fortaleza: "CE", natal: "RN",
   teresina: "PI", belem: "PA",
+  goiania: "GO", anapolis: "GO", "aparecida de goiania": "GO", "rio verde": "GO",
+  luziania: "GO", "aguas lindas": "GO", itumbiara: "GO", "senador canedo": "GO", trindade: "GO",
   pernambuco: "PE", alagoas: "AL", bahia: "BA", ceara: "CE",
-  "rio grande do norte": "RN", piaui: "PI", para: "PA",
+  "rio grande do norte": "RN", piaui: "PI", para: "PA", goias: "GO",
 };
 
 function ufInferida(cidade: string): string {
-  const sigla = cidade.toUpperCase().match(/\b(PE|AL|BA|CE|RN|PI|PA)\b/)?.[1];
+  const sigla = cidade.toUpperCase().match(/\b(PE|AL|BA|CE|GO|RN|PI|PA)\b/)?.[1];
   if (sigla) return sigla;
   const norm = cidade.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return Object.entries(UF_POR_CIDADE).find(([nome]) => norm.includes(nome))?.[1] ?? "";

@@ -25,6 +25,15 @@ describe("desconto pelo valor da conta", () => {
     assert.equal(discountPercentForBill(1300, "BA", 1000), 20);
   });
 
+  it("Goiás de volta: 20% a partir de R$ 450, sem 30%/32%, inclusive no contrato", () => {
+    assert.equal(discountPercentForBill(449, "GO"), 0);
+    assert.equal(discountPercentForBill(450, "GO"), 20);
+    assert.equal(discountPercentForBill(9000, "GO", 9999), 20);
+    assert.equal(discountPercentForBill(30000, "GO", 25000), 20);
+    assert.equal(partnerNominalDiscount("Joa Energia", 2000, "GO"), 20);
+    assert.equal(estimateSavings(2000, "GO").discountPercent, 20);
+  });
+
   it("limita a Conecta a 20%, a Joa a 15% (20% a partir de 10.000 kWh) e deixa a Altis cobrir a tabela inteira", () => {
     assert.equal(partnerNominalDiscount("Conecta Energia", 25000), 20);
     assert.equal(partnerNominalDiscount("Joa Energia", 2000), 15);

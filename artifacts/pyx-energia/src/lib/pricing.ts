@@ -13,7 +13,7 @@
  * A PYX só divulga contas a partir de 1.000 kWh/mês: 20% até 10.000 kWh/mês onde há Altis.
  * Conta menor não é divulgada; se chegar pela internet ou por âncora, 15% (Conecta em PE, Joá no CE;
  * regra do Marconi, 25/12/2026). Onde só a Joá atende, 15% abaixo de 10.000 kWh/mês e 20% a partir
- * daí (regra do Marconi, 25/12/2026): AL, PA, RN e o Ceará abaixo de 1.000 kWh/mês (15%). Só onde há Altis (PE, CE e BA): 30% de 10.000 a 20.000 kWh/mês
+ * daí (regra do Marconi, 25/12/2026): AL, PA, RN e o Ceará abaixo de 1.000 kWh/mês (15%). Goiás voltou em 31/12/2026 na regra geral: 20% a partir de R$ 450, também acima de 10.000 kWh/mês, sem as faixas de 30%/32%. Só onde há Altis (PE, CE e BA): 30% de 10.000 a 20.000 kWh/mês
  * e 32% acima de 20.000 kWh/mês. Na Bahia só há Altis (a Joá não atende o estado) e a conta
  * mínima é 1.000 kWh/mês (20% ao cliente até 10.000 kWh). Contrato padrão de 1 ano, cancelável com aviso de 90 dias e sem multa. Conta mínima de R$ 450 na venda direta;
  * fora da Bahia, funcionários e clientes de empresas parceiras entram a partir de R$ 350, com 15%.
@@ -23,6 +23,8 @@ export const KWH_DISCOUNT_TIERS = [
   { minKwh: 10000, discountPercent: 30 },
 ] as const;
 export const BASE_DISCOUNT_PERCENT = 20;
+/** Goiás (Marconi, 31/12/2026): 20% a partir da conta mínima, em qualquer consumo; sem 30%/32%. */
+export const GO_DISCOUNT_PERCENT = 20;
 /** Joá, a única usina em AL, PA e RN e a do Ceará abaixo de ALTIS_MIN_KWH: 15%, e 20% a partir de JOA_LARGE_MIN_KWH. */
 export const JOA_DISCOUNT_PERCENT = 15;
 export const JOA_LARGE_MIN_KWH = 10000;
@@ -77,6 +79,7 @@ export function estimatedKwh(averageBill: number, state?: string | null): number
  * Usa o kWh/mês informado; sem ele, estima pela tarifa. Sem estado, vale a tabela cheia. */
 export function discountPercentForBill(averageBill: number, state?: string | null, kwhPerMonth?: number | null): number {
   if (averageBill < MIN_BILL || isOnHold(state)) return 0;
+  if (state === "GO") return GO_DISCOUNT_PERCENT;
   const kwh = kwhPerMonth ?? estimatedKwh(averageBill, state);
   if (!hasAltis(state)) return joaDiscountForKwh(kwh);
   if (state === "BA" && kwh < BA_MIN_KWH) return 0;
@@ -91,7 +94,7 @@ export function discountPercentForBill(averageBill: number, state?: string | nul
  * imposto da parte compensada não é compensável e aparece separado na fatura da
  * distribuidora; o site mostra o desconto nominal e avisa. */
 export const ICMS_BY_STATE: Record<string, number> = {
-  AL: 20.5, BA: 20.5, CE: 20, PA: 19, PE: 20.5, PI: 22.5, RN: 20,
+  AL: 20.5, BA: 20.5, CE: 20, GO: 19, PA: 19, PE: 20.5, PI: 22.5, RN: 20,
 };
 
 /** Sem estado conhecido, vale a alíquota mais comum da região. */
@@ -104,9 +107,10 @@ const DEFAULT_ICMS_PERCENT = 20.5;
 export const ESTIMATED_TARIFF_PER_KWH = 1.0821;
 
 /** Tarifa B3 com impostos por estado (R$/kWh, dez/2026): tarifa ANEEL vigente
- * com ICMS do estado e PIS/COFINS de 6%. RN estimado por fatura da Cosern. */
+ * com ICMS do estado e PIS/COFINS de 6%. RN estimado por fatura da Cosern.
+ * GO: Equatorial Goiás ~R$ 1,23/kWh com impostos (nov/2026, REH ANEEL 3.613/2026; ICMS GO 19%). */
 export const TARIFF_BY_STATE: Record<string, number> = {
-  PE: 1.069, CE: 0.9332, BA: 1.1745, AL: 1.1393, PA: 1.3701, PI: 1.38, RN: 1.07,
+  PE: 1.069, CE: 0.9332, BA: 1.1745, AL: 1.1393, GO: 1.23, PA: 1.3701, PI: 1.38, RN: 1.07,
 };
 
 export function tariffForState(state?: string | null): number {

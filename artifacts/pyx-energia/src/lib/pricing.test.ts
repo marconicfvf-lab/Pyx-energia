@@ -40,6 +40,20 @@ describe("tabela de desconto pelo valor da conta", () => {
     }
   });
 
+  it("Goiás de volta: 20% a partir de R$ 450, sem 30%/32% em consumo alto", () => {
+    assert.equal(minBillForState("GO"), MIN_BILL);
+    assert.equal(discountPercentForBill(449, "GO"), 0);
+    assert.equal(discountPercentForBill(450, "GO"), 20);
+    assert.equal(discountPercentForBill(2000, "GO", 999), 20);
+    assert.equal(discountPercentForBill(9000, "GO", 9999), 20);
+    assert.equal(discountPercentForBill(15000, "GO", 15000), 20);
+    assert.equal(discountPercentForBill(30000, "GO", 25000), 20);
+    const q = quoteSavings(2000, "trifasica", "GO");
+    assert.equal(q.tariff, 1.23);
+    assert.equal(q.discountPercent, 20);
+    assert.ok(q.monthly > 0);
+  });
+
   it("usa a tarifa do estado na taxa mínima", () => {
     const pa = quoteSavings(2000, "trifasica", "PA");
     const ce = quoteSavings(2000, "trifasica", "CE");

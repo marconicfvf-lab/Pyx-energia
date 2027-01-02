@@ -24,7 +24,7 @@ export const pages = {
     file: "index.html",
     title: "PYX Energia | Até 35% de desconto na energia compensada",
     description:
-      "Energia solar por assinatura no Nordeste, sem obras nem investimento. Desconto de até 35% na energia compensada, conforme análise da fatura. Simule já.",
+      "Energia solar por assinatura no Nordeste, Pará e Goiás, sem obras nem investimento. Até 35% na energia compensada, conforme análise da fatura. Simule já.",
     ogTitle: "PYX Energia | Até 35% de desconto na energia compensada",
     ogDescription:
       "Marketplace de energia solar por assinatura para casas e empresas. Sem placas solares, sem obras e sem burocracia.",
@@ -35,7 +35,7 @@ export const pages = {
     file: "energia-solar-por-assinatura/index.html",
     title: "Energia solar por assinatura | PYX Energia",
     description:
-      "Como funciona a energia solar por assinatura da PYX: marketplace de baixa tensão no Nordeste, desconto de até 35% conforme análise da fatura e condições da proposta, sem obras e sem investimento.",
+      "Como funciona a energia solar por assinatura da PYX: marketplace de baixa tensão no Nordeste, Pará e Goiás, desconto de até 35% conforme análise da fatura e condições da proposta, sem obras e sem investimento.",
     ogTitle: "Energia solar por assinatura | PYX Energia",
     ogDescription:
       "Marketplace de energia solar por assinatura para baixa tensão. Desconto de até 35% conforme análise da fatura e condições da proposta, sem obras e sem investimento inicial.",

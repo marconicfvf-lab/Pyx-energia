@@ -8,13 +8,14 @@ export interface SiteSummary {
   distributor?: string;
 }
 
-const UF = "AL|BA|CE|PA|PE|PI|RN";
+const UF = "AL|BA|CE|GO|PA|PE|PI|RN";
 
 const UF_BY_DISTRIBUTOR: Record<string, string> = {
   "Neoenergia Pernambuco": "PE",
   "Equatorial Alagoas": "AL",
   "Neoenergia Coelba": "BA",
   "Enel Ceará": "CE",
+  "Equatorial Goiás": "GO",
   "Neoenergia Cosern": "RN",
   "Equatorial Piauí": "PI",
   "Equatorial Pará": "PA",

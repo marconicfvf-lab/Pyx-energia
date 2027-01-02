@@ -29,6 +29,7 @@ const STATE_INFO: Record<string, { label: string; distributor: string }> = {
   AL: { label: "Alagoas", distributor: "Equatorial Alagoas" },
   BA: { label: "Bahia", distributor: "Neoenergia Coelba" },
   CE: { label: "Ceará", distributor: "Enel Ceará" },
+  GO: { label: "Goiás", distributor: "Equatorial Goiás" },
   RN: { label: "Rio Grande do Norte", distributor: "Neoenergia Cosern" },
   PI: { label: "Piauí", distributor: "Equatorial Piauí" },
   PA: { label: "Pará", distributor: "Equatorial Pará" },
@@ -375,7 +376,7 @@ export function Calculator() {
         </Button>
         {!onHold && (
           <p className="text-center text-xs text-muted-foreground mt-4">
-            *Estimativas para contas de baixa tensão: para contas a partir de 1.000 kWh/mês, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 20% até 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Desconto aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Fora da Bahia, contas abaixo de 1.000 kWh/mês são simuladas com 15%. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
+            *Estimativas para contas de baixa tensão: para contas a partir de 1.000 kWh/mês, 20% até 10.000 kWh/mês em Pernambuco e na Bahia; no Ceará, 20% até 5.000 kWh/mês e 25% de 5.000 a 10.000 kWh/mês; em Alagoas, Pará e Rio Grande do Norte, 15% abaixo de 10.000 kWh/mês e 20% a partir daí; em Goiás, 20% a partir de R$ 450, também acima de 10.000 kWh/mês (sem as faixas de 30% e 32%); em Pernambuco, Ceará e Bahia, 30% de 10.000 a 20.000 kWh/mês e 32% acima de 20.000 kWh/mês. Na Bahia, o atendimento é somente via parceiro Altis e apenas a partir de 1.000 kWh/mês — abaixo disso não há oferta. Desconto aplicado sobre a tarifa compensável, com contrato de 1 ano, cancelável com aviso de 90 dias e sem multa. Ficam de fora do desconto a taxa mínima de disponibilidade e a iluminação pública, que seguem na fatura da distribuidora. Onde a usina parceira passa de 1 MW, o ICMS da energia compensada aparece separado na fatura. Fora da Bahia, contas abaixo de 1.000 kWh/mês são simuladas com 15% — em Goiás, 20% a partir de R$ 450. Em condições especiais, o desconto pode chegar a até 35%, conforme análise da fatura e condições da proposta. Valores estimados com a tarifa comercial de cada estado (R$ 0,93 a R$ 1,38/kWh com impostos); a proposta final dependerá da análise da sua fatura.</p>
         )}
       </div>
     </div>
